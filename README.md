@@ -15,7 +15,8 @@ This repository develops a USF-owned authoring surface over Bevy ECS/App
   `With`/`Without`/`Added`/`Changed`/`Or` filters. They
   also provide unique combinations and parallel visitation without exposing
   backend query iterators. `QueryState` supports the same authored query data
-  in manual world access.
+  in manual world access; `Single` and `Populated` add exact-one and nonempty
+  system query parameters.
 - `Resource<T>` and `LocalResource<T>` cover thread-safe and thread-affine
   world state. Both have typed system access; local resources stay on the main
   thread.

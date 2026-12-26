@@ -11,6 +11,7 @@ mod entity;
 mod event;
 mod message;
 mod query;
+mod query_param;
 mod query_state;
 mod resource;
 mod schedule;
@@ -30,6 +31,7 @@ pub use query::{
     Added, Changed, Has, Maybe, Or, Query, QueryCardinalityError, QueryCombinationsMut,
     QueryFilter, QueryMut, Read, ReadQueryData, With, Without, Write, WriteQueryData,
 };
+pub use query_param::{Populated, Single};
 pub use query_state::QueryState;
 pub use resource::{
     LocalResourceMut, LocalResourceRef, Resource, ResourceMut, ResourceRef, WorldLocalResourceMut,
@@ -55,11 +57,11 @@ pub mod prelude {
     pub use crate::{
         Added, Bundle, Changed, Command, Commands, Component, ComponentMut, ComponentType, Entity,
         EntityCommands, EntityEvent, EntityMut, EntityRef, Event, Has, In, Local, LocalResourceMut,
-        LocalResourceRef, Maybe, Message, MessageReader, MessageWriter, Or, ParamSet, Query,
-        QueryCardinalityError, QueryCombinationsMut, QueryFilter, QueryMut, QueryState, Read,
-        ReadOnlySystemParam, ReadQueryData, RemovedComponents, Resource, ResourceMut, ResourceRef,
-        ScheduleLabel, SparseStorage, StaticSystemParam, Storage, StorageKind, SystemParam,
-        SystemParamError, SystemSet, SystemState, TableStorage, With, Without,
+        LocalResourceRef, Maybe, Message, MessageReader, MessageWriter, Or, ParamSet, Populated,
+        Query, QueryCardinalityError, QueryCombinationsMut, QueryFilter, QueryMut, QueryState,
+        Read, ReadOnlySystemParam, ReadQueryData, RemovedComponents, Resource, ResourceMut,
+        ResourceRef, ScheduleLabel, Single, SparseStorage, StaticSystemParam, Storage, StorageKind,
+        SystemParam, SystemParamError, SystemSet, SystemState, TableStorage, With, Without,
         WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut, Write, WriteQueryData,
     };
 }

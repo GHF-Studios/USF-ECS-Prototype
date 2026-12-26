@@ -8,6 +8,8 @@ mod definitions {
     pub(super) struct Position(pub(super) f32);
     #[derive(usf_ecs::Component)]
     pub(super) struct Velocity(pub(super) f32);
+    #[derive(usf_ecs::Component)]
+    pub(super) struct Primary;
     #[derive(usf_ecs::Bundle)]
     pub(super) struct Body {
         pub(super) position: Position,
@@ -43,6 +45,12 @@ fn inspect_conflicting_access(
 ) {
     let _read_count = accesses.p0().len();
     let _mutable_count = accesses.p1().len();
+}
+fn inspect_exactly_one(primary: Single<definitions::Primary>) {
+    let _primary = primary.into_inner();
+}
+fn inspect_non_empty(mut positions: Populated<definitions::Position>) {
+    let _position_count = positions.len();
 }
 fn observe_removed(mut removed: RemovedComponents<definitions::Position>) {
     let _removed_count = removed.read().count();
@@ -125,6 +133,7 @@ impl Plugin for Content {
             .add_systems(Schedule::Startup, setup)
             .add_systems(Schedule::Update, (advance, observe))
             .add_systems(Schedule::Update, inspect_conflicting_access)
+            .add_systems(Schedule::Update, (inspect_exactly_one, inspect_non_empty))
             .add_systems(Schedule::Update, tick_thread_affine)
             .add_systems(Schedule::Update, observe_removed)
             .add_systems_if(Schedule::Update, conditional_noop, enabled)
@@ -165,6 +174,10 @@ fn main() {
         ])
         .count();
     assert_eq!(batch, 2);
+    assert!(
+        app.world_mut()
+            .insert(entity, Component::new(definitions::Primary))
+    );
     let derived_batch = app
         .world_mut()
         .spawn_batch([
