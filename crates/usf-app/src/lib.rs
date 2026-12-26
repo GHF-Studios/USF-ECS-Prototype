@@ -3,6 +3,7 @@
 
 mod app;
 pub mod common_conditions;
+mod condition;
 mod exit;
 mod plugin;
 mod schedule;
@@ -10,6 +11,7 @@ mod sub_app;
 mod system;
 
 pub use app::App;
+pub use condition::SystemCondition;
 pub use exit::AppExit;
 pub use plugin::{Plugin, PluginGroup, PluginGroupBuilder};
 pub use schedule::{
@@ -25,16 +27,16 @@ pub const SUBSTRATE_VERSION: &str = "0.20.1";
 
 pub mod prelude {
     pub use crate::common_conditions::{
-        any_component_removed, any_match_filter, any_with_component, on_message, resource_added,
-        resource_changed, resource_changed_or_removed, resource_equals, resource_exists,
-        resource_exists_and, resource_exists_and_changed, resource_exists_and_equals,
-        resource_removed, run_once,
+        any_component_removed, any_match_filter, any_with_component, condition_changed,
+        condition_changed_to, not, on_message, resource_added, resource_changed,
+        resource_changed_or_removed, resource_equals, resource_exists, resource_exists_and,
+        resource_exists_and_changed, resource_exists_and_equals, resource_removed, run_once,
     };
     pub use crate::{
         App, AppExit, First, FixedFirst, FixedLast, FixedPostUpdate, FixedPreUpdate, FixedUpdate,
         IntoSystemConfigs, IntoSystemSetConfigs, Last, Plugin, PluginGroup, PluginGroupBuilder,
         PostStartup, PostUpdate, PreStartup, PreUpdate, RunFixedMainLoop, Schedule, SpawnScene,
-        Startup, SubApp, SystemConfigs, SystemFunction, Update,
+        Startup, SubApp, SystemCondition, SystemConfigs, SystemFunction, Update,
     };
     pub use usf_ecs::prelude::*;
 }

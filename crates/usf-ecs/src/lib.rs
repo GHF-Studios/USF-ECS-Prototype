@@ -19,7 +19,9 @@ mod system;
 mod world;
 
 pub use bundle::Bundle;
-pub use change_detection::RemovedComponents;
+pub use change_detection::{
+    ChangeTick, CheckChangeTicks, ComponentRef, Mut, Ref, RemovedComponents,
+};
 pub use commands::{BackendCommandsExt, Command, Commands, EntityCommands};
 pub use component::{
     Component, ComponentHook, ComponentMut, ComponentType, SparseStorage, Storage, StorageKind,
@@ -44,8 +46,8 @@ pub use schedule::{LogLevel, ScheduleBuildSettings};
 pub use schedule::{ScheduleLabel, SystemSet};
 pub use system::{
     In, InMut, InRef, IntoSystem, Local, LocalState, ParamBuilder, ParamSet, ReadOnlySystem,
-    ReadOnlySystemParam, StaticSystemInput, StaticSystemParam, System, SystemIn, SystemInput,
-    SystemParam, SystemParamBuilder, SystemParamError, SystemState,
+    ReadOnlySystemParam, StaticSystemInput, StaticSystemParam, System, SystemFlags, SystemIn,
+    SystemInput, SystemParam, SystemParamBuilder, SystemParamError, SystemState, SystemStateFlags,
 };
 pub use usf_ecs_macros::SystemParam;
 pub use usf_ecs_macros::{Bundle, Component, ScheduleLabel, SystemInput, SystemSet};
@@ -57,7 +59,7 @@ pub mod __private {
     pub use bevy_ecs::system::{
         IntoAdapterSystem, IntoPipeSystem, IntoSystem, ParamBuilder, ReadOnlySystem,
         ReadOnlySystemParam, RunSystemError, System, SystemAccess, SystemInput, SystemParam,
-        SystemParamBuilder, WithInputWrapper,
+        SystemParamBuilder, SystemStateFlags, WithInputWrapper,
     };
 }
 #[doc(hidden)]
@@ -72,17 +74,18 @@ pub const SUBSTRATE_VERSION: &str = "0.20.1";
 /// Common USF ECS authoring imports.
 pub mod prelude {
     pub use crate::{
-        Added, AnyOf, Bundle, Changed, Command, Commands, Component, ComponentHook,
-        ComponentHookContext, ComponentMut, ComponentType, DeferredWorld, Entity, EntityCommands,
-        EntityEvent, EntityMut, EntityNotSpawned, EntityRef, Event, Has, In, InMut, InRef,
-        IntoSystem, Local, LocalResourceMut, LocalResourceRef, LocalState, LogLevel, Message,
-        MessageReader, MessageWriter, MutableQueryData, NonSend, NonSendMut, Or, ParamBuilder,
-        ParamSet, Populated, Query, QueryCardinalityError, QueryCombinationsMut, QueryData,
-        QueryEntityError, QueryFilter, QueryManyMut, QueryState, ReadOnlySystem,
-        ReadOnlySystemParam, ReadQueryState, RemovedComponents, Res, ResMut, Resource, ResourceMut,
-        ResourceRef, ScheduleBuildSettings, ScheduleLabel, Single, SparseStorage,
-        StaticSystemInput, StaticSystemParam, Storage, StorageKind, System, SystemIn, SystemInput,
-        SystemParam, SystemParamBuilder, SystemParamError, SystemSet, SystemState, TableStorage,
-        With, Without, WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut,
+        Added, AnyOf, Bundle, ChangeTick, Changed, CheckChangeTicks, Command, Commands, Component,
+        ComponentHook, ComponentHookContext, ComponentMut, ComponentType, DeferredWorld, Entity,
+        EntityCommands, EntityEvent, EntityMut, EntityNotSpawned, EntityRef, Event, Has, In, InMut,
+        InRef, IntoSystem, Local, LocalResourceMut, LocalResourceRef, LocalState, LogLevel,
+        Message, MessageReader, MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut, Or,
+        ParamBuilder, ParamSet, Populated, Query, QueryCardinalityError, QueryCombinationsMut,
+        QueryData, QueryEntityError, QueryFilter, QueryManyMut, QueryState, ReadOnlySystem,
+        ReadOnlySystemParam, ReadQueryState, Ref, RemovedComponents, Res, ResMut, Resource,
+        ResourceMut, ResourceRef, ScheduleBuildSettings, ScheduleLabel, Single, SparseStorage,
+        StaticSystemInput, StaticSystemParam, Storage, StorageKind, System, SystemFlags, SystemIn,
+        SystemInput, SystemParam, SystemParamBuilder, SystemParamError, SystemSet, SystemState,
+        SystemStateFlags, TableStorage, With, Without, WorldLocalResourceMut, WorldMut, WorldRef,
+        WorldResourceMut,
     };
 }

@@ -15,7 +15,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [x] Access thread-safe resources and thread-affine local resources from systems.
 - [x] Queue common entity/component/resource changes, custom commands, batch spawns, hierarchy changes, messages, and triggered events. `Commands::spawn(...).insert(...).id()` is supported; deferred batch spawn still returns no per-entity handles.
 - [x] Register typed buffered messages, global and entity-targeted triggered events, and app-level observer callbacks. Readers expose unread length/emptiness and cursor clearing; writers support batches.
-- [x] Track added/changed component and resource state, read component removals with independent per-system cursors, and explicitly mark values changed.
+- [x] Track added/changed component and resource state, read component removals with independent per-system cursors, and explicitly mark values changed. `Ref`/`Mut` and resource handles expose last-change ticks through USF `ChangeTick` values.
 - [x] Use the built-in parent/child hierarchy for attach, detach, and observation.
 - [x] Define schedules and system-set labels with USF derives; use generic `add_systems`, `init_schedule`, and `run_schedule` paths for built-in or authored labels; expose Bevy-shaped built-in label values such as `Update`; compose strict/weak/deferred-ignoring chains, assign sets, add before/after ordering and run conditions, and configure schedules and sets in apps and sub-apps. Include Bevy's common run-once, resource, message, removal, and query-presence conditions. Removed duplicate “add chained / add to set / add if” methods in favor of fluent composition.
 - [x] Use `ParamSet`, `SystemState`, and `StaticSystemParam` for current conflict sequencing and manual parameter access.
@@ -51,10 +51,10 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [ ] Add unique-many access, parallel many-entity visits, and batching controls when they can be expressed without unsafe uniqueness promises or leaking backend iterator types.
 - [ ] Add sorted/contiguous query iteration where the backend offers it and the semantics can be represented without exposing backend iterator types.
 - [x] Add separate persistent read-only and mutable query states, with basic many-entity and individual access.
-- [ ] Complete `QueryState` manual-tick, refresh/access operations needed for queries outside ordinary system parameters.
+- [ ] Complete `QueryState` manual-tick and access-introspection operations needed for queries outside ordinary system parameters. Explicit `update_archetypes` refresh is available for read-only and mutable persistent query states.
 - [ ] Add an authored query builder for runtime-composed query shapes if it can remain typed enough to preserve access checking; otherwise record the specific dynamic use case that needs another contract.
-- [ ] Expose change-detection details content needs (for example last-changed information and explicit tick behavior) through USF-owned wrappers.
-- [ ] Decide whether generic `Ref<T>`/change-detection wrappers are part of the promised public surface and implement them consistently for components and resources.
+- [x] Expose `Ref<T>` / `Mut<T>`-shaped component query items and USF-owned `ChangeTick` values; component, resource, and local-resource handles expose added/changed checks and last-changed ticks.
+- [x] Expose world-issued periodic change-tick maintenance tokens and pass them to manually managed systems without exposing backend tick internals. Query-state manual-tick behavior remains open.
 
 ### Commands, events, messages, and relationships
 
@@ -75,7 +75,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [ ] Add equivalent retained/default controls for schedules created later, if a concrete content use case needs that behavior.
 - [ ] Expose executor selection and schedule stepping where supported, with feature-aware single-threaded and multi-threaded behavior.
 - [x] Support fluent system and set configuration for strict, deferred-ignoring, and weak before/after ordering, ambiguity allowances, shared run conditions, and distributive run conditions.
-- [ ] Complete system configuration parity beyond the implemented Bevy 0.20.1 fluent ordering, ambiguity, and common-condition methods; condition boolean combinators and the full condition utility surface remain open.
+- [x] Add Bevy-shaped boolean run-condition composition (`and_then`, eager/short-circuiting AND/OR/NAND/NOR, XOR/XNOR), negation, and changed-result conditions. Common component-presence/removal conditions cover both table and sparse storage.
 - [ ] Expose supported schedule graph diagnostics and execution-order inspection through USF-owned output types.
 - [ ] Cover fixed-update timing and schedule lifecycle/control in `usf-app` without leaking backend labels or schedule objects.
 

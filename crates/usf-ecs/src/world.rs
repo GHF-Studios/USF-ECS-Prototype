@@ -13,6 +13,10 @@ impl<'w> DeferredWorld<'w> {
         Self { inner }
     }
 
+    pub(crate) fn into_backend(self) -> bevy_ecs::world::DeferredWorld<'w> {
+        self.inner
+    }
+
     pub fn get_mut<T: ComponentType, S: Storage>(
         &mut self,
         entity: Entity,
@@ -135,6 +139,24 @@ impl<'w> WorldMut<'w> {
 
     pub(crate) fn from_backend(inner: &'w mut bevy_ecs::world::World) -> Self {
         Self::new(inner)
+    }
+
+    /// Creates deferred access tied to this exclusive world borrow. Changes
+    /// queued through it are applied by the world's normal flush path.
+    pub fn deferred(&mut self) -> DeferredWorld<'_> {
+        DeferredWorld::new(bevy_ecs::world::DeferredWorld::from(&mut *self.inner))
+    }
+
+    /// Borrow the current world through its read-only view.
+    pub fn as_ref(&self) -> WorldRef<'_> {
+        WorldRef::new(self.inner)
+    }
+    /// Run periodic change-detection maintenance when due and return its
+    /// world-issued token for manually managed systems.
+    pub fn check_change_ticks(&mut self) -> Option<crate::CheckChangeTicks> {
+        self.inner
+            .check_change_ticks()
+            .map(crate::CheckChangeTicks::from_backend)
     }
     pub fn entity_count(&self) -> u32 {
         self.inner.entity_count()

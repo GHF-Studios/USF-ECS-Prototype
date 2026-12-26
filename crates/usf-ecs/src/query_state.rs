@@ -75,6 +75,12 @@ impl<D: QueryData<S>, S: crate::Storage, F: QueryFilter> ReadQueryState<D, S, F>
         self.inner.get(world.inner, entity.backend()).is_ok()
     }
 
+    /// Refresh the cached set of matching storage groups after the world has
+    /// changed. Normal query operations perform this refresh automatically.
+    pub fn update_archetypes(&mut self, world: &WorldRef<'_>) {
+        self.inner.update_archetypes(world.inner);
+    }
+
     pub fn is_empty(&mut self, world: &WorldRef<'_>) -> bool {
         self.inner.iter(world.inner).next().is_none()
     }
@@ -153,6 +159,12 @@ impl<D: MutableQueryData<S>, S: crate::Storage, F: QueryFilter> QueryState<D, S,
 
     pub fn contains(&mut self, world: &mut WorldMut<'_>, entity: Entity) -> bool {
         self.inner.get_mut(world.inner, entity.backend()).is_ok()
+    }
+
+    /// Refresh the cached set of matching storage groups after the world has
+    /// changed. Normal query operations perform this refresh automatically.
+    pub fn update_archetypes(&mut self, world: &WorldRef<'_>) {
+        self.inner.update_archetypes(world.inner);
     }
 
     pub fn is_empty(&mut self, world: &mut WorldMut<'_>) -> bool {

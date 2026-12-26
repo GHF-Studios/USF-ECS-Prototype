@@ -13,6 +13,44 @@ pub use param::{
     SystemParamBuilder, SystemParamError, SystemState,
 };
 
+/// Flags describing a system's runtime requirements and deferred state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct SystemFlags(u8);
+
+impl SystemFlags {
+    /// The system contains parameters that must remain on the main thread.
+    pub const NON_SEND: Self = Self(1 << 0);
+    /// The system owns deferred command buffers.
+    pub const DEFERRED: Self = Self(1 << 2);
+
+    fn from_backend(flags: crate::__private::SystemStateFlags) -> Self {
+        Self(flags.bits())
+    }
+
+    /// The underlying bit representation, useful for diagnostics.
+    pub const fn bits(self) -> u8 {
+        self.0
+    }
+
+    /// Whether all requested flags are set.
+    pub const fn contains(self, flags: Self) -> bool {
+        self.0 & flags.0 == flags.0
+    }
+
+    /// Whether any requested flag is set.
+    pub const fn intersects(self, flags: Self) -> bool {
+        self.0 & flags.0 != 0
+    }
+
+    /// Whether no flags are set.
+    pub const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+}
+
+/// Bevy-shaped name for system runtime flags.
+pub type SystemStateFlags = SystemFlags;
+
 /// Conversion from authored functions and systems to scheduled systems.
 /// Fluent adapters are available through this USF-facing trait.
 pub trait IntoSystem<In: SystemInput + crate::__private::SystemInput, Out, Marker>:
@@ -88,6 +126,14 @@ where
         crate::__private::System::name(self).to_string()
     }
 
+    fn system_type(&self) -> core::any::TypeId {
+        crate::__private::System::system_type(self)
+    }
+
+    fn flags(&self) -> SystemFlags {
+        SystemFlags::from_backend(crate::__private::System::flags(self))
+    }
+
     fn is_send(&self) -> bool {
         crate::__private::System::is_send(self)
     }
@@ -118,6 +164,25 @@ where
 
     fn apply_deferred(&mut self, world: &mut WorldMut<'_>) {
         crate::__private::System::apply_deferred(self, world.inner);
+    }
+
+    fn queue_deferred(&mut self, world: crate::DeferredWorld<'_>) {
+        crate::__private::System::queue_deferred(self, world.into_backend());
+    }
+
+    fn check_change_tick(&mut self, check: crate::CheckChangeTicks) {
+        crate::__private::System::check_change_tick(self, check.into_backend());
+    }
+
+    fn get_last_run(&self) -> crate::ChangeTick {
+        crate::ChangeTick::from_backend(crate::__private::System::get_last_run(self))
+    }
+
+    fn set_last_run(&mut self, last_run: crate::ChangeTick) {
+        crate::__private::System::set_last_run(
+            self,
+            crate::__private::bevy_ecs::change_detection::Tick::new(last_run.get()),
+        );
     }
 }
 

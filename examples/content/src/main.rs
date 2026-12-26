@@ -11,6 +11,8 @@ mod definitions {
     pub(super) struct Velocity(pub(super) f32);
     #[derive(usf_ecs::Component)]
     pub(super) struct Primary;
+    #[derive(usf_ecs::Component)]
+    pub(super) struct SparseMarker;
     #[derive(usf_ecs::Bundle)]
     pub(super) struct Body {
         pub(super) position: Position,
@@ -126,6 +128,15 @@ fn inspect_any_of(
         let _present = (position.is_some(), primary.is_some());
     }
 }
+fn inspect_change_detection(values: Query<Ref<'static, definitions::Position>>) {
+    for value in values.iter() {
+        let _changed = (
+            value.is_added(),
+            value.is_changed(),
+            value.last_changed().get(),
+        );
+    }
+}
 fn observe_removed(mut removed: RemovedComponents<definitions::Position>) {
     let _removed_count = removed.read().count();
 }
@@ -145,6 +156,11 @@ fn setup(mut commands: Commands, mut spawned: ResMut<definitions::Spawned>) {
         (definitions::Position(20.0), definitions::Velocity(0.0)),
         (definitions::Position(30.0), definitions::Velocity(0.0)),
     ]);
+    commands.spawn(
+        Component::<definitions::SparseMarker, SparseStorage>::with_storage(
+            definitions::SparseMarker,
+        ),
+    );
 }
 
 fn advance(
@@ -217,9 +233,21 @@ impl Plugin for Content {
             .add_systems(Update, inspect_conflicting_access)
             .add_systems(Update, (inspect_exactly_one, inspect_non_empty))
             .add_systems(Update, inspect_any_of)
+            .add_systems(Update, inspect_change_detection)
             .add_systems(Update, tick_thread_affine)
             .add_systems(Update, observe_removed)
             .add_systems(Update, conditional_noop.run_if(enabled))
+            .add_systems(Update, conditional_noop.run_if(not(enabled)))
+            .add_systems(Update, conditional_noop.run_if(condition_changed(enabled)))
+            .add_systems(
+                Update,
+                conditional_noop
+                    .run_if(enabled.and_then(resource_exists::<definitions::TickCount>)),
+            )
+            .add_systems(
+                Update,
+                conditional_noop.run_if(condition_changed_to(true, enabled)),
+            )
             .add_systems(Update, conditional_noop.run_if(run_once))
             .add_systems(
                 Update,
@@ -262,6 +290,10 @@ impl Plugin for Content {
             .add_systems(
                 Update,
                 conditional_noop.run_if(any_with_component::<definitions::Primary>),
+            )
+            .add_systems(
+                Update,
+                conditional_noop.run_if(any_with_component::<definitions::SparseMarker>),
             )
             .add_systems(
                 Update,

@@ -155,16 +155,16 @@ pub trait IntoSystemSetConfigs: Sized {
 
     fn run_if<C, Marker>(self, condition: C) -> SystemSetConfigs
     where
-        C: bevy_ecs::system::IntoSystem<(), bool, Marker>,
-        C::System: bevy_ecs::system::ReadOnlySystem,
+        C: usf_ecs::IntoSystem<(), bool, Marker>,
+        C::System: usf_ecs::ReadOnlySystem,
     {
         self.into_usf_set_configs().run_if(condition)
     }
 
     fn distributive_run_if<C, Marker>(self, condition: C) -> SystemSetConfigs
     where
-        C: bevy_ecs::system::IntoSystem<(), bool, Marker> + Clone,
-        C::System: bevy_ecs::system::ReadOnlySystem,
+        C: usf_ecs::IntoSystem<(), bool, Marker> + Clone,
+        C::System: usf_ecs::ReadOnlySystem,
     {
         self.into_usf_set_configs().distributive_run_if(condition)
     }
@@ -256,8 +256,8 @@ impl SystemSetConfigs {
 
     pub fn run_if<C, Marker>(self, condition: C) -> Self
     where
-        C: bevy_ecs::system::IntoSystem<(), bool, Marker>,
-        C::System: bevy_ecs::system::ReadOnlySystem,
+        C: usf_ecs::IntoSystem<(), bool, Marker>,
+        C::System: usf_ecs::ReadOnlySystem,
     {
         Self {
             inner: bevy_ecs::schedule::IntoScheduleConfigs::run_if(self.inner, condition),
@@ -266,8 +266,8 @@ impl SystemSetConfigs {
 
     pub fn distributive_run_if<C, Marker>(self, condition: C) -> Self
     where
-        C: bevy_ecs::system::IntoSystem<(), bool, Marker> + Clone,
-        C::System: bevy_ecs::system::ReadOnlySystem,
+        C: usf_ecs::IntoSystem<(), bool, Marker> + Clone,
+        C::System: usf_ecs::ReadOnlySystem,
     {
         Self {
             inner: bevy_ecs::schedule::IntoScheduleConfigs::distributive_run_if(
@@ -376,8 +376,8 @@ pub trait IntoSystemConfigs<Marker>: Sized {
     }
     fn run_if<C, ConditionMarker>(self, condition: C) -> SystemConfigs
     where
-        C: bevy_ecs::system::IntoSystem<(), bool, ConditionMarker>,
-        C::System: bevy_ecs::system::ReadOnlySystem,
+        C: usf_ecs::IntoSystem<(), bool, ConditionMarker>,
+        C::System: usf_ecs::ReadOnlySystem,
     {
         SystemConfigs {
             inner: bevy_ecs::schedule::IntoScheduleConfigs::run_if(
@@ -388,8 +388,8 @@ pub trait IntoSystemConfigs<Marker>: Sized {
     }
     fn distributive_run_if<C, ConditionMarker>(self, condition: C) -> SystemConfigs
     where
-        C: bevy_ecs::system::IntoSystem<(), bool, ConditionMarker> + Clone,
-        C::System: bevy_ecs::system::ReadOnlySystem,
+        C: usf_ecs::IntoSystem<(), bool, ConditionMarker> + Clone,
+        C::System: usf_ecs::ReadOnlySystem,
     {
         SystemConfigs {
             inner: bevy_ecs::schedule::IntoScheduleConfigs::distributive_run_if(

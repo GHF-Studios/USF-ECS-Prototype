@@ -38,6 +38,9 @@ impl<T: Send + Sync + 'static> ResourceRef<'_, T> {
     pub fn is_changed(&self) -> bool {
         self.inner.is_changed()
     }
+    pub fn last_changed(&self) -> crate::ChangeTick {
+        crate::ChangeTick::from_backend(self.inner.last_changed())
+    }
 }
 
 /// Mutable access to a wrapped resource.
@@ -63,6 +66,9 @@ impl<T: Send + Sync + 'static> ResourceMut<'_, T> {
     pub fn is_changed(&self) -> bool {
         self.inner.is_changed()
     }
+    pub fn last_changed(&self) -> crate::ChangeTick {
+        crate::ChangeTick::from_backend(self.inner.last_changed())
+    }
     pub fn set_changed(&mut self) {
         self.inner.set_changed();
     }
@@ -84,6 +90,17 @@ impl<T: 'static> Deref for LocalResourceRef<'_, T> {
         &self.inner
     }
 }
+impl<T: 'static> LocalResourceRef<'_, T> {
+    pub fn is_added(&self) -> bool {
+        self.inner.is_added()
+    }
+    pub fn is_changed(&self) -> bool {
+        self.inner.is_changed()
+    }
+    pub fn last_changed(&self) -> crate::ChangeTick {
+        crate::ChangeTick::from_backend(self.inner.last_changed())
+    }
+}
 
 /// Mutable access to a thread-affine world value.
 #[derive(bevy_ecs::system::SystemParam)]
@@ -99,6 +116,20 @@ impl<T: 'static> Deref for LocalResourceMut<'_, T> {
 impl<T: 'static> DerefMut for LocalResourceMut<'_, T> {
     fn deref_mut(&mut self) -> &mut T {
         &mut self.inner
+    }
+}
+impl<T: 'static> LocalResourceMut<'_, T> {
+    pub fn is_added(&self) -> bool {
+        self.inner.is_added()
+    }
+    pub fn is_changed(&self) -> bool {
+        self.inner.is_changed()
+    }
+    pub fn set_changed(&mut self) {
+        self.inner.set_changed();
+    }
+    pub fn last_changed(&self) -> crate::ChangeTick {
+        crate::ChangeTick::from_backend(self.inner.last_changed())
     }
 }
 
@@ -134,6 +165,20 @@ impl<T> DerefMut for WorldLocalResourceMut<'_, T> {
         &mut self.inner
     }
 }
+impl<T> WorldLocalResourceMut<'_, T> {
+    pub fn is_added(&self) -> bool {
+        self.inner.is_added()
+    }
+    pub fn is_changed(&self) -> bool {
+        self.inner.is_changed()
+    }
+    pub fn set_changed(&mut self) {
+        self.inner.set_changed();
+    }
+    pub fn last_changed(&self) -> crate::ChangeTick {
+        crate::ChangeTick::from_backend(self.inner.last_changed())
+    }
+}
 impl<'w, T> WorldResourceMut<'w, T> {
     pub(crate) fn new(inner: bevy_ecs::change_detection::Mut<'w, Resource<T>>) -> Self {
         Self { inner }
@@ -159,5 +204,8 @@ impl<T> WorldResourceMut<'_, T> {
     }
     pub fn set_changed(&mut self) {
         self.inner.set_changed();
+    }
+    pub fn last_changed(&self) -> crate::ChangeTick {
+        crate::ChangeTick::from_backend(self.inner.last_changed())
     }
 }

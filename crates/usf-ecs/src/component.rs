@@ -160,6 +160,11 @@ impl<'w, T, S: Storage> ComponentMut<'w, T, S> {
         self.inner.is_changed()
     }
 
+    /// Tick of the most recent insertion or mutable access.
+    pub fn last_changed(&self) -> crate::ChangeTick {
+        crate::ChangeTick::from_backend(self.inner.last_changed())
+    }
+
     /// Mark this component changed without requiring a mutable dereference.
     pub fn set_changed(&mut self) {
         self.inner.set_changed();

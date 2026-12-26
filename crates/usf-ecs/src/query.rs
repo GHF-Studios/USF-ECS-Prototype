@@ -1,4 +1,4 @@
-use crate::{Component, ComponentMut, ComponentType, Entity, Storage, TableStorage};
+use crate::{Component, ComponentMut, ComponentRef, ComponentType, Entity, Storage, TableStorage};
 use core::marker::PhantomData;
 
 /// A safe query predicate. Content names these USF filters; the backend filter
@@ -187,6 +187,33 @@ impl<S: Storage> MutableQueryData<S> for () {
     where
         Self::Backend: 'w + 's,
     {
+    }
+}
+
+impl<T: ComponentType, S: Storage> QueryData<S> for ComponentRef<'static, T> {
+    type Backend = bevy_ecs::change_detection::Ref<'static, Component<T, S>>;
+    type Item<'w> = ComponentRef<'w, T>;
+
+    fn map_read<'w, 's>(
+        item: bevy_ecs::change_detection::Ref<'w, Component<T, S>>,
+    ) -> Self::Item<'w>
+    where
+        Self::Backend: 'w + 's,
+    {
+        ComponentRef::new(item.map(Component::as_inner))
+    }
+}
+
+impl<T: ComponentType, S: Storage> MutableQueryData<S> for ComponentRef<'static, T> {
+    type MutItem<'w> = ComponentRef<'w, T>;
+
+    fn map_mut<'w, 's>(
+        item: bevy_ecs::change_detection::Ref<'w, Component<T, S>>,
+    ) -> Self::MutItem<'w>
+    where
+        Self::Backend: 'w + 's,
+    {
+        ComponentRef::new(item.map(Component::as_inner))
     }
 }
 

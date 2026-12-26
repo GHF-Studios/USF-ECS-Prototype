@@ -1,7 +1,8 @@
 //! Common schedule conditions expressed through USF system parameters.
 
 use usf_ecs::{
-    ComponentType, Local, MessageReader, Query, QueryFilter, RemovedComponents, Res, With,
+    ComponentType, Local, MessageReader, Or, Query, QueryFilter, RemovedComponents, Res,
+    SparseStorage, TableStorage, With,
 };
 
 /// Returns true only on the first evaluation of this condition.
@@ -106,16 +107,67 @@ pub fn on_message<T: Send + Sync + 'static>(mut messages: MessageReader<T>) -> b
 
 /// Runs when one or more components of the specified type were removed since
 /// this condition last ran.
-pub fn any_component_removed<T: ComponentType>(mut removed: RemovedComponents<T>) -> bool {
-    removed.read().count() > 0
+pub fn any_component_removed<T: ComponentType>(
+    mut table_removed: RemovedComponents<T, TableStorage>,
+    mut sparse_removed: RemovedComponents<T, SparseStorage>,
+) -> bool {
+    let table_had_removals = table_removed.read().count() > 0;
+    let sparse_had_removals = sparse_removed.read().count() > 0;
+    table_had_removals || sparse_had_removals
 }
 
 /// Runs while at least one entity has the specified component.
-pub fn any_with_component<T: ComponentType>(query: Query<(), With<T>>) -> bool {
+pub fn any_with_component<T: ComponentType>(
+    query: Query<(), Or<(With<T, TableStorage>, With<T, SparseStorage>)>>,
+) -> bool {
     !query.is_empty()
 }
 
 /// Runs when at least one entity matches the supplied query filter.
 pub fn any_match_filter<F: QueryFilter>(query: Query<(), F>) -> bool {
     !query.is_empty()
+}
+
+/// Negates another read-only system condition.
+pub fn not<Condition, Marker>(
+    condition: Condition,
+) -> usf_ecs::__private::bevy_ecs::schedule::NotSystem<Condition::System>
+where
+    Condition: usf_ecs::IntoSystem<(), bool, Marker>,
+    Condition::System: usf_ecs::ReadOnlySystem,
+{
+    usf_ecs::__private::bevy_ecs::schedule::common_conditions::not(condition)
+}
+
+/// Runs when another condition's result changes from its previous evaluation.
+pub fn condition_changed<Condition, Marker, Input>(
+    condition: Condition,
+) -> impl usf_ecs::__private::bevy_ecs::schedule::SystemCondition<(), Input>
+where
+    Input: usf_ecs::SystemInput,
+    for<'i> Input: usf_ecs::__private::bevy_ecs::system::SystemInput<
+            Inner<'i> = <Input as usf_ecs::SystemInput>::Inner<'i>,
+        >,
+    Condition: usf_ecs::IntoSystem<Input, bool, Marker>,
+    Condition::System: usf_ecs::ReadOnlySystem,
+{
+    usf_ecs::__private::bevy_ecs::schedule::common_conditions::condition_changed(condition)
+}
+
+/// Runs when another condition changes to the requested boolean value.
+pub fn condition_changed_to<Condition, Marker, Input>(
+    value: bool,
+    condition: Condition,
+) -> impl usf_ecs::__private::bevy_ecs::schedule::SystemCondition<(), Input>
+where
+    Input: usf_ecs::SystemInput,
+    for<'i> Input: usf_ecs::__private::bevy_ecs::system::SystemInput<
+            Inner<'i> = <Input as usf_ecs::SystemInput>::Inner<'i>,
+        >,
+    Condition: usf_ecs::IntoSystem<Input, bool, Marker>,
+    Condition::System: usf_ecs::ReadOnlySystem,
+{
+    usf_ecs::__private::bevy_ecs::schedule::common_conditions::condition_changed_to(
+        value, condition,
+    )
 }
