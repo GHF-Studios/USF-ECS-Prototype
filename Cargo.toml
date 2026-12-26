@@ -1,0 +1,15 @@
+[workspace]
+resolver = "3"
+members = ["crates/usf-ecs", "crates/usf-app", "examples/content"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+
+[workspace.dependencies]
+bevy_ecs = { version = "=0.20.1", default-features = false, features = ["std", "bevy_reflect", "async_executor", "backtrace"] }
+bevy_app = { version = "=0.20.1", default-features = false, features = ["std", "bevy_reflect", "error_panic_hook"] }
+usf-ecs = { path = "crates/usf-ecs" }
+usf-app = { path = "crates/usf-app" }

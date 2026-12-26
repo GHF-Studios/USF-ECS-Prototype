@@ -1,0 +1,23 @@
+[package]
+name = "usf-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["std", "reflection", "error_panic_hook"]
+std = ["bevy_app/std"]
+reflection = ["bevy_app/bevy_reflect"]
+debug_stepping = ["bevy_app/bevy_debug_stepping"]
+critical-section = ["bevy_app/critical-section"]
+error_panic_hook = ["bevy_app/error_panic_hook"]
+hotpatching = ["bevy_app/hotpatching"]
+reflect_auto_register = ["bevy_app/reflect_auto_register"]
+reflect_functions = ["bevy_app/reflect_functions"]
+trace = ["bevy_app/trace"]
+web = ["bevy_app/web"]
+
+[dependencies]
+bevy_app.workspace = true
+usf-ecs.workspace = true

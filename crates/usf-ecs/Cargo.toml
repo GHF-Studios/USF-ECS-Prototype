@@ -1,0 +1,26 @@
+[package]
+name = "usf-ecs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["std", "reflection", "async_executor", "backtrace"]
+std = ["bevy_ecs/std"]
+reflection = ["bevy_ecs/bevy_reflect"]
+async_executor = ["bevy_ecs/async_executor"]
+backtrace = ["bevy_ecs/backtrace"]
+critical-section = ["bevy_ecs/critical-section"]
+debug = ["bevy_ecs/debug"]
+detailed_trace = ["bevy_ecs/detailed_trace"]
+hotpatching = ["bevy_ecs/hotpatching"]
+multi_threaded = ["bevy_ecs/multi_threaded"]
+reflect_auto_register = ["bevy_ecs/reflect_auto_register"]
+reflect_functions = ["bevy_ecs/reflect_functions"]
+serialize = ["bevy_ecs/serialize"]
+trace = ["bevy_ecs/trace"]
+track_location = ["bevy_ecs/track_location"]
+
+[dependencies]
+bevy_ecs.workspace = true
