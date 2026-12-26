@@ -64,7 +64,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [ ] Cover safe command-queue operations and common deferred entity operations beyond the current convenience set.
 - [ ] Preserve deferred semantics while adding try/return-value variants for queued operations where callers need success information.
 - [ ] Add event/observer conditions, direct entity-scoped observer registration/removal, observer identity, and supported trigger-target patterns.
-- [ ] Complete message cursor management, read-with-ID access, and explicit queue maintenance/clearing operations. Basic unread cursor inspection, cursor clearing, and batch writes are available.
+- [x] Complete common message cursor operations, read-with-ID access, typed write IDs, and explicit queue clearing. Readers expose unread length/emptiness and cursor clearing; writers support batches and default values.
 - [ ] Decide and implement general authored relationship types; current hierarchy helpers only cover the built-in parent/child relationship.
 - [ ] Add relationship traversal and propagation contracts and define their behavior on reparenting, despawn, and stale targets.
 - [ ] Keep events, buffered messages, commands, and relationships distinct in ownership and lifecycle semantics.

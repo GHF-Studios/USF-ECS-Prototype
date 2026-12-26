@@ -259,6 +259,18 @@ impl<'w> WorldMut<'w> {
             .write_message(crate::Message::new(value))
             .is_some()
     }
+    /// Clear every retained message of a registered message type.
+    /// Returns `false` when the message queue has not been registered.
+    pub fn clear_messages<T: Send + Sync + 'static>(&mut self) -> bool {
+        let Some(mut messages) = self
+            .inner
+            .get_resource_mut::<bevy_ecs::message::Messages<crate::Message<T>>>()
+        else {
+            return false;
+        };
+        messages.clear();
+        true
+    }
     pub fn insert_resource<T: Send + Sync + 'static>(&mut self, resource: T) {
         self.inner.insert_resource(Resource::new(resource));
     }

@@ -219,8 +219,9 @@ fn observe(
     if messages.is_empty() {
         return;
     }
-    for step in messages.read() {
+    for (step, id) in messages.read_with_id() {
         observed.0 = step.0;
+        let _sequence = id.sequence();
     }
 }
 
@@ -522,6 +523,8 @@ fn main() {
         "position={:.1}, velocity={:.1}, command-spawned position={:.1}, observed message={}, observed event={}",
         position.0, velocity.0, spawned_position.0, observed.0, pulse_seen.0
     );
+    assert!(app.world_mut().clear_messages::<definitions::Step>());
+    assert!(!app.world_mut().clear_messages::<definitions::Pulse>());
 
     let cleanup_count = Arc::new(AtomicUsize::new(0));
     let mut lifecycle_app = App::new();

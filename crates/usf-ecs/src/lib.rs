@@ -29,7 +29,7 @@ pub use component::{
 };
 pub use entity::Entity;
 pub use event::{EntityEvent, Event};
-pub use message::{Message, MessageReader, MessageWriter};
+pub use message::{Message, MessageId, MessageReader, MessageWriter};
 pub use query::{
     Added, AnyOf, Changed, Has, MutableQueryData, Or, Query, QueryCardinalityError,
     QueryCombinationsMut, QueryData, QueryEntityError, QueryFilter, QueryManyMut, With, Without,
@@ -78,14 +78,14 @@ pub mod prelude {
         ComponentHook, ComponentHookContext, ComponentMut, ComponentType, DeferredWorld, Entity,
         EntityCommands, EntityEvent, EntityMut, EntityNotSpawned, EntityRef, Event, Has, In, InMut,
         InRef, IntoSystem, Local, LocalResourceMut, LocalResourceRef, LocalState, LogLevel,
-        Message, MessageReader, MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut, Or,
-        ParamBuilder, ParamSet, Populated, Query, QueryCardinalityError, QueryCombinationsMut,
-        QueryData, QueryEntityError, QueryFilter, QueryManyMut, QueryState, ReadOnlySystem,
-        ReadOnlySystemParam, ReadQueryState, Ref, RemovedComponents, Res, ResMut, Resource,
-        ResourceMut, ResourceRef, ScheduleBuildSettings, ScheduleLabel, Single, SparseStorage,
-        StaticSystemInput, StaticSystemParam, Storage, StorageKind, System, SystemFlags, SystemIn,
-        SystemInput, SystemParam, SystemParamBuilder, SystemParamError, SystemSet, SystemState,
-        SystemStateFlags, TableStorage, With, Without, WorldLocalResourceMut, WorldMut, WorldRef,
-        WorldResourceMut,
+        Message, MessageId, MessageReader, MessageWriter, Mut, MutableQueryData, NonSend,
+        NonSendMut, Or, ParamBuilder, ParamSet, Populated, Query, QueryCardinalityError,
+        QueryCombinationsMut, QueryData, QueryEntityError, QueryFilter, QueryManyMut, QueryState,
+        ReadOnlySystem, ReadOnlySystemParam, ReadQueryState, Ref, RemovedComponents, Res, ResMut,
+        Resource, ResourceMut, ResourceRef, ScheduleBuildSettings, ScheduleLabel, Single,
+        SparseStorage, StaticSystemInput, StaticSystemParam, Storage, StorageKind, System,
+        SystemFlags, SystemIn, SystemInput, SystemParam, SystemParamBuilder, SystemParamError,
+        SystemSet, SystemState, SystemStateFlags, TableStorage, With, Without,
+        WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut,
     };
 }
