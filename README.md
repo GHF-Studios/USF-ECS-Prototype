@@ -8,7 +8,8 @@ This repository develops a USF-owned authoring surface over Bevy ECS/App
 
 - Components are ordinary Rust data explicitly marked with `#[derive(Component)]`.
   USF carriers choose table or sparse storage without making the payload itself
-  implement a backend trait.
+  implement a backend trait. `#[component(on_add = path)]` and the matching
+  insert/discard/remove/despawn attributes register USF-facing lifecycle hooks.
 - `#[derive(Bundle)]` composes component payloads into a spawn/insert unit.
 - Typed `Query` and `QueryMut` support component tuples, mixed `Read<T>` /
   `Write<T>` access, optional values, presence checks, and
@@ -35,6 +36,8 @@ This repository develops a USF-owned authoring surface over Bevy ECS/App
   available explicitly.
 - The built-in entity hierarchy supports parent/child attachment, detachment,
   and read-only relationship inspection through USF entity identities.
+- Lifecycle hooks receive a `DeferredWorld` and a USF entity context, so their
+  callback code stays on the USF side of the Bevy boundary.
 - `RemovedComponents<T>` gives each system an independent removal cursor;
   component and resource mutable access expose added/changed state and an
   explicit `set_changed` operation.
@@ -52,9 +55,8 @@ are easy to review.
 
 This is a broad, working facade, not yet complete parity with every public
 Bevy ECS/App mechanism. Remaining areas include authored relationship types,
-advanced query builders and parallel scheduling controls, component lifecycle
-observers beyond removal tracking, reflective/dynamic world operations,
-reusable templates, custom system-parameter builders/registries, and the
+advanced query builders and parallel scheduling controls, reflective/dynamic
+world operations, reusable templates, custom system-parameter builders/registries, and the
 complete schedule configuration vocabulary. Several app startup/shutdown and
 error-handling facilities are also not represented yet.
 The inventory in

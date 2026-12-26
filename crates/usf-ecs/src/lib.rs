@@ -22,7 +22,8 @@ pub use bundle::Bundle;
 pub use change_detection::RemovedComponents;
 pub use commands::{BackendCommandsExt, Command, Commands, EntityCommands};
 pub use component::{
-    Component, ComponentMut, ComponentType, SparseStorage, Storage, StorageKind, TableStorage,
+    Component, ComponentHook, ComponentMut, ComponentType, SparseStorage, Storage, StorageKind,
+    TableStorage,
 };
 pub use entity::Entity;
 pub use event::{EntityEvent, Event};
@@ -47,7 +48,7 @@ pub use system::{
 pub use usf_ecs_macros::{Bundle, Component, ScheduleLabel, SystemSet};
 #[doc(hidden)]
 pub use world::BackendWorldExt;
-pub use world::{EntityMut, EntityRef, WorldMut, WorldRef};
+pub use world::{ComponentHookContext, DeferredWorld, EntityMut, EntityRef, WorldMut, WorldRef};
 
 /// Bevy version used internally by this implementation.
 pub const SUBSTRATE_VERSION: &str = "0.20.1";
@@ -55,13 +56,14 @@ pub const SUBSTRATE_VERSION: &str = "0.20.1";
 /// Common USF ECS authoring imports.
 pub mod prelude {
     pub use crate::{
-        Added, Bundle, Changed, Command, Commands, Component, ComponentMut, ComponentType, Entity,
-        EntityCommands, EntityEvent, EntityMut, EntityRef, Event, Has, In, Local, LocalResourceMut,
-        LocalResourceRef, Maybe, Message, MessageReader, MessageWriter, Or, ParamSet, Populated,
-        Query, QueryCardinalityError, QueryCombinationsMut, QueryFilter, QueryMut, QueryState,
-        Read, ReadOnlySystemParam, ReadQueryData, RemovedComponents, Resource, ResourceMut,
-        ResourceRef, ScheduleLabel, Single, SparseStorage, StaticSystemParam, Storage, StorageKind,
-        SystemParam, SystemParamError, SystemSet, SystemState, TableStorage, With, Without,
+        Added, Bundle, Changed, Command, Commands, Component, ComponentHook, ComponentHookContext,
+        ComponentMut, ComponentType, DeferredWorld, Entity, EntityCommands, EntityEvent, EntityMut,
+        EntityRef, Event, Has, In, Local, LocalResourceMut, LocalResourceRef, Maybe, Message,
+        MessageReader, MessageWriter, Or, ParamSet, Populated, Query, QueryCardinalityError,
+        QueryCombinationsMut, QueryFilter, QueryMut, QueryState, Read, ReadOnlySystemParam,
+        ReadQueryData, RemovedComponents, Resource, ResourceMut, ResourceRef, ScheduleLabel,
+        Single, SparseStorage, StaticSystemParam, Storage, StorageKind, SystemParam,
+        SystemParamError, SystemSet, SystemState, TableStorage, With, Without,
         WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut, Write, WriteQueryData,
     };
 }

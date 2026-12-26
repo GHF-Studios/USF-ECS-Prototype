@@ -5,6 +5,7 @@ mod definitions {
     use usf_ecs::Entity;
 
     #[derive(usf_ecs::Component)]
+    #[component(on_add = crate::position_added)]
     pub(super) struct Position(pub(super) f32);
     #[derive(usf_ecs::Component)]
     pub(super) struct Velocity(pub(super) f32);
@@ -16,6 +17,7 @@ mod definitions {
         pub(super) velocity: Velocity,
     }
     pub(super) struct TickCount(pub(super) u32);
+    pub(super) struct HookAdds(pub(super) u32);
     pub(super) struct Observed(pub(super) u32);
     pub(super) struct Step(pub(super) u32);
     pub(super) struct Pulse(pub(super) u32);
@@ -23,6 +25,12 @@ mod definitions {
     pub(super) struct ManualCount(pub(super) u32);
     pub(super) struct SubTicks(pub(super) u32);
     pub(super) struct Spawned(pub(super) Option<Entity>);
+}
+
+fn position_added(mut world: DeferredWorld<'_>, _context: ComponentHookContext) {
+    if let Some(mut count) = world.get_resource_mut::<definitions::HookAdds>() {
+        count.0 += 1;
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, ScheduleLabel)]
@@ -120,6 +128,7 @@ impl Plugin for Content {
     fn build(&self, app: &mut App) {
         let mut world = app.world_mut();
         world.insert_resource(Resource::new(definitions::TickCount(0)));
+        world.insert_resource(Resource::new(definitions::HookAdds(0)));
         world.insert_resource(Resource::new(definitions::Observed(0)));
         world.insert_resource(Resource::new(definitions::Spawned(None)));
         world.insert_resource(Resource::new(definitions::PulseSeen(0)));
@@ -233,6 +242,7 @@ fn main() {
     );
 
     let world = app.world();
+    assert_eq!(world.get_resource::<definitions::HookAdds>().unwrap().0, 8);
     let position = world
         .get::<definitions::Position, TableStorage>(entity)
         .unwrap();

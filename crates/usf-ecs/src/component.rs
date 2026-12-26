@@ -5,7 +5,16 @@ use core::{
 };
 
 /// A Rust data type that can be stored as a USF component.
-pub trait ComponentType: Send + Sync + 'static {}
+pub trait ComponentType: Send + Sync + 'static {
+    const ON_ADD: Option<ComponentHook> = None;
+    const ON_INSERT: Option<ComponentHook> = None;
+    const ON_DISCARD: Option<ComponentHook> = None;
+    const ON_REMOVE: Option<ComponentHook> = None;
+    const ON_DESPAWN: Option<ComponentHook> = None;
+}
+
+/// A component lifecycle callback authored against USF world and entity types.
+pub type ComponentHook = for<'w> fn(crate::DeferredWorld<'w>, crate::ComponentHookContext);
 
 /// Storage strategy selected for a USF component carrier.
 pub trait Storage: private::Sealed + Send + Sync + 'static {
@@ -77,6 +86,59 @@ impl<T: ComponentType, S: Storage> bevy_ecs::component::Component for Component<
         StorageKind::Sparse => bevy_ecs::component::StorageType::SparseSet,
     };
     type Mutability = bevy_ecs::component::Mutable;
+
+    fn on_add() -> Option<bevy_ecs::lifecycle::ComponentHook> {
+        <AddHook as HookKind<T>>::HOOK.map(|_| invoke_component_hook::<T, AddHook> as _)
+    }
+    fn on_insert() -> Option<bevy_ecs::lifecycle::ComponentHook> {
+        <InsertHook as HookKind<T>>::HOOK.map(|_| invoke_component_hook::<T, InsertHook> as _)
+    }
+    fn on_discard() -> Option<bevy_ecs::lifecycle::ComponentHook> {
+        <DiscardHook as HookKind<T>>::HOOK.map(|_| invoke_component_hook::<T, DiscardHook> as _)
+    }
+    fn on_remove() -> Option<bevy_ecs::lifecycle::ComponentHook> {
+        <RemoveHook as HookKind<T>>::HOOK.map(|_| invoke_component_hook::<T, RemoveHook> as _)
+    }
+    fn on_despawn() -> Option<bevy_ecs::lifecycle::ComponentHook> {
+        <DespawnHook as HookKind<T>>::HOOK.map(|_| invoke_component_hook::<T, DespawnHook> as _)
+    }
+}
+
+struct AddHook;
+struct InsertHook;
+struct DiscardHook;
+struct RemoveHook;
+struct DespawnHook;
+
+trait HookKind<T: ComponentType> {
+    const HOOK: Option<ComponentHook>;
+}
+impl<T: ComponentType> HookKind<T> for AddHook {
+    const HOOK: Option<ComponentHook> = T::ON_ADD;
+}
+impl<T: ComponentType> HookKind<T> for InsertHook {
+    const HOOK: Option<ComponentHook> = T::ON_INSERT;
+}
+impl<T: ComponentType> HookKind<T> for DiscardHook {
+    const HOOK: Option<ComponentHook> = T::ON_DISCARD;
+}
+impl<T: ComponentType> HookKind<T> for RemoveHook {
+    const HOOK: Option<ComponentHook> = T::ON_REMOVE;
+}
+impl<T: ComponentType> HookKind<T> for DespawnHook {
+    const HOOK: Option<ComponentHook> = T::ON_DESPAWN;
+}
+
+fn invoke_component_hook<T: ComponentType, K: HookKind<T>>(
+    world: bevy_ecs::world::DeferredWorld<'_>,
+    context: bevy_ecs::lifecycle::HookContext,
+) {
+    if let Some(hook) = K::HOOK {
+        hook(
+            crate::DeferredWorld::new(world),
+            crate::ComponentHookContext::new(crate::Entity::from_backend(context.entity)),
+        );
+    }
 }
 
 /// Mutable component access returned by USF queries and world views.

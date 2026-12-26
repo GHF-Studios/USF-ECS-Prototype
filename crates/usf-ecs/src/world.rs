@@ -1,7 +1,59 @@
 use crate::{
-    Bundle, Component, ComponentMut, ComponentType, Entity, EntityEvent, Event, Resource, Storage,
-    TableStorage, WorldLocalResourceMut, WorldResourceMut,
+    BackendCommandsExt, Bundle, Commands, Component, ComponentMut, ComponentType, Entity,
+    EntityEvent, Event, Resource, Storage, TableStorage, WorldLocalResourceMut, WorldResourceMut,
 };
+
+/// Restricted world access available during component lifecycle callbacks.
+pub struct DeferredWorld<'w> {
+    inner: bevy_ecs::world::DeferredWorld<'w>,
+}
+
+impl<'w> DeferredWorld<'w> {
+    pub(crate) fn new(inner: bevy_ecs::world::DeferredWorld<'w>) -> Self {
+        Self { inner }
+    }
+
+    pub fn get_mut<T: ComponentType, S: Storage>(
+        &mut self,
+        entity: Entity,
+    ) -> Option<ComponentMut<'_, T, S>> {
+        self.inner
+            .get_mut::<Component<T, S>>(entity.backend())
+            .map(ComponentMut::new)
+    }
+
+    pub fn get_resource_mut<T: Send + Sync + 'static>(
+        &mut self,
+    ) -> Option<WorldResourceMut<'_, T>> {
+        self.inner
+            .get_resource_mut::<Resource<T>>()
+            .map(WorldResourceMut::new)
+    }
+
+    pub fn commands(&mut self) -> Commands<'_, '_> {
+        self.inner.commands().usf_commands()
+    }
+
+    pub fn trigger<T: Send + Sync + 'static>(&mut self, value: T) {
+        self.inner.trigger(Event::new(value));
+    }
+}
+
+/// Stable USF context for a component lifecycle callback.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ComponentHookContext {
+    entity: Entity,
+}
+
+impl ComponentHookContext {
+    pub(crate) fn new(entity: Entity) -> Self {
+        Self { entity }
+    }
+
+    pub fn entity(self) -> Entity {
+        self.entity
+    }
+}
 
 /// Read-only access to a USF ECS world.
 pub struct WorldRef<'w> {

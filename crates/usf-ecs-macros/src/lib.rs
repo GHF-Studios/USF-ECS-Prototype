@@ -4,10 +4,34 @@ use syn::{DeriveInput, parse_macro_input};
 
 /// Marks authored Rust data as a component payload accepted by USF queries.
 /// The stored ECS component remains a USF-owned carrier.
-#[proc_macro_derive(Component)]
+#[proc_macro_derive(Component, attributes(component))]
 pub fn derive_component(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     let name = input.ident;
+    let mut hooks = std::collections::BTreeMap::<String, syn::Path>::new();
+    for attribute in input
+        .attrs
+        .iter()
+        .filter(|attribute| attribute.path().is_ident("component"))
+    {
+        let result = attribute.parse_nested_meta(|meta| {
+            let Some(name) = meta.path.get_ident().map(ToString::to_string) else {
+                return Err(meta.error("component hook name must be an identifier"));
+            };
+            let path: syn::Path = meta.value()?.parse()?;
+            if !matches!(
+                name.as_str(),
+                "on_add" | "on_insert" | "on_discard" | "on_remove" | "on_despawn"
+            ) {
+                return Err(meta.error("unsupported component hook"));
+            }
+            hooks.insert(name, path);
+            Ok(())
+        });
+        if let Err(error) = result {
+            return error.to_compile_error().into();
+        }
+    }
     let mut generics = input.generics.clone();
     let type_generics = input.generics.split_for_impl().1;
     generics
@@ -15,8 +39,16 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
         .predicates
         .push(syn::parse_quote!(#name #type_generics: Send + Sync + 'static));
     let (impl_generics, type_generics, where_clause) = generics.split_for_impl();
+    let hook_constants = hooks.iter().map(|(hook, path)| {
+        let hook = syn::Ident::new(&hook.to_ascii_uppercase(), name.span());
+        quote! {
+            const #hook: Option<::usf_ecs::ComponentHook> = Some(#path);
+        }
+    });
     let expanded = quote! {
-        impl #impl_generics ::usf_ecs::ComponentType for #name #type_generics #where_clause {}
+        impl #impl_generics ::usf_ecs::ComponentType for #name #type_generics #where_clause {
+            #(#hook_constants)*
+        }
     };
     expanded.into()
 }
