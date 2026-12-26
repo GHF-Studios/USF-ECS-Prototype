@@ -1,6 +1,6 @@
 use crate::{
-    Entity, QueryEntityError, QueryFilter, QueryManyMut, ReadQueryData, WorldMut, WorldRef,
-    WriteQueryData,
+    Entity, MutableQueryData, QueryData, QueryEntityError, QueryFilter, QueryManyMut, WorldMut,
+    WorldRef,
 };
 use core::marker::PhantomData;
 
@@ -8,13 +8,13 @@ use core::marker::PhantomData;
 /// system. The state should be created against the world it will query.
 pub struct ReadQueryState<D, S: crate::Storage = crate::TableStorage, F: QueryFilter = ()>
 where
-    D: ReadQueryData<S>,
+    D: QueryData<S>,
 {
     inner: bevy_ecs::query::QueryState<D::Backend, F::Backend>,
     marker: PhantomData<(D, S, F)>,
 }
 
-impl<D: ReadQueryData<S>, S: crate::Storage, F: QueryFilter> ReadQueryState<D, S, F> {
+impl<D: QueryData<S>, S: crate::Storage, F: QueryFilter> ReadQueryState<D, S, F> {
     pub fn new(world: &mut WorldMut<'_>) -> Self {
         Self {
             inner: world.inner.query_filtered::<D::Backend, F::Backend>(),
@@ -29,7 +29,7 @@ impl<D: ReadQueryData<S>, S: crate::Storage, F: QueryFilter> ReadQueryState<D, S
     where
         'w: 's,
     {
-        self.inner.iter(world.inner).map(D::map)
+        self.inner.iter(world.inner).map(D::map_read)
     }
 
     pub fn get<'w>(
@@ -39,7 +39,7 @@ impl<D: ReadQueryData<S>, S: crate::Storage, F: QueryFilter> ReadQueryState<D, S
     ) -> Result<D::Item<'w>, QueryEntityError> {
         self.inner
             .get(world.inner, entity.backend())
-            .map(D::map)
+            .map(D::map_read)
             .map_err(QueryEntityError::from_backend)
     }
 
@@ -50,7 +50,7 @@ impl<D: ReadQueryData<S>, S: crate::Storage, F: QueryFilter> ReadQueryState<D, S
     ) -> Result<[D::Item<'w>; N], QueryEntityError> {
         self.inner
             .get_many(world.inner, entities.map(Entity::backend))
-            .map(|items| items.map(D::map))
+            .map(|items| items.map(D::map_read))
             .map_err(QueryEntityError::from_backend)
     }
 
@@ -64,7 +64,11 @@ impl<D: ReadQueryData<S>, S: crate::Storage, F: QueryFilter> ReadQueryState<D, S
     {
         self.inner
             .iter_many(world.inner, entities.iter().copied().map(Entity::backend))
-            .map(|result| result.map(D::map).map_err(QueryEntityError::from_backend))
+            .map(|result| {
+                result
+                    .map(D::map_read)
+                    .map_err(QueryEntityError::from_backend)
+            })
     }
 
     pub fn contains(&mut self, world: &WorldRef<'_>, entity: Entity) -> bool {
@@ -84,13 +88,13 @@ impl<D: ReadQueryData<S>, S: crate::Storage, F: QueryFilter> ReadQueryState<D, S
 /// system. The state should be created against the world it will query.
 pub struct QueryState<D, S: crate::Storage = crate::TableStorage, F: QueryFilter = ()>
 where
-    D: WriteQueryData<S>,
+    D: MutableQueryData<S>,
 {
     inner: bevy_ecs::query::QueryState<D::Backend, F::Backend>,
     marker: PhantomData<(D, S, F)>,
 }
 
-impl<D: WriteQueryData<S>, S: crate::Storage, F: QueryFilter> QueryState<D, S, F> {
+impl<D: MutableQueryData<S>, S: crate::Storage, F: QueryFilter> QueryState<D, S, F> {
     pub fn new(world: &mut WorldMut<'_>) -> Self {
         Self {
             inner: world.inner.query_filtered::<D::Backend, F::Backend>(),
@@ -101,24 +105,24 @@ impl<D: WriteQueryData<S>, S: crate::Storage, F: QueryFilter> QueryState<D, S, F
     pub fn iter_mut<'w, 's>(
         &'s mut self,
         world: &'w mut WorldMut<'_>,
-    ) -> impl Iterator<Item = D::Item<'w>> + 's
+    ) -> impl Iterator<Item = D::MutItem<'w>> + 's
     where
         'w: 's,
     {
-        self.inner.iter_mut(world.inner).map(D::map)
+        self.inner.iter_mut(world.inner).map(D::map_mut)
     }
 
     pub fn get_mut<'w, 's>(
         &'s mut self,
         world: &'w mut WorldMut<'_>,
         entity: Entity,
-    ) -> Result<D::Item<'w>, QueryEntityError>
+    ) -> Result<D::MutItem<'w>, QueryEntityError>
     where
         'w: 's,
     {
         self.inner
             .get_mut(world.inner, entity.backend())
-            .map(D::map)
+            .map(D::map_mut)
             .map_err(QueryEntityError::from_backend)
     }
 
@@ -126,10 +130,10 @@ impl<D: WriteQueryData<S>, S: crate::Storage, F: QueryFilter> QueryState<D, S, F
         &'w mut self,
         world: &'w mut WorldMut<'_>,
         entities: [Entity; N],
-    ) -> Result<[D::Item<'w>; N], QueryEntityError> {
+    ) -> Result<[D::MutItem<'w>; N], QueryEntityError> {
         self.inner
             .get_many_mut(world.inner, entities.map(Entity::backend))
-            .map(|items| items.map(D::map))
+            .map(|items| items.map(D::map_mut))
             .map_err(QueryEntityError::from_backend)
     }
 

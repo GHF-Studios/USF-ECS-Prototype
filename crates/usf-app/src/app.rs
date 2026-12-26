@@ -1,11 +1,10 @@
-use bevy_ecs::schedule::IntoScheduleConfigs as _;
 use std::sync::Arc;
 use usf_ecs::{BackendCommandsExt, BackendWorldExt, Commands, Message};
 
 use crate::sub_app::NamedSubApp;
 use crate::{
-    AppExit, ConfiguredSystemFunction, InSet, InSetIf, Plugin, PluginGroup, RunIf, Schedule,
-    SubApp, SystemFunction,
+    AppExit, IntoSystemSetConfigs, Plugin, PluginGroup, Schedule, ScheduleTarget, SubApp,
+    SystemFunction,
 };
 
 /// Application host for USF ECS content. Backend app and world types stay
@@ -77,12 +76,12 @@ impl App {
         self
     }
 
-    pub fn add_systems<M>(
+    pub fn add_systems<L: ScheduleTarget, M>(
         &mut self,
-        schedule: Schedule,
+        schedule: L,
         systems: impl SystemFunction<M>,
     ) -> &mut Self {
-        systems.register(self, schedule);
+        schedule.add_to_app(self, systems);
         self
     }
 
@@ -95,248 +94,22 @@ impl App {
         self
     }
 
-    /// Add a tuple of systems with a strict sequential order and the normal
-    /// deferred-command barriers between each system.
-    pub fn add_chained_systems<M>(
-        &mut self,
-        schedule: Schedule,
-        systems: impl SystemFunction<M>,
-    ) -> &mut Self {
-        systems.register_chained(self, schedule);
+    pub fn init_schedule<L: ScheduleTarget>(&mut self, label: L) -> &mut Self {
+        label.init_app(self);
         self
     }
 
-    /// Chain systems while leaving deferred-command application to the
-    /// schedule's regular synchronization points.
-    pub fn add_chained_systems_ignore_deferred<M>(
-        &mut self,
-        schedule: Schedule,
-        systems: impl SystemFunction<M>,
-    ) -> &mut Self {
-        systems.register_chained_ignore_deferred(self, schedule);
-        self
+    pub fn run_schedule<L: ScheduleTarget>(&mut self, label: L) {
+        label.run_app(self);
     }
 
-    /// Chain systems with weak ordering edges that do not override existing
-    /// ordering relationships.
-    pub fn add_chained_systems_weak<M>(
-        &mut self,
-        schedule: Schedule,
-        systems: impl SystemFunction<M>,
-    ) -> &mut Self {
-        systems.register_chained_weak(self, schedule);
-        self
-    }
-
-    /// Add systems to an authored schedule label.
-    pub fn add_systems_to<L: usf_ecs::ScheduleLabel, M>(
+    /// Configure authored system-set labels in a built-in or custom schedule.
+    pub fn configure_sets<L: ScheduleTarget>(
         &mut self,
         schedule: L,
-        systems: impl SystemFunction<M>,
+        sets: impl IntoSystemSetConfigs,
     ) -> &mut Self {
-        systems.register_label(self, schedule);
-        self
-    }
-
-    pub fn add_chained_systems_to<L: usf_ecs::ScheduleLabel, M>(
-        &mut self,
-        schedule: L,
-        systems: impl SystemFunction<M>,
-    ) -> &mut Self {
-        systems.register_chained_label(self, schedule);
-        self
-    }
-
-    pub fn add_chained_systems_to_ignore_deferred<L: usf_ecs::ScheduleLabel, M>(
-        &mut self,
-        schedule: L,
-        systems: impl SystemFunction<M>,
-    ) -> &mut Self {
-        systems.register_chained_ignore_deferred_label(self, schedule);
-        self
-    }
-
-    pub fn add_chained_systems_to_weak<L: usf_ecs::ScheduleLabel, M>(
-        &mut self,
-        schedule: L,
-        systems: impl SystemFunction<M>,
-    ) -> &mut Self {
-        systems.register_chained_weak_label(self, schedule);
-        self
-    }
-
-    pub fn add_systems_if<F, C, M, CM>(
-        &mut self,
-        schedule: Schedule,
-        systems: F,
-        condition: C,
-    ) -> &mut Self
-    where
-        RunIf<F, C>: ConfiguredSystemFunction<(M, CM)>,
-    {
-        RunIf {
-            system: systems,
-            condition,
-        }
-        .register_configured(self, schedule);
-        self
-    }
-
-    pub fn add_systems_to_if<L, F, C, M, CM>(
-        &mut self,
-        schedule: L,
-        systems: F,
-        condition: C,
-    ) -> &mut Self
-    where
-        L: usf_ecs::ScheduleLabel,
-        RunIf<F, C>: ConfiguredSystemFunction<(M, CM)>,
-    {
-        RunIf {
-            system: systems,
-            condition,
-        }
-        .register_configured_label(self, schedule);
-        self
-    }
-
-    pub fn init_schedule<L: usf_ecs::ScheduleLabel>(&mut self, label: L) -> &mut Self {
-        self.inner
-            .init_schedule(usf_ecs::BackendScheduleLabel(label));
-        self
-    }
-
-    pub fn run_schedule<L: usf_ecs::ScheduleLabel>(&mut self, label: L) {
-        self.inner
-            .world_mut()
-            .run_schedule(usf_ecs::BackendScheduleLabel(label));
-    }
-
-    /// Configure one system set in an authored or built-in schedule.
-    pub fn configure_set<L, S>(&mut self, schedule: L, set: S) -> &mut Self
-    where
-        L: usf_ecs::ScheduleLabel,
-        S: usf_ecs::SystemSet,
-    {
-        self.inner.configure_sets(
-            usf_ecs::BackendScheduleLabel(schedule),
-            usf_ecs::BackendSystemSet(set),
-        );
-        self
-    }
-
-    pub fn configure_set_before<L, S, B>(&mut self, schedule: L, set: S, before: B) -> &mut Self
-    where
-        L: usf_ecs::ScheduleLabel,
-        S: usf_ecs::SystemSet,
-        B: usf_ecs::SystemSet,
-    {
-        self.inner.configure_sets(
-            usf_ecs::BackendScheduleLabel(schedule),
-            usf_ecs::BackendSystemSet(set).before(usf_ecs::BackendSystemSet(before)),
-        );
-        self
-    }
-
-    pub fn configure_set_after<L, S, A>(&mut self, schedule: L, set: S, after: A) -> &mut Self
-    where
-        L: usf_ecs::ScheduleLabel,
-        S: usf_ecs::SystemSet,
-        A: usf_ecs::SystemSet,
-    {
-        self.inner.configure_sets(
-            usf_ecs::BackendScheduleLabel(schedule),
-            usf_ecs::BackendSystemSet(set).after(usf_ecs::BackendSystemSet(after)),
-        );
-        self
-    }
-
-    /// Add a system composition directly to an authored system set.
-    pub fn add_systems_to_set<L, S, F, M>(&mut self, schedule: L, set: S, systems: F) -> &mut Self
-    where
-        L: usf_ecs::ScheduleLabel,
-        S: usf_ecs::SystemSet,
-        InSet<F, S>: ConfiguredSystemFunction<M>,
-    {
-        InSet {
-            system: systems,
-            set,
-        }
-        .register_configured_label(self, schedule);
-        self
-    }
-
-    /// Add a system composition to a set in one of the standard app phases.
-    pub fn add_systems_to_phase_set<S, F, M>(
-        &mut self,
-        schedule: Schedule,
-        set: S,
-        systems: F,
-    ) -> &mut Self
-    where
-        S: usf_ecs::SystemSet,
-        InSet<F, S>: ConfiguredSystemFunction<M>,
-    {
-        InSet {
-            system: systems,
-            set,
-        }
-        .register_configured(self, schedule);
-        self
-    }
-
-    /// Add a system to a set in an app phase and gate it behind a run condition.
-    pub fn add_systems_to_phase_set_if<S, F, C, M, CM>(
-        &mut self,
-        schedule: Schedule,
-        set: S,
-        systems: F,
-        condition: C,
-    ) -> &mut Self
-    where
-        S: usf_ecs::SystemSet,
-        InSetIf<F, S, C>: ConfiguredSystemFunction<(M, CM)>,
-    {
-        InSetIf {
-            system: systems,
-            set,
-            condition,
-        }
-        .register_configured(self, schedule);
-        self
-    }
-
-    /// Add a system to an authored set and gate it behind a run condition.
-    pub fn add_systems_to_set_if<L, S, F, C, M, CM>(
-        &mut self,
-        schedule: L,
-        set: S,
-        systems: F,
-        condition: C,
-    ) -> &mut Self
-    where
-        L: usf_ecs::ScheduleLabel,
-        S: usf_ecs::SystemSet,
-        InSetIf<F, S, C>: ConfiguredSystemFunction<(M, CM)>,
-    {
-        InSetIf {
-            system: systems,
-            set,
-            condition,
-        }
-        .register_configured_label(self, schedule);
-        self
-    }
-
-    pub fn configure_phase_set_before<S: usf_ecs::SystemSet, B: usf_ecs::SystemSet>(
-        &mut self,
-        schedule: Schedule,
-        set: S,
-        before: B,
-    ) -> &mut Self {
-        let configured = usf_ecs::BackendSystemSet(set).before(usf_ecs::BackendSystemSet(before));
-        self.inner
-            .configure_sets(schedule.backend_label(), configured);
+        schedule.configure_app(self, sets.into_usf_set_configs());
         self
     }
 

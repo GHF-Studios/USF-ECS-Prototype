@@ -37,30 +37,90 @@ fn position_added(mut world: DeferredWorld<'_>, _context: ComponentHookContext) 
 struct ManualSchedule;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, SystemSet)]
 struct ManualStep;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, SystemSet)]
+struct ManualFinish;
 
-fn manual_step(mut count: ResourceMut<definitions::ManualCount>) {
+#[derive(SystemParam)]
+#[system_param(builder)]
+struct PrimaryPositions<'w, 's> {
+    positions: Query<'w, 's, &'static mut definitions::Position, With<definitions::Primary>>,
+}
+
+impl PrimaryPositions<'static, 'static> {
+    fn builder() -> impl SystemParamBuilder<Self> {
+        PrimaryPositionsBuilder {
+            positions: ParamBuilder::of::<
+                Query<
+                    'static,
+                    'static,
+                    &'static mut definitions::Position,
+                    With<definitions::Primary>,
+                >,
+            >(),
+        }
+    }
+}
+
+fn manual_step(mut count: ResMut<definitions::ManualCount>) {
     count.0 += 1;
 }
-fn sub_app_step(mut count: ResourceMut<definitions::SubTicks>) {
+fn sub_app_step(mut count: ResMut<definitions::SubTicks>) {
     count.0 += 1;
 }
 fn enabled() -> bool {
     true
 }
 fn conditional_noop() {}
+fn produce_system_input() -> u32 {
+    40
+}
+fn consume_system_input(In(value): In<u32>) {
+    assert_eq!(value, 40);
+}
+#[derive(SystemInput)]
+struct Amount(u32);
+fn consume_custom_input(Amount(value): Amount) {
+    assert_eq!(value, 17);
+}
+fn inspect_borrowed_input(InRef(value): InRef<'_, u32>) -> u32 {
+    *value + 1
+}
+fn discard_system_output() -> usize {
+    1
+}
+fn use_mutable_input(InMut(value): InMut<u32>) {
+    assert_eq!(*value, 42);
+}
+fn advance_primary(mut primary: PrimaryPositions<'_, '_>) {
+    for mut position in primary.positions.iter_mut() {
+        position.0 += 1.0;
+    }
+}
 fn inspect_conflicting_access(
-    mut accesses: ParamSet<'_, '_, Query<definitions::Position>, QueryMut<definitions::Position>>,
+    mut accesses: ParamSet<
+        '_,
+        '_,
+        Query<&'static definitions::Position>,
+        Query<&'static mut definitions::Position>,
+    >,
 ) {
     let _read_count = accesses.p0().len();
     let _mutable_count = accesses.p1().len();
 }
-fn inspect_exactly_one(primary: Single<definitions::Primary>) {
+fn inspect_exactly_one(primary: Single<&'static definitions::Primary>) {
     let _primary = primary.into_inner();
 }
-fn inspect_non_empty(mut positions: Populated<definitions::Position>) {
+fn inspect_non_empty(mut positions: Populated<&'static mut definitions::Position>) {
     let _position_count = positions.len();
 }
-fn inspect_any_of(values: Query<AnyOf<(definitions::Position, definitions::Primary)>>) {
+fn inspect_any_of(
+    values: Query<
+        AnyOf<(
+            &'static definitions::Position,
+            &'static definitions::Primary,
+        )>,
+    >,
+) {
     for (position, primary) in values.iter() {
         let _present = (position.is_some(), primary.is_some());
     }
@@ -69,34 +129,32 @@ fn observe_removed(mut removed: RemovedComponents<definitions::Position>) {
     let _removed_count = removed.read().count();
 }
 
-fn tick_thread_affine(count: LocalResourceMut<Rc<Cell<u32>>>) {
+fn tick_thread_affine(count: NonSendMut<Rc<Cell<u32>>>) {
     count.set(count.get() + 1);
 }
 
-fn setup(mut commands: Commands, mut spawned: ResourceMut<definitions::Spawned>) {
-    spawned.0 = Some(commands.spawn(definitions::Body {
-        position: definitions::Position(10.0),
-        velocity: definitions::Velocity(1.0),
-    }));
+fn setup(mut commands: Commands, mut spawned: ResMut<definitions::Spawned>) {
+    spawned.0 = Some(
+        commands
+            .spawn((definitions::Position(10.0), definitions::Velocity(1.0)))
+            .insert(definitions::Primary)
+            .id(),
+    );
     commands.spawn_batch([
-        (
-            Component::new(definitions::Position(20.0)),
-            Component::new(definitions::Velocity(0.0)),
-        ),
-        (
-            Component::new(definitions::Position(30.0)),
-            Component::new(definitions::Velocity(0.0)),
-        ),
+        (definitions::Position(20.0), definitions::Velocity(0.0)),
+        (definitions::Position(30.0), definitions::Velocity(0.0)),
     ]);
 }
 
 fn advance(
-    mut bodies: QueryMut<
-        (Write<definitions::Position>, Read<definitions::Velocity>),
-        TableStorage,
+    mut bodies: Query<
+        (
+            &'static mut definitions::Position,
+            &'static definitions::Velocity,
+        ),
         With<definitions::Velocity>,
     >,
-    mut ticks: ResourceMut<definitions::TickCount>,
+    mut ticks: ResMut<definitions::TickCount>,
     mut messages: MessageWriter<definitions::Step>,
     mut commands: Commands,
 ) {
@@ -111,7 +169,7 @@ fn advance(
 struct RecordPulse(u32);
 impl Command for RecordPulse {
     fn apply(self, world: &mut WorldMut<'_>) {
-        world.insert_resource(Resource::new(definitions::PulseSeen(self.0)));
+        world.insert_resource(definitions::PulseSeen(self.0));
     }
 }
 
@@ -121,8 +179,12 @@ fn observe_pulse(pulse: &mut definitions::Pulse, mut commands: Commands<'_, '_>)
 
 fn observe(
     mut messages: MessageReader<definitions::Step>,
-    mut observed: ResourceMut<definitions::Observed>,
+    mut observed: ResMut<definitions::Observed>,
 ) {
+    let _pending_messages = messages.len();
+    if messages.is_empty() {
+        return;
+    }
     for step in messages.read() {
         observed.0 = step.0;
     }
@@ -132,29 +194,54 @@ struct Content;
 impl Plugin for Content {
     fn build(&self, app: &mut App) {
         let mut world = app.world_mut();
-        world.insert_resource(Resource::new(definitions::TickCount(0)));
-        world.insert_resource(Resource::new(definitions::HookAdds(0)));
-        world.insert_resource(Resource::new(definitions::Observed(0)));
-        world.insert_resource(Resource::new(definitions::Spawned(None)));
-        world.insert_resource(Resource::new(definitions::PulseSeen(0)));
-        world.insert_resource(Resource::new(definitions::ManualCount(0)));
+        world.insert_resource(definitions::TickCount(0));
+        world.insert_resource(definitions::HookAdds(0));
+        world.insert_resource(definitions::Observed(0));
+        world.insert_resource(definitions::Spawned(None));
+        world.insert_resource(definitions::PulseSeen(0));
+        world.insert_resource(definitions::ManualCount(0));
         world.insert_local_resource(Rc::new(Cell::new(0u32)));
         assert!(world.get_local_resource::<Rc<Cell<u32>>>().is_some());
         drop(world);
 
         app.add_message::<definitions::Step>()
             .add_observer::<definitions::Pulse, _>(observe_pulse)
-            .add_systems(Schedule::Startup, setup)
-            .add_chained_systems(Schedule::Update, (advance, observe))
-            .add_systems(Schedule::Update, inspect_conflicting_access)
-            .add_systems(Schedule::Update, (inspect_exactly_one, inspect_non_empty))
-            .add_systems(Schedule::Update, inspect_any_of)
-            .add_systems(Schedule::Update, tick_thread_affine)
-            .add_systems(Schedule::Update, observe_removed)
-            .add_systems_if(Schedule::Update, conditional_noop, enabled)
+            .add_systems(Startup, setup)
+            .add_systems(Update, (advance, observe).chain())
+            .add_systems(Update, use_mutable_input.with_input(42u32))
+            .add_systems(Update, produce_system_input.pipe(consume_system_input))
+            .add_systems(Update, (|| 17u32).pipe(consume_custom_input))
+            .add_systems(Update, discard_system_output.map(drop))
+            .add_systems(Update, advance_primary)
+            .add_systems(Update, inspect_conflicting_access)
+            .add_systems(Update, (inspect_exactly_one, inspect_non_empty))
+            .add_systems(Update, inspect_any_of)
+            .add_systems(Update, tick_thread_affine)
+            .add_systems(Update, observe_removed)
+            .add_systems(Update, conditional_noop.run_if(enabled))
+            .add_systems(Update, conditional_noop.run_if(run_once))
+            .add_systems(
+                Update,
+                conditional_noop.run_if(resource_exists::<definitions::TickCount>),
+            )
+            .add_systems(
+                Update,
+                conditional_noop.run_if(resource_changed::<definitions::TickCount>),
+            )
+            .add_systems(
+                Update,
+                conditional_noop.run_if(any_with_component::<definitions::Primary>),
+            )
             .init_schedule(ManualSchedule)
-            .add_systems_to_set(ManualSchedule, ManualStep, manual_step)
-            .add_systems_to_set_if(ManualSchedule, ManualStep, conditional_noop, enabled);
+            .add_systems(ManualSchedule, manual_step.in_set(ManualStep))
+            .add_systems(
+                ManualSchedule,
+                conditional_noop.in_set(ManualStep).run_if(enabled),
+            )
+            .configure_sets(
+                ManualSchedule,
+                ManualStep.before(ManualFinish).run_if(enabled),
+            );
     }
 }
 
@@ -175,28 +262,24 @@ fn main() {
     let mut observer = SubApp::new();
     observer
         .world_mut()
-        .insert_resource(Resource::new(definitions::SubTicks(0)));
+        .insert_resource(definitions::SubTicks(0));
     observer.add_systems(ManualSchedule, sub_app_step);
-    observer.add_systems_if(ManualSchedule, conditional_noop, enabled);
-    observer.add_systems_to_set_if(ManualSchedule, ManualStep, conditional_noop, enabled);
+    observer.add_systems(
+        ManualSchedule,
+        conditional_noop.in_set(ManualStep).run_if(enabled),
+    );
     observer.set_update_schedule(ManualSchedule);
     app.insert_sub_app("observer", observer);
-    let entity = app.world_mut().spawn((
-        Component::new(definitions::Position(0.0)),
-        Component::new(definitions::Velocity(0.5)),
-    ));
+    let entity = app
+        .world_mut()
+        .spawn((definitions::Position(0.0), definitions::Velocity(0.5)))
+        .id();
     let batch = app
         .world_mut()
-        .spawn_batch([
-            Component::new(definitions::Position(-1.0)),
-            Component::new(definitions::Position(1.0)),
-        ])
+        .spawn_batch([definitions::Position(-1.0), definitions::Position(1.0)])
         .count();
     assert_eq!(batch, 2);
-    assert!(
-        app.world_mut()
-            .insert(entity, Component::new(definitions::Primary))
-    );
+    assert!(app.world_mut().insert(entity, definitions::Primary));
     let derived_batch = app
         .world_mut()
         .spawn_batch([
@@ -211,8 +294,8 @@ fn main() {
         ])
         .count();
     assert_eq!(derived_batch, 2);
-    let parent = app.world_mut().spawn_empty();
-    let child = app.world_mut().spawn_empty();
+    let parent = app.world_mut().spawn_empty().id();
+    let child = app.world_mut().spawn_empty().id();
     assert!(app.world_mut().add_child(parent, child));
     assert_eq!(app.world().parent_of(child), Some(parent));
     assert_eq!(app.world().children_of(parent).collect::<Vec<_>>(), [child]);
@@ -220,7 +303,7 @@ fn main() {
     app.update();
     app.run_schedule(ManualSchedule);
     let mut world = app.world_mut();
-    let mut read_positions = ReadQueryState::<definitions::Position>::new(&mut world);
+    let mut read_positions = ReadQueryState::<&'static definitions::Position>::new(&mut world);
     drop(world);
     let read_world = app.world();
     let position_count = read_positions.len(&read_world);
@@ -235,7 +318,7 @@ fn main() {
     ));
 
     let mut world = app.world_mut();
-    let mut manual_state = SystemState::<ResourceMut<definitions::ManualCount>>::new(&mut world);
+    let mut manual_state = SystemState::<ResMut<definitions::ManualCount>>::new(&mut world);
     {
         let mut count = manual_state.get_mut(&mut world).unwrap();
         count.0 += 1;
@@ -253,7 +336,7 @@ fn main() {
         world.get_resource::<definitions::ManualCount>().unwrap().0,
         3
     );
-    let mut positions = QueryState::<definitions::Position>::new(&mut world);
+    let mut positions = QueryState::<&'static mut definitions::Position>::new(&mut world);
     let [mut selected_position] = positions.get_many_mut(&mut world, [entity]).unwrap();
     selected_position.0 += 0.0;
     let requested = [entity, parent];
@@ -276,6 +359,19 @@ fn main() {
         2
     );
 
+    let mut system = IntoSystem::into_system(inspect_borrowed_input);
+    let mut world_mut = app.world_mut();
+    system.initialize(&mut world_mut);
+    assert_eq!(system.run(&12, &mut world_mut).unwrap(), 13);
+    let mut primary_state = SystemState::<PrimaryPositions<'static, 'static>>::from_builder(
+        &mut world_mut,
+        PrimaryPositions::builder(),
+    );
+    let primary = primary_state.get_mut(&mut world_mut).unwrap();
+    assert_eq!(primary.positions.iter().count(), 2);
+    drop(primary);
+    primary_state.apply(&mut world_mut);
+    drop(world_mut);
     let world = app.world();
     assert_eq!(world.get_resource::<definitions::HookAdds>().unwrap().0, 8);
     let position = world

@@ -39,6 +39,39 @@ pub enum Schedule {
     Last,
 }
 
+// Match Bevy's convenient `add_systems(Update, ...)` value names while keeping
+// one USF-owned schedule identity and conversion point.
+#[allow(non_upper_case_globals)]
+pub const PreStartup: Schedule = Schedule::PreStartup;
+#[allow(non_upper_case_globals)]
+pub const Startup: Schedule = Schedule::Startup;
+#[allow(non_upper_case_globals)]
+pub const PostStartup: Schedule = Schedule::PostStartup;
+#[allow(non_upper_case_globals)]
+pub const First: Schedule = Schedule::First;
+#[allow(non_upper_case_globals)]
+pub const PreUpdate: Schedule = Schedule::PreUpdate;
+#[allow(non_upper_case_globals)]
+pub const RunFixedMainLoop: Schedule = Schedule::RunFixedMainLoop;
+#[allow(non_upper_case_globals)]
+pub const FixedFirst: Schedule = Schedule::FixedFirst;
+#[allow(non_upper_case_globals)]
+pub const FixedPreUpdate: Schedule = Schedule::FixedPreUpdate;
+#[allow(non_upper_case_globals)]
+pub const Update: Schedule = Schedule::Update;
+#[allow(non_upper_case_globals)]
+pub const FixedUpdate: Schedule = Schedule::FixedUpdate;
+#[allow(non_upper_case_globals)]
+pub const FixedPostUpdate: Schedule = Schedule::FixedPostUpdate;
+#[allow(non_upper_case_globals)]
+pub const FixedLast: Schedule = Schedule::FixedLast;
+#[allow(non_upper_case_globals)]
+pub const SpawnScene: Schedule = Schedule::SpawnScene;
+#[allow(non_upper_case_globals)]
+pub const PostUpdate: Schedule = Schedule::PostUpdate;
+#[allow(non_upper_case_globals)]
+pub const Last: Schedule = Schedule::Last;
+
 impl Schedule {
     pub(crate) fn backend_label(self) -> bevy_ecs::schedule::InternedScheduleLabel {
         use bevy_ecs::schedule::ScheduleLabel as _;

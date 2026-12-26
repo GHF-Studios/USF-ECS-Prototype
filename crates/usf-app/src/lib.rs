@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod app;
+pub mod common_conditions;
 mod exit;
 mod plugin;
 mod schedule;
@@ -11,17 +12,26 @@ mod system;
 pub use app::App;
 pub use exit::AppExit;
 pub use plugin::{Plugin, PluginGroup, PluginGroupBuilder};
-pub use schedule::Schedule;
+pub use schedule::{
+    First, FixedFirst, FixedLast, FixedPostUpdate, FixedPreUpdate, FixedUpdate, Last, PostStartup,
+    PostUpdate, PreStartup, PreUpdate, RunFixedMainLoop, Schedule, SpawnScene, Startup, Update,
+};
 pub use sub_app::SubApp;
-pub use system::SystemFunction;
 #[doc(hidden)]
-pub use system::{ConfiguredSystemFunction, InSet, InSetIf, RunIf};
+pub use system::ScheduleTarget;
+pub use system::{IntoSystemConfigs, IntoSystemSetConfigs, SystemConfigs, SystemFunction};
 
 pub const SUBSTRATE_VERSION: &str = "0.20.1";
 
 pub mod prelude {
+    pub use crate::common_conditions::{
+        any_with_component, resource_added, resource_changed, resource_exists, run_once,
+    };
     pub use crate::{
-        App, AppExit, Plugin, PluginGroup, PluginGroupBuilder, Schedule, SubApp, SystemFunction,
+        App, AppExit, First, FixedFirst, FixedLast, FixedPostUpdate, FixedPreUpdate, FixedUpdate,
+        IntoSystemConfigs, IntoSystemSetConfigs, Last, Plugin, PluginGroup, PluginGroupBuilder,
+        PostStartup, PostUpdate, PreStartup, PreUpdate, RunFixedMainLoop, Schedule, SpawnScene,
+        Startup, SubApp, SystemConfigs, SystemFunction, Update,
     };
     pub use usf_ecs::prelude::*;
 }

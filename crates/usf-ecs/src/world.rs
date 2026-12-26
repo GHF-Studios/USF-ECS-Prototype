@@ -70,11 +70,18 @@ impl<'w> WorldRef<'w> {
     pub fn contains_entity(&self, entity: Entity) -> bool {
         self.inner.get_entity(entity.backend()).is_ok()
     }
-    pub fn entity(&self, entity: Entity) -> Option<EntityRef<'_>> {
+    /// Fetch read access to an entity, panicking if the identity is stale.
+    pub fn entity(&self, entity: Entity) -> EntityRef<'_> {
+        EntityRef {
+            inner: self.inner.entity(entity.backend()),
+        }
+    }
+    /// Fetch read access without panicking when the identity is stale.
+    pub fn get_entity(&self, entity: Entity) -> Result<EntityRef<'_>, EntityNotSpawned> {
         self.inner
             .get_entity(entity.backend())
-            .ok()
             .map(|inner| EntityRef { inner })
+            .map_err(|_| EntityNotSpawned { entity })
     }
     /// Return the parent assigned to an entity in the built-in hierarchy.
     pub fn parent_of(&self, child: Entity) -> Option<Entity> {
@@ -125,6 +132,10 @@ impl<'w> WorldMut<'w> {
     fn new(inner: &'w mut bevy_ecs::world::World) -> Self {
         Self { inner }
     }
+
+    pub(crate) fn from_backend(inner: &'w mut bevy_ecs::world::World) -> Self {
+        Self::new(inner)
+    }
     pub fn entity_count(&self) -> u32 {
         self.inner.entity_count()
     }
@@ -135,22 +146,32 @@ impl<'w> WorldMut<'w> {
     pub fn contains_entity(&self, entity: Entity) -> bool {
         self.inner.get_entity(entity.backend()).is_ok()
     }
-    pub fn entity_mut(&mut self, entity: Entity) -> Option<EntityMut<'_>> {
+    /// Fetch mutable access to an entity, panicking if the identity is stale.
+    pub fn entity_mut(&mut self, entity: Entity) -> EntityMut<'_> {
+        EntityMut {
+            inner: self.inner.entity_mut(entity.backend()),
+        }
+    }
+    /// Fetch mutable access without panicking when the identity is stale.
+    pub fn get_entity_mut(&mut self, entity: Entity) -> Result<EntityMut<'_>, EntityNotSpawned> {
         self.inner
             .get_entity_mut(entity.backend())
-            .ok()
             .map(|inner| EntityMut { inner })
+            .map_err(|_| EntityNotSpawned { entity })
     }
-    pub fn spawn_empty(&mut self) -> Entity {
-        Entity::from_backend(self.inner.spawn_empty().id())
+    pub fn spawn_empty(&mut self) -> EntityMut<'_> {
+        EntityMut {
+            inner: self.inner.spawn_empty(),
+        }
     }
     pub fn get<T: ComponentType, S: Storage>(&self, entity: Entity) -> Option<&T> {
         self.inner
             .get::<Component<T, S>>(entity.backend())
             .map(|value| &value.0)
     }
-    pub fn spawn<B: Bundle>(&mut self, bundle: B) -> Entity {
-        bundle.spawn_into(self)
+    pub fn spawn<B: Bundle>(&mut self, bundle: B) -> EntityMut<'_> {
+        let entity = bundle.spawn_into(self);
+        self.entity_mut(entity)
     }
     /// Spawn authored bundles and return their entity identities in spawn
     /// order. Each bundle is passed through the same USF spawn contract.
@@ -216,8 +237,8 @@ impl<'w> WorldMut<'w> {
             .write_message(crate::Message::new(value))
             .is_some()
     }
-    pub fn insert_resource<T: Send + Sync + 'static>(&mut self, resource: Resource<T>) {
-        self.inner.insert_resource(resource);
+    pub fn insert_resource<T: Send + Sync + 'static>(&mut self, resource: T) {
+        self.inner.insert_resource(Resource::new(resource));
     }
     pub fn get_resource<T: Send + Sync + 'static>(&self) -> Option<&T> {
         self.inner
@@ -347,6 +368,26 @@ impl EntityMut<'_> {
         self.inner.despawn();
     }
 }
+
+/// A checked world lookup was given an entity identity that is not alive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EntityNotSpawned {
+    entity: Entity,
+}
+
+impl EntityNotSpawned {
+    pub fn entity(self) -> Entity {
+        self.entity
+    }
+}
+
+impl core::fmt::Display for EntityNotSpawned {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(formatter, "entity {:?} is not spawned", self.entity)
+    }
+}
+
+impl std::error::Error for EntityNotSpawned {}
 
 /// Internal bridge used by `usf-app` to produce world views without making
 /// backend world types part of a public method signature.

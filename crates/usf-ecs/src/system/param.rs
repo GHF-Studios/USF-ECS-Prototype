@@ -3,12 +3,41 @@ use core::ops::{Deref, DerefMut};
 
 /// A value accepted as a system parameter by the USF scheduling surface.
 /// Implementations use the private ECS substrate's access analysis.
-pub trait SystemParam: bevy_ecs::system::SystemParam {}
-impl<P: bevy_ecs::system::SystemParam> SystemParam for P {}
+pub trait SystemParam: crate::__private::SystemParam {}
+impl<P: crate::__private::SystemParam> SystemParam for P {}
+
+/// A builder that initializes a system parameter's state and access contract.
+pub trait SystemParamBuilder<P: SystemParam>: crate::__private::SystemParamBuilder<P> {}
+impl<P: SystemParam, B: crate::__private::SystemParamBuilder<P>> SystemParamBuilder<P> for B {}
+
+/// Uses each parameter's default state initialization when building a
+/// configured system parameter.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ParamBuilder;
+
+impl ParamBuilder {
+    /// Builds a system parameter with its ordinary initialization behavior.
+    /// This is useful as a field builder inside a derived
+    /// `#[system_param(builder)]` builder.
+    pub fn of<P: SystemParam>() -> impl SystemParamBuilder<P> {
+        Self
+    }
+}
+
+#[allow(unsafe_code)]
+// SAFETY: this delegates to Bevy's default builder, which initializes the
+// requested parameter through its own safe `SystemParam` contract.
+unsafe impl<P: crate::__private::SystemParam> crate::__private::SystemParamBuilder<P>
+    for ParamBuilder
+{
+    fn build(self, world: &mut bevy_ecs::world::World) -> P::State {
+        crate::__private::ParamBuilder::of::<P>().build(world)
+    }
+}
 
 /// A system parameter that can be fetched without mutable world access.
-pub trait ReadOnlySystemParam: SystemParam + bevy_ecs::system::ReadOnlySystemParam {}
-impl<P: SystemParam + bevy_ecs::system::ReadOnlySystemParam> ReadOnlySystemParam for P {}
+pub trait ReadOnlySystemParam: SystemParam + crate::__private::ReadOnlySystemParam {}
+impl<P: SystemParam + crate::__private::ReadOnlySystemParam> ReadOnlySystemParam for P {}
 
 /// Explicit opt-in to a parameter whose access is scoped independently from
 /// the surrounding system's world borrow.
@@ -38,6 +67,13 @@ impl<P: SystemParam + 'static> SystemState<P> {
     pub fn new(world: &mut WorldMut<'_>) -> Self {
         Self {
             inner: bevy_ecs::system::SystemState::new(world.inner),
+        }
+    }
+
+    /// Builds parameter state from an explicit USF system-parameter builder.
+    pub fn from_builder<B: SystemParamBuilder<P>>(world: &mut WorldMut<'_>, builder: B) -> Self {
+        Self {
+            inner: crate::__private::SystemParamBuilder::build_state(builder, world.inner),
         }
     }
 

@@ -2,6 +2,9 @@ use proc_macro::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, parse_macro_input};
 
+mod system_input;
+mod system_param;
+
 /// Marks authored Rust data as a component payload accepted by USF queries.
 /// The stored ECS component remains a USF-owned carrier.
 #[proc_macro_derive(Component, attributes(component))]
@@ -111,13 +114,13 @@ pub fn derive_bundle(input: TokenStream) -> TokenStream {
                 )
             }
             fn spawn_into(self, world: &mut ::usf_ecs::WorldMut<'_>) -> ::usf_ecs::Entity {
-                world.spawn(#bundle)
+                world.spawn(#bundle).id()
             }
             fn insert_into(self, world: &mut ::usf_ecs::WorldMut<'_>, entity: ::usf_ecs::Entity) -> bool {
                 world.insert(entity, #bundle)
             }
             fn command_spawn(self, commands: &mut ::usf_ecs::Commands<'_, '_>) -> ::usf_ecs::Entity {
-                commands.spawn(#bundle)
+                commands.spawn(#bundle).id()
             }
             fn command_insert(self, commands: &mut ::usf_ecs::Commands<'_, '_>, entity: ::usf_ecs::Entity) {
                 commands.insert(entity, #bundle);
@@ -137,6 +140,21 @@ pub fn derive_system_set(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(ScheduleLabel)]
 pub fn derive_schedule_label(input: TokenStream) -> TokenStream {
     derive_label(input, "ScheduleLabel")
+}
+
+/// Implements a custom system parameter using the USF-facing parameter fields.
+///
+/// The generated backend implementation points through `usf_ecs`'s hidden
+/// support path, so authored crates do not need a direct `bevy_ecs` dependency.
+#[proc_macro_derive(SystemParam, attributes(system_param))]
+pub fn derive_system_param(input: TokenStream) -> TokenStream {
+    system_param::derive(input)
+}
+
+/// Implements the USF and substrate contracts for a one-field input wrapper.
+#[proc_macro_derive(SystemInput)]
+pub fn derive_system_input(input: TokenStream) -> TokenStream {
+    system_input::derive(input)
 }
 
 fn derive_label(input: TokenStream, usf_trait: &str) -> TokenStream {

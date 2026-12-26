@@ -7,28 +7,32 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [x] Pin Bevy ECS and App internally at 0.20.1; content depends on USF crates, not Bevy crates.
 - [x] Keep Bevy types out of public re-export lists; wrap core component, resource, entity, world, query, command, event, message, app, and plugin concepts.
 - [x] Mark payloads with `#[derive(Component)]`, choose table or sparse storage through a USF component carrier, and register add/insert/discard/remove/despawn hooks.
-- [x] Compose tuple and struct bundles with `#[derive(Bundle)]`; spawn one or many through immediate and deferred APIs.
+- [x] Compose tuple and struct bundles with `#[derive(Bundle)]`; immediate spawn returns a mutable entity handle, and deferred spawn returns a chainable entity command handle.
 - [x] Read and mutate typed components and resources through systems, world access, checked entity views, and scoped resource access.
 - [x] Use opaque entity identities with bits and index access; spawn, batch-spawn, insert, remove, and despawn entities.
-- [x] Query one or several component types with mixed read/write access, optional/presence data, `AnyOf`, and the `With`, `Without`, `Added`, `Changed`, and `Or` filters.
-- [x] Use exact-one and non-empty query system parameters, combinations, many-entity read iteration, structured entity errors, fixed-size many-fetches, read-only and mutable persistent query state, and parallel whole-query visits.
+- [x] Use Bevy-shaped query syntax (`Query<&T>` / `Query<&mut T>`) for one or several component types, mixed tuples, optional/presence data, `AnyOf`, and `With`, `Without`, `Added`, `Changed`, and `Or` filters.
+- [x] Use exact-one and non-empty query parameters, read/write combinations, ordered many-entity access with structured errors, fixed-size many-fetches, read-only and mutable persistent query states, and parallel whole-query visits. Mutable many-entity iteration is a borrow-shrinking cursor because the backend does not expose it as an ordinary iterator.
 - [x] Access thread-safe resources and thread-affine local resources from systems.
-- [x] Queue common entity/component/resource changes, custom commands, batch spawns, hierarchy changes, messages, and triggered events.
-- [x] Register typed buffered messages, global and entity-targeted triggered events, and app-level observer callbacks.
+- [x] Queue common entity/component/resource changes, custom commands, batch spawns, hierarchy changes, messages, and triggered events. `Commands::spawn(...).insert(...).id()` is supported; deferred batch spawn still returns no per-entity handles.
+- [x] Register typed buffered messages, global and entity-targeted triggered events, and app-level observer callbacks. Readers expose unread length/emptiness and cursor clearing; writers support batches.
 - [x] Track added/changed component and resource state, read component removals with independent per-system cursors, and explicitly mark values changed.
 - [x] Use the built-in parent/child hierarchy for attach, detach, and observation.
-- [x] Define schedules and system-set labels with USF derives; register systems in standard or authored schedules, compose strict/weak/deferred-ignoring chains, assign sets, attach basic run conditions, and configure current schedules' build diagnostics and deferred synchronization in apps and sub-apps.
+- [x] Define schedules and system-set labels with USF derives; use generic `add_systems`, `init_schedule`, and `run_schedule` paths for built-in or authored labels; expose Bevy-shaped built-in label values such as `Update`; compose strict/weak/deferred-ignoring chains, assign sets, add before/after ordering and run conditions, and configure schedules and sets in apps and sub-apps. Include common `run_once`, resource existence/change, and component-presence conditions. Removed duplicate “add chained / add to set / add if” methods in favor of fluent composition.
 - [x] Use `ParamSet`, `SystemState`, and `StaticSystemParam` for current conflict sequencing and manual parameter access.
 - [x] Build USF apps and plugins/plugin groups, access their USF world, update/run schedules, request exit, install a runner, and create/update named sub-apps.
-- [x] Compile, document, and run a content example using only USF imports. The latest committed addition is `AnyOf` query data (`1762f0c`, pushed to `main`).
+- [x] Compile, document, and run a content example using only USF imports; it now spawns/inserts component payloads and inserts resource payloads directly.
 
 ## Still to do
 
 ### Close the Bevy boundary
 
-- [ ] Remove public authoring requirements that force content to name or implement Bevy traits. In particular, `SystemParam` currently has Bevy `SystemParam` as a public supertrait, and `Local<T>` requires Bevy `FromWorld`.
-- [ ] Decide and implement the USF-owned contract for custom system parameters and their initialization. A custom derive/builder must generate only USF-facing code at the use site.
-- [ ] Decide and implement USF-owned initialization for `Local<T>` rather than requiring backend `FromWorld` for custom initialization.
+- [ ] Remove public authoring requirements that force content to name or implement Bevy traits. The `SystemParam` marker still reflects the backend trait as a hidden supertrait; ordinary source need not name that trait.
+- [x] Add a USF-owned `#[derive(SystemParam)]` for custom composed parameters. It generates access/state/fetch delegation through the hidden backend path without a direct content dependency on `bevy_ecs`, and `#[system_param(builder)]` delegates custom builder state through its fields. `ParamBuilder::of` supports ordinary field initialization.
+- [x] Give `Local<T>` a USF-owned `LocalState` initialization contract. `Default` is automatic and custom initialization receives `WorldMut`.
+- [x] Match Bevy's `SystemInput` associated types and wrapping contract, with USF forms of `In`, `InRef`, `InMut`, `StaticSystemInput`, optional/tuple inputs, and a derive for single-field custom input wrappers.
+- [x] Expose stateful system conversion, input/output piping, output mapping, pre-supplied mutable input, initialization, execution, and read-only execution through USF-facing traits and `WorldMut`/`WorldRef`.
+- [ ] Add `with_input_from`, `FromInput` conversion authoring, and configurable query-builder helpers for custom `SystemParam` fields.
+- [ ] Remove backend-associated types from the public `QueryData`/`MutableQueryData` extension surface or provide a USF derive that generates custom query-data mappings without requiring content to name backend traits. Built-in reference query shapes work today; custom implementations still encounter hidden backend-associated types.
 - [ ] Audit every public trait, generic bound, associated type, derive expansion, and rustdoc signature for backend types. Keep necessary backend bridges private or explicitly hidden and prove content can use the mechanism without a Bevy path.
 - [ ] Keep the distinction explicit: Bevy is the chosen substrate; no promise of swapping engines is being made.
 
@@ -43,7 +47,8 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 ### Queries and change detection
 
 - [x] Add structured per-entity query errors and fixed-size read/write many-fetches; read many-iteration preserves request order and reports each missing or non-matching entity.
-- [ ] Add the remaining useful read/write query operations: unique-many access, parallel many-entity visits, and batching controls. Mutable many-entity access is available through a safe borrow-shrinking cursor, not a standard iterator.
+- [x] Add ordered read/write many-entity access and fixed-size many-fetches. Mutable many-entity access is available through a safe borrow-shrinking cursor, not a standard iterator.
+- [ ] Add unique-many access, parallel many-entity visits, and batching controls when they can be expressed without unsafe uniqueness promises or leaking backend iterator types.
 - [ ] Add sorted/contiguous query iteration where the backend offers it and the semantics can be represented without exposing backend iterator types.
 - [x] Add separate persistent read-only and mutable query states, with basic many-entity and individual access.
 - [ ] Complete `QueryState` manual-tick, refresh/access operations needed for queries outside ordinary system parameters.
@@ -57,25 +62,27 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [ ] Cover safe command-queue operations and common deferred entity operations beyond the current convenience set.
 - [ ] Preserve deferred semantics while adding try/return-value variants for queued operations where callers need success information.
 - [ ] Add event/observer conditions, direct entity-scoped observer registration/removal, observer identity, and supported trigger-target patterns.
-- [ ] Complete message cursor management and explicit message maintenance/clearing operations.
+- [ ] Complete message cursor management, read-with-ID access, and explicit queue maintenance/clearing operations. Basic unread cursor inspection, cursor clearing, and batch writes are available.
 - [ ] Decide and implement general authored relationship types; current hierarchy helpers only cover the built-in parent/child relationship.
 - [ ] Add relationship traversal and propagation contracts and define their behavior on reparenting, despawn, and stale targets.
 - [ ] Keep events, buffered messages, commands, and relationships distinct in ownership and lifecycle semantics.
 
 ### Systems and schedules
 
-- [ ] Cover authored system adapters/combinators, exclusive-world systems, reusable system registration/handles, and explicit system execution with USF inputs/results.
+- [ ] Cover authored system adapters/combinators beyond fluent scheduling, exclusive-world systems, reusable system registration/handles, and explicit system execution with USF inputs/results.
 - [ ] Complete system-parameter families and conflict control without putting every mechanism into one `system/param.rs` owner.
 - [x] Add schedule build settings for ambiguity/hierarchy reporting, deferred insertion policy, short names, and set reporting. Apps and sub-apps apply them only to schedules present at configuration time.
 - [ ] Add equivalent retained/default controls for schedules created later, if a concrete content use case needs that behavior.
 - [ ] Expose executor selection and schedule stepping where supported, with feature-aware single-threaded and multi-threaded behavior.
-- [ ] Complete set-level before/after/ambiguous-access configuration and condition composition for all schedule/system configuration forms.
+- [x] Support fluent system and set configuration for strict, deferred-ignoring, and weak before/after ordering, ambiguity allowances, shared run conditions, and distributive run conditions.
+- [ ] Complete system configuration parity beyond the implemented Bevy 0.20.1 fluent ordering, ambiguity, and condition methods; the initial common-condition set is not exhaustive.
 - [ ] Expose supported schedule graph diagnostics and execution-order inspection through USF-owned output types.
 - [ ] Cover fixed-update timing and schedule lifecycle/control in `usf-app` without leaking backend labels or schedule objects.
 
 ### World and app facilities
 
 - [ ] Finish the safe `WorldRef` / `WorldMut` surface: entity lookup/reservation, component/resource operations, entity maps/remapping, and world lifecycle operations that content can justify.
+- [x] Match the core immediate-spawn handle shape: `WorldMut::spawn` and `spawn_empty` return a mutable entity handle, and `get_entity_mut` reports stale identities through a USF-owned error.
 - [ ] Cover app lifecycle and host controls still absent from `App`: task-pool setup, panic/error policy, schedule configuration, startup/shutdown behavior, and sub-app extraction/ownership.
 - [ ] Review plugin readiness, finish, and cleanup behavior against the backend lifecycle; expose explicit status/results instead of relying on hidden or surprising timing.
 - [ ] Cover supported app feature flags consistently and document which backend features are enabled by default versus opt-in.
@@ -89,7 +96,8 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 
 ### Content example and coverage record
 
-- [ ] Expand the example to demonstrate each newly supported mechanism family while keeping it small enough to read as authored content.
+- [x] Keep a compact executable example demonstrating the current authoring surface, including direct payload bundles/resources and Bevy-shaped built-in query data.
+- [ ] Expand the example only when a newly supported mechanism materially changes the authored content shape; keep it small enough to read as authored content.
 - [ ] For each open item above, either implement it, close it with a concrete backend-private rationale, or record the specific unmet content use case. Do not equate feature forwarding or successful compilation with API coverage.
-- [ ] Re-run workspace formatting, compilation, docs, and the example after each coherent batch; avoid adding tests unless a specific invariant warrants one.
+- [ ] Re-run scoped formatting, compilation, docs, and the example after each coherent batch; avoid adding tests unless a specific invariant warrants one.
 - [ ] Keep this checklist and `usf-ecs-bevy-surface.md` synchronized with the actual public API.

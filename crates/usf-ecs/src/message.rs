@@ -23,6 +23,17 @@ impl<'w, 's, T: Send + Sync + 'static> MessageReader<'w, 's, T> {
     pub fn read(&mut self) -> impl Iterator<Item = &T> + '_ {
         self.inner.read().map(|message| &message.0)
     }
+    /// Number of unread messages currently available to this reader.
+    pub fn len(&self) -> usize {
+        self.inner.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.inner.is_empty()
+    }
+    /// Mark every currently available message as read for this reader.
+    pub fn clear(&mut self) {
+        self.inner.clear();
+    }
 }
 
 /// Writes typed messages into the app's registered message queue.
@@ -33,6 +44,9 @@ pub struct MessageWriter<'w, T: Send + Sync + 'static> {
 impl<T: Send + Sync + 'static> MessageWriter<'_, T> {
     pub fn write(&mut self, value: T) {
         self.inner.write(Message::new(value));
+    }
+    pub fn write_batch(&mut self, values: impl IntoIterator<Item = T>) {
+        self.inner.write_batch(values.into_iter().map(Message::new));
     }
 }
 

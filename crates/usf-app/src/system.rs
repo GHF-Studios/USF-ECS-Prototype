@@ -1,29 +1,13 @@
 use crate::{App, Schedule};
-use usf_ecs::SystemSet;
+use usf_ecs::{BackendScheduleLabel, BackendSystemSet, SystemSet};
 
 /// A system or system composition accepted by the application scheduler.
-/// The backend-specific conversion is confined to this implementation module.
+/// Backend scheduling conversion stays in this module.
 pub trait SystemFunction<Marker> {
     #[doc(hidden)]
     fn register(self, app: &mut App, schedule: Schedule);
     #[doc(hidden)]
-    fn register_chained(self, app: &mut App, schedule: Schedule);
-    #[doc(hidden)]
-    fn register_chained_ignore_deferred(self, app: &mut App, schedule: Schedule);
-    #[doc(hidden)]
-    fn register_chained_weak(self, app: &mut App, schedule: Schedule);
-    #[doc(hidden)]
     fn register_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L);
-    #[doc(hidden)]
-    fn register_chained_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L);
-    #[doc(hidden)]
-    fn register_chained_ignore_deferred_label<L: usf_ecs::ScheduleLabel>(
-        self,
-        app: &mut App,
-        schedule: L,
-    );
-    #[doc(hidden)]
-    fn register_chained_weak_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L);
     #[doc(hidden)]
     fn register_sub_app_label<L: usf_ecs::ScheduleLabel>(
         self,
@@ -31,42 +15,427 @@ pub trait SystemFunction<Marker> {
         schedule: L,
     );
     #[doc(hidden)]
-    fn register_chained_sub_app_label<L: usf_ecs::ScheduleLabel>(
-        self,
-        app: &mut crate::SubApp,
-        schedule: L,
-    );
+    fn register_sub_app_schedule(self, app: &mut crate::SubApp, schedule: Schedule);
 }
 
-/// Hidden registration contract for USF-owned system configuration wrappers.
+/// A built-in or authored schedule accepted by one `add_systems` method.
 #[doc(hidden)]
-pub trait ConfiguredSystemFunction<Marker> {
-    fn register_configured(self, app: &mut App, schedule: Schedule);
-    fn register_configured_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L);
-    fn register_configured_sub_app_label<L: usf_ecs::ScheduleLabel>(
+pub trait ScheduleTarget: Sized {
+    fn add_to_app<Marker, F: SystemFunction<Marker>>(self, app: &mut App, systems: F);
+    fn add_to_sub_app<Marker, F: SystemFunction<Marker>>(self, app: &mut crate::SubApp, systems: F);
+    fn configure_app(self, app: &mut App, sets: SystemSetConfigs);
+    fn configure_sub_app(self, app: &mut crate::SubApp, sets: SystemSetConfigs);
+    fn init_app(self, app: &mut App);
+    fn run_app(self, app: &mut App);
+    fn run_sub_app(self, app: &mut crate::SubApp);
+}
+
+impl ScheduleTarget for Schedule {
+    fn add_to_app<Marker, F: SystemFunction<Marker>>(self, app: &mut App, systems: F) {
+        systems.register(app, self);
+    }
+
+    fn add_to_sub_app<Marker, F: SystemFunction<Marker>>(
+        self,
+        app: &mut crate::SubApp,
+        systems: F,
+    ) {
+        systems.register_sub_app_schedule(app, self);
+    }
+
+    fn configure_app(self, app: &mut App, sets: SystemSetConfigs) {
+        app.inner.configure_sets(self.backend_label(), sets.inner);
+    }
+
+    fn configure_sub_app(self, app: &mut crate::SubApp, sets: SystemSetConfigs) {
+        app.inner.configure_sets(self.backend_label(), sets.inner);
+    }
+
+    fn init_app(self, app: &mut App) {
+        app.inner.init_schedule(self.backend_label());
+    }
+
+    fn run_app(self, app: &mut App) {
+        app.inner.world_mut().run_schedule(self.backend_label());
+    }
+
+    fn run_sub_app(self, app: &mut crate::SubApp) {
+        app.inner.world_mut().run_schedule(self.backend_label());
+    }
+}
+
+impl<L: usf_ecs::ScheduleLabel> ScheduleTarget for L {
+    fn add_to_app<Marker, F: SystemFunction<Marker>>(self, app: &mut App, systems: F) {
+        systems.register_label(app, self);
+    }
+
+    fn add_to_sub_app<Marker, F: SystemFunction<Marker>>(
+        self,
+        app: &mut crate::SubApp,
+        systems: F,
+    ) {
+        systems.register_sub_app_label(app, self);
+    }
+
+    fn configure_app(self, app: &mut App, sets: SystemSetConfigs) {
+        app.inner
+            .configure_sets(BackendScheduleLabel(self), sets.inner);
+    }
+
+    fn configure_sub_app(self, app: &mut crate::SubApp, sets: SystemSetConfigs) {
+        app.inner
+            .configure_sets(BackendScheduleLabel(self), sets.inner);
+    }
+
+    fn init_app(self, app: &mut App) {
+        app.inner.init_schedule(BackendScheduleLabel(self));
+    }
+
+    fn run_app(self, app: &mut App) {
+        app.inner
+            .world_mut()
+            .run_schedule(BackendScheduleLabel(self));
+    }
+
+    fn run_sub_app(self, app: &mut crate::SubApp) {
+        app.inner
+            .world_mut()
+            .run_schedule(BackendScheduleLabel(self));
+    }
+}
+
+/// A system or group of systems with fluent USF scheduling configuration.
+#[must_use]
+pub struct SystemConfigs {
+    inner: bevy_ecs::schedule::ScheduleConfigs<bevy_ecs::system::ScheduleSystem>,
+}
+
+/// A system-set configuration ready to register in a schedule.
+#[must_use]
+pub struct SystemSetConfigs {
+    inner: bevy_ecs::schedule::ScheduleConfigs<bevy_ecs::schedule::InternedSystemSet>,
+}
+
+/// Compose ordering and run conditions on authored system-set labels.
+pub trait IntoSystemSetConfigs: Sized {
+    #[doc(hidden)]
+    fn into_usf_set_configs(self) -> SystemSetConfigs;
+
+    fn before<S: SystemSet>(self, set: S) -> SystemSetConfigs {
+        self.into_usf_set_configs().before(set)
+    }
+
+    fn after<S: SystemSet>(self, set: S) -> SystemSetConfigs {
+        self.into_usf_set_configs().after(set)
+    }
+
+    fn before_ignore_deferred<S: SystemSet>(self, set: S) -> SystemSetConfigs {
+        self.into_usf_set_configs().before_ignore_deferred(set)
+    }
+
+    fn after_ignore_deferred<S: SystemSet>(self, set: S) -> SystemSetConfigs {
+        self.into_usf_set_configs().after_ignore_deferred(set)
+    }
+
+    fn before_weak<S: SystemSet>(self, set: S) -> SystemSetConfigs {
+        self.into_usf_set_configs().before_weak(set)
+    }
+
+    fn after_weak<S: SystemSet>(self, set: S) -> SystemSetConfigs {
+        self.into_usf_set_configs().after_weak(set)
+    }
+
+    fn ambiguous_with<S: SystemSet>(self, set: S) -> SystemSetConfigs {
+        self.into_usf_set_configs().ambiguous_with(set)
+    }
+
+    fn ambiguous_with_all(self) -> SystemSetConfigs {
+        self.into_usf_set_configs().ambiguous_with_all()
+    }
+
+    fn run_if<C, Marker>(self, condition: C) -> SystemSetConfigs
+    where
+        C: bevy_ecs::system::IntoSystem<(), bool, Marker>,
+        C::System: bevy_ecs::system::ReadOnlySystem,
+    {
+        self.into_usf_set_configs().run_if(condition)
+    }
+
+    fn distributive_run_if<C, Marker>(self, condition: C) -> SystemSetConfigs
+    where
+        C: bevy_ecs::system::IntoSystem<(), bool, Marker> + Clone,
+        C::System: bevy_ecs::system::ReadOnlySystem,
+    {
+        self.into_usf_set_configs().distributive_run_if(condition)
+    }
+}
+
+impl<S: SystemSet> IntoSystemSetConfigs for S {
+    fn into_usf_set_configs(self) -> SystemSetConfigs {
+        SystemSetConfigs {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::into_configs(BackendSystemSet(self)),
+        }
+    }
+}
+
+impl IntoSystemSetConfigs for SystemSetConfigs {
+    fn into_usf_set_configs(self) -> SystemSetConfigs {
+        self
+    }
+}
+
+impl SystemSetConfigs {
+    pub fn before<S: SystemSet>(self, set: S) -> Self {
+        Self {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::before(
+                self.inner,
+                BackendSystemSet(set),
+            ),
+        }
+    }
+
+    pub fn after<S: SystemSet>(self, set: S) -> Self {
+        Self {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::after(
+                self.inner,
+                BackendSystemSet(set),
+            ),
+        }
+    }
+
+    pub fn before_ignore_deferred<S: SystemSet>(self, set: S) -> Self {
+        Self {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::before_ignore_deferred(
+                self.inner,
+                BackendSystemSet(set),
+            ),
+        }
+    }
+
+    pub fn after_ignore_deferred<S: SystemSet>(self, set: S) -> Self {
+        Self {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::after_ignore_deferred(
+                self.inner,
+                BackendSystemSet(set),
+            ),
+        }
+    }
+
+    pub fn before_weak<S: SystemSet>(self, set: S) -> Self {
+        Self {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::before_weak(
+                self.inner,
+                BackendSystemSet(set),
+            ),
+        }
+    }
+
+    pub fn after_weak<S: SystemSet>(self, set: S) -> Self {
+        Self {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::after_weak(
+                self.inner,
+                BackendSystemSet(set),
+            ),
+        }
+    }
+
+    pub fn ambiguous_with<S: SystemSet>(self, set: S) -> Self {
+        Self {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::ambiguous_with(
+                self.inner,
+                BackendSystemSet(set),
+            ),
+        }
+    }
+
+    pub fn ambiguous_with_all(self) -> Self {
+        Self {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::ambiguous_with_all(self.inner),
+        }
+    }
+
+    pub fn run_if<C, Marker>(self, condition: C) -> Self
+    where
+        C: bevy_ecs::system::IntoSystem<(), bool, Marker>,
+        C::System: bevy_ecs::system::ReadOnlySystem,
+    {
+        Self {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::run_if(self.inner, condition),
+        }
+    }
+
+    pub fn distributive_run_if<C, Marker>(self, condition: C) -> Self
+    where
+        C: bevy_ecs::system::IntoSystem<(), bool, Marker> + Clone,
+        C::System: bevy_ecs::system::ReadOnlySystem,
+    {
+        Self {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::distributive_run_if(
+                self.inner, condition,
+            ),
+        }
+    }
+}
+
+/// Bevy-shaped scheduling composition using USF schedule and set labels.
+/// Import this trait from `usf_app::prelude` for `.chain()`, `.in_set()`,
+/// ordering, and run-condition methods.
+pub trait IntoSystemConfigs<Marker>: Sized {
+    #[doc(hidden)]
+    fn into_usf_configs(self) -> SystemConfigs;
+
+    fn chain(self) -> SystemConfigs {
+        SystemConfigs {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::chain(self.into_usf_configs().inner),
+        }
+    }
+    fn chain_ignore_deferred(self) -> SystemConfigs {
+        SystemConfigs {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::chain_ignore_deferred(
+                self.into_usf_configs().inner,
+            ),
+        }
+    }
+    fn chain_weak(self) -> SystemConfigs {
+        SystemConfigs {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::chain_weak(
+                self.into_usf_configs().inner,
+            ),
+        }
+    }
+    fn in_set<S: SystemSet>(self, set: S) -> SystemConfigs {
+        SystemConfigs {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::in_set(
+                self.into_usf_configs().inner,
+                BackendSystemSet(set),
+            ),
+        }
+    }
+    fn before<S: SystemSet>(self, set: S) -> SystemConfigs {
+        SystemConfigs {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::before(
+                self.into_usf_configs().inner,
+                BackendSystemSet(set),
+            ),
+        }
+    }
+    fn before_ignore_deferred<S: SystemSet>(self, set: S) -> SystemConfigs {
+        SystemConfigs {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::before_ignore_deferred(
+                self.into_usf_configs().inner,
+                BackendSystemSet(set),
+            ),
+        }
+    }
+    fn after_ignore_deferred<S: SystemSet>(self, set: S) -> SystemConfigs {
+        SystemConfigs {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::after_ignore_deferred(
+                self.into_usf_configs().inner,
+                BackendSystemSet(set),
+            ),
+        }
+    }
+    fn before_weak<S: SystemSet>(self, set: S) -> SystemConfigs {
+        SystemConfigs {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::before_weak(
+                self.into_usf_configs().inner,
+                BackendSystemSet(set),
+            ),
+        }
+    }
+    fn after_weak<S: SystemSet>(self, set: S) -> SystemConfigs {
+        SystemConfigs {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::after_weak(
+                self.into_usf_configs().inner,
+                BackendSystemSet(set),
+            ),
+        }
+    }
+    fn after<S: SystemSet>(self, set: S) -> SystemConfigs {
+        SystemConfigs {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::after(
+                self.into_usf_configs().inner,
+                BackendSystemSet(set),
+            ),
+        }
+    }
+    fn ambiguous_with<S: SystemSet>(self, set: S) -> SystemConfigs {
+        SystemConfigs {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::ambiguous_with(
+                self.into_usf_configs().inner,
+                BackendSystemSet(set),
+            ),
+        }
+    }
+    fn ambiguous_with_all(self) -> SystemConfigs {
+        SystemConfigs {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::ambiguous_with_all(
+                self.into_usf_configs().inner,
+            ),
+        }
+    }
+    fn run_if<C, ConditionMarker>(self, condition: C) -> SystemConfigs
+    where
+        C: bevy_ecs::system::IntoSystem<(), bool, ConditionMarker>,
+        C::System: bevy_ecs::system::ReadOnlySystem,
+    {
+        SystemConfigs {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::run_if(
+                self.into_usf_configs().inner,
+                condition,
+            ),
+        }
+    }
+    fn distributive_run_if<C, ConditionMarker>(self, condition: C) -> SystemConfigs
+    where
+        C: bevy_ecs::system::IntoSystem<(), bool, ConditionMarker> + Clone,
+        C::System: bevy_ecs::system::ReadOnlySystem,
+    {
+        SystemConfigs {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::distributive_run_if(
+                self.into_usf_configs().inner,
+                condition,
+            ),
+        }
+    }
+}
+
+impl<F, Marker> IntoSystemConfigs<Marker> for F
+where
+    F: bevy_ecs::schedule::IntoScheduleConfigs<bevy_ecs::system::ScheduleSystem, Marker>,
+{
+    fn into_usf_configs(self) -> SystemConfigs {
+        SystemConfigs {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::into_configs(self),
+        }
+    }
+}
+
+impl IntoSystemConfigs<()> for SystemConfigs {
+    fn into_usf_configs(self) -> SystemConfigs {
+        self
+    }
+}
+
+impl SystemFunction<()> for SystemConfigs {
+    fn register(self, app: &mut App, schedule: Schedule) {
+        app.add_backend_systems(schedule, self.inner);
+    }
+    fn register_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L) {
+        app.inner
+            .add_systems(BackendScheduleLabel(schedule), self.inner);
+    }
+    fn register_sub_app_label<L: usf_ecs::ScheduleLabel>(
         self,
         app: &mut crate::SubApp,
         schedule: L,
-    );
-}
-
-/// A system composition carrying one authored system-set assignment.
-pub struct InSet<F, S> {
-    pub(crate) system: F,
-    pub(crate) set: S,
-}
-
-/// A system composition carrying a run condition.
-pub struct RunIf<F, C> {
-    pub(crate) system: F,
-    pub(crate) condition: C,
-}
-
-/// A system composition carrying both a set assignment and run condition.
-pub struct InSetIf<F, S, C> {
-    pub(crate) system: F,
-    pub(crate) set: S,
-    pub(crate) condition: C,
+    ) {
+        app.inner
+            .add_systems(BackendScheduleLabel(schedule), self.inner);
+    }
+    fn register_sub_app_schedule(self, app: &mut crate::SubApp, schedule: Schedule) {
+        app.inner.add_systems(schedule.backend_label(), self.inner);
+    }
 }
 
 impl<S, Marker> SystemFunction<Marker> for S
@@ -76,151 +445,17 @@ where
     fn register(self, app: &mut App, schedule: Schedule) {
         app.add_backend_systems(schedule, self);
     }
-    fn register_chained(self, app: &mut App, schedule: Schedule) {
-        app.add_backend_systems(schedule, self.chain());
-    }
-    fn register_chained_ignore_deferred(self, app: &mut App, schedule: Schedule) {
-        app.add_backend_systems(schedule, self.chain_ignore_deferred());
-    }
-    fn register_chained_weak(self, app: &mut App, schedule: Schedule) {
-        app.add_backend_systems(schedule, self.chain_weak());
-    }
     fn register_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L) {
-        app.inner
-            .add_systems(usf_ecs::BackendScheduleLabel(schedule), self);
-    }
-    fn register_chained_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L) {
-        app.inner
-            .add_systems(usf_ecs::BackendScheduleLabel(schedule), self.chain());
-    }
-    fn register_chained_ignore_deferred_label<L: usf_ecs::ScheduleLabel>(
-        self,
-        app: &mut App,
-        schedule: L,
-    ) {
-        app.inner.add_systems(
-            usf_ecs::BackendScheduleLabel(schedule),
-            self.chain_ignore_deferred(),
-        );
-    }
-    fn register_chained_weak_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L) {
-        app.inner
-            .add_systems(usf_ecs::BackendScheduleLabel(schedule), self.chain_weak());
+        app.inner.add_systems(BackendScheduleLabel(schedule), self);
     }
     fn register_sub_app_label<L: usf_ecs::ScheduleLabel>(
         self,
         app: &mut crate::SubApp,
         schedule: L,
     ) {
-        app.inner
-            .add_systems(usf_ecs::BackendScheduleLabel(schedule), self);
+        app.inner.add_systems(BackendScheduleLabel(schedule), self);
     }
-    fn register_chained_sub_app_label<L: usf_ecs::ScheduleLabel>(
-        self,
-        app: &mut crate::SubApp,
-        schedule: L,
-    ) {
-        app.inner
-            .add_systems(usf_ecs::BackendScheduleLabel(schedule), self.chain());
-    }
-}
-
-impl<F, S, Marker> ConfiguredSystemFunction<Marker> for InSet<F, S>
-where
-    F: bevy_ecs::schedule::IntoScheduleConfigs<bevy_ecs::system::ScheduleSystem, Marker>,
-    S: SystemSet,
-{
-    fn register_configured(self, app: &mut App, schedule: Schedule) {
-        app.add_backend_systems(
-            schedule,
-            self.system.in_set(usf_ecs::BackendSystemSet(self.set)),
-        );
-    }
-    fn register_configured_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L) {
-        app.inner.add_systems(
-            usf_ecs::BackendScheduleLabel(schedule),
-            self.system.in_set(usf_ecs::BackendSystemSet(self.set)),
-        );
-    }
-    fn register_configured_sub_app_label<L: usf_ecs::ScheduleLabel>(
-        self,
-        app: &mut crate::SubApp,
-        schedule: L,
-    ) {
-        app.inner.add_systems(
-            usf_ecs::BackendScheduleLabel(schedule),
-            self.system.in_set(usf_ecs::BackendSystemSet(self.set)),
-        );
-    }
-}
-
-impl<F, C, Marker, ConditionMarker> ConfiguredSystemFunction<(Marker, ConditionMarker)>
-    for RunIf<F, C>
-where
-    F: bevy_ecs::schedule::IntoScheduleConfigs<bevy_ecs::system::ScheduleSystem, Marker>,
-    C: bevy_ecs::system::IntoSystem<(), bool, ConditionMarker>,
-    <C as bevy_ecs::system::IntoSystem<(), bool, ConditionMarker>>::System:
-        bevy_ecs::system::ReadOnlySystem,
-{
-    fn register_configured(self, app: &mut App, schedule: Schedule) {
-        app.add_backend_systems(schedule, self.system.run_if(self.condition));
-    }
-    fn register_configured_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L) {
-        app.inner.add_systems(
-            usf_ecs::BackendScheduleLabel(schedule),
-            self.system.run_if(self.condition),
-        );
-    }
-    fn register_configured_sub_app_label<L: usf_ecs::ScheduleLabel>(
-        self,
-        app: &mut crate::SubApp,
-        schedule: L,
-    ) {
-        app.inner.add_systems(
-            usf_ecs::BackendScheduleLabel(schedule),
-            self.system.run_if(self.condition),
-        );
-    }
-}
-
-impl<F, S, C, Marker, ConditionMarker> ConfiguredSystemFunction<(Marker, ConditionMarker)>
-    for InSetIf<F, S, C>
-where
-    F: bevy_ecs::schedule::IntoScheduleConfigs<bevy_ecs::system::ScheduleSystem, Marker>,
-    S: SystemSet,
-    C: bevy_ecs::system::IntoSystem<(), bool, ConditionMarker>,
-    <C as bevy_ecs::system::IntoSystem<(), bool, ConditionMarker>>::System:
-        bevy_ecs::system::ReadOnlySystem,
-{
-    fn register_configured(self, app: &mut App, schedule: Schedule) {
-        use bevy_ecs::schedule::IntoScheduleConfigs as _;
-        app.add_backend_systems(
-            schedule,
-            self.system
-                .in_set(usf_ecs::BackendSystemSet(self.set))
-                .run_if(self.condition),
-        );
-    }
-    fn register_configured_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L) {
-        use bevy_ecs::schedule::IntoScheduleConfigs as _;
-        app.inner.add_systems(
-            usf_ecs::BackendScheduleLabel(schedule),
-            self.system
-                .in_set(usf_ecs::BackendSystemSet(self.set))
-                .run_if(self.condition),
-        );
-    }
-    fn register_configured_sub_app_label<L: usf_ecs::ScheduleLabel>(
-        self,
-        app: &mut crate::SubApp,
-        schedule: L,
-    ) {
-        use bevy_ecs::schedule::IntoScheduleConfigs as _;
-        app.inner.add_systems(
-            usf_ecs::BackendScheduleLabel(schedule),
-            self.system
-                .in_set(usf_ecs::BackendSystemSet(self.set))
-                .run_if(self.condition),
-        );
+    fn register_sub_app_schedule(self, app: &mut crate::SubApp, schedule: Schedule) {
+        app.inner.add_systems(schedule.backend_label(), self);
     }
 }

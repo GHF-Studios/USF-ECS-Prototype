@@ -16,18 +16,11 @@ pub struct Without<T, S: Storage = TableStorage>(PhantomData<(T, S)>);
 pub struct Added<T, S: Storage = TableStorage>(PhantomData<(T, S)>);
 pub struct Changed<T, S: Storage = TableStorage>(PhantomData<(T, S)>);
 pub struct Or<F>(PhantomData<F>);
-/// Optional component access that does not exclude entities lacking `T`.
-pub struct Maybe<T>(PhantomData<T>);
 /// Query-data shape that matches entities with any listed component and
 /// returns an `Option` for each value.
 pub struct AnyOf<D>(PhantomData<D>);
 /// Presence of a component on the current match without borrowing its data.
 pub struct Has<T>(PhantomData<T>);
-/// Read-only access marker for composing mixed read/write query tuples, such
-/// as `QueryMut<(Write<Position>, Read<Velocity>)>`.
-pub struct Read<T>(PhantomData<T>);
-/// Mutable access marker for composing mixed read/write query tuples.
-pub struct Write<T>(PhantomData<T>);
 
 /// A requested entity could not produce a value for this query.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,22 +80,24 @@ impl Iterator for BackendEntityIter<'_> {
 /// safety even when the requested entity slice contains duplicates.
 pub struct QueryManyMut<'w, 's, 'e, D, S: Storage = TableStorage, F: QueryFilter = ()>
 where
-    D: WriteQueryData<S>,
+    D: MutableQueryData<S>,
 {
     pub(crate) inner:
         bevy_ecs::query::QueryManyIter<'w, 's, D::Backend, F::Backend, BackendEntityIter<'e>>,
     pub(crate) marker: PhantomData<(D, S, F)>,
 }
 
-impl<'w, 's, 'e, D: WriteQueryData<S>, S: Storage, F: QueryFilter>
+impl<'w, 's, 'e, D: MutableQueryData<S>, S: Storage, F: QueryFilter>
     QueryManyMut<'w, 's, 'e, D, S, F>
 {
     /// Fetch the next requested entity. Errors remain in input order and
     /// include missing entities or entities that do not match the query.
-    pub fn fetch_next(&mut self) -> Option<Result<D::Item<'_>, QueryEntityError>> {
-        self.inner
-            .fetch_next()
-            .map(|result| result.map(D::map).map_err(QueryEntityError::from_backend))
+    pub fn fetch_next(&mut self) -> Option<Result<D::MutItem<'_>, QueryEntityError>> {
+        self.inner.fetch_next().map(|result| {
+            result
+                .map(D::map_mut)
+                .map_err(QueryEntityError::from_backend)
+        })
     }
 }
 
@@ -143,133 +138,171 @@ and_filter!(A, B, C, D, E, F);
 and_filter!(A, B, C, D, E, F, G);
 and_filter!(A, B, C, D, E, F, G, H);
 
-/// Readable query shapes. Raw component types request read access for `Query`;
-/// tuples request several component values from the same matching entity.
-pub trait ReadQueryData<S: Storage>: Send + Sync + 'static {
+/// A query shape with the normal Bevy-style reference syntax. The backend
+/// carrier stays internal while content writes `Query<&T>` or
+/// `Query<&mut T>`.
+pub trait QueryData<S: Storage>: Send + Sync + 'static {
     #[doc(hidden)]
-    type Backend: bevy_ecs::query::ReadOnlyQueryData + bevy_ecs::query::IterQueryData;
+    type Backend: bevy_ecs::query::QueryData + bevy_ecs::query::IterQueryData;
     type Item<'w>;
     #[doc(hidden)]
-    fn map<'w, 's>(
-        item: <Self::Backend as bevy_ecs::query::QueryData>::Item<'w, 's>,
+    fn map_read<'w, 's>(
+        item: <<Self::Backend as bevy_ecs::query::QueryData>::ReadOnly as bevy_ecs::query::QueryData>::Item<'w, 's>,
     ) -> Self::Item<'w>
     where
         Self::Backend: 'w + 's;
 }
 
-/// Mutable query shapes. `Read<T>` and `Write<T>` make mixed access explicit in
-/// one entity query; a raw component type continues to mean mutable access in
-/// `QueryMut`.
-pub trait WriteQueryData<S: Storage>: Send + Sync + 'static {
+/// Maps results from Bevy-style mutable query operations into USF-facing items.
+///
+/// A data shape can implement this even when its values are read-only (for
+/// example `&T`, `Entity`, or `Has<T>`). The trait means that the shape has an
+/// item mapping for mutable query operations; it does not grant mutable access
+/// to the underlying data.
+pub trait MutableQueryData<S: Storage>: QueryData<S> {
+    type MutItem<'w>;
     #[doc(hidden)]
-    type Backend: bevy_ecs::query::IterQueryData;
-    type Item<'w>;
-    #[doc(hidden)]
-    fn map<'w, 's>(
+    fn map_mut<'w, 's>(
         item: <Self::Backend as bevy_ecs::query::QueryData>::Item<'w, 's>,
-    ) -> Self::Item<'w>
+    ) -> Self::MutItem<'w>
     where
         Self::Backend: 'w + 's;
 }
 
-impl<T: ComponentType, S: Storage> ReadQueryData<S> for T {
+impl<S: Storage> QueryData<S> for () {
+    type Backend = ();
+    type Item<'w> = ();
+
+    fn map_read<'w, 's>((): ()) -> Self::Item<'w>
+    where
+        Self::Backend: 'w + 's,
+    {
+    }
+}
+
+impl<S: Storage> MutableQueryData<S> for () {
+    type MutItem<'w> = ();
+
+    fn map_mut<'w, 's>((): ()) -> Self::MutItem<'w>
+    where
+        Self::Backend: 'w + 's,
+    {
+    }
+}
+
+impl<T: ComponentType, S: Storage> QueryData<S> for &'static T {
     type Backend = &'static Component<T, S>;
     type Item<'w> = &'w T;
-    fn map<'w, 's>(item: &'w Component<T, S>) -> &'w T
+    fn map_read<'w, 's>(item: &'w Component<T, S>) -> Self::Item<'w>
     where
         Self::Backend: 'w + 's,
     {
         item.as_inner()
     }
 }
-impl<T: ComponentType, S: Storage> WriteQueryData<S> for T {
+
+impl<T: ComponentType, S: Storage> MutableQueryData<S> for &'static T {
+    type MutItem<'w> = &'w T;
+    fn map_mut<'w, 's>(item: &'w Component<T, S>) -> Self::MutItem<'w>
+    where
+        Self::Backend: 'w + 's,
+    {
+        item.as_inner()
+    }
+}
+
+impl<T: ComponentType, S: Storage> QueryData<S> for &'static mut T {
     type Backend = &'static mut Component<T, S>;
-    type Item<'w> = ComponentMut<'w, T, S>;
-    fn map<'w, 's>(
+    type Item<'w> = &'w T;
+    fn map_read<'w, 's>(item: &'w Component<T, S>) -> Self::Item<'w>
+    where
+        Self::Backend: 'w + 's,
+    {
+        item.as_inner()
+    }
+}
+
+impl<T: ComponentType, S: Storage> MutableQueryData<S> for &'static mut T {
+    type MutItem<'w> = ComponentMut<'w, T, S>;
+    fn map_mut<'w, 's>(
         item: bevy_ecs::change_detection::Mut<'w, Component<T, S>>,
-    ) -> ComponentMut<'w, T, S>
+    ) -> Self::MutItem<'w>
     where
         Self::Backend: 'w + 's,
     {
         ComponentMut::new(item)
     }
 }
-impl<S: Storage> ReadQueryData<S> for Entity {
+
+impl<S: Storage> QueryData<S> for Entity {
     type Backend = bevy_ecs::entity::Entity;
     type Item<'w> = Entity;
-    fn map<'w, 's>(item: bevy_ecs::entity::Entity) -> Entity
+    fn map_read<'w, 's>(item: bevy_ecs::entity::Entity) -> Self::Item<'w>
     where
         Self::Backend: 'w + 's,
     {
         Entity::from_backend(item)
     }
 }
-impl<T: ComponentType, S: Storage> ReadQueryData<S> for Maybe<T> {
+
+impl<S: Storage> MutableQueryData<S> for Entity {
+    type MutItem<'w> = Entity;
+    fn map_mut<'w, 's>(item: bevy_ecs::entity::Entity) -> Self::MutItem<'w>
+    where
+        Self::Backend: 'w + 's,
+    {
+        Entity::from_backend(item)
+    }
+}
+
+impl<T: ComponentType, S: Storage> QueryData<S> for Option<&'static T> {
     type Backend = Option<&'static Component<T, S>>;
     type Item<'w> = Option<&'w T>;
-    fn map<'w, 's>(item: Option<&'w Component<T, S>>) -> Option<&'w T>
+    fn map_read<'w, 's>(item: Option<&'w Component<T, S>>) -> Self::Item<'w>
     where
         Self::Backend: 'w + 's,
     {
         item.map(Component::as_inner)
     }
 }
-impl<T: ComponentType, S: Storage> WriteQueryData<S> for Maybe<T> {
+
+impl<T: ComponentType, S: Storage> MutableQueryData<S> for Option<&'static T> {
+    type MutItem<'w> = Option<&'w T>;
+    fn map_mut<'w, 's>(item: Option<&'w Component<T, S>>) -> Self::MutItem<'w>
+    where
+        Self::Backend: 'w + 's,
+    {
+        item.map(Component::as_inner)
+    }
+}
+
+impl<T: ComponentType, S: Storage> QueryData<S> for Option<&'static mut T> {
     type Backend = Option<&'static mut Component<T, S>>;
-    type Item<'w> = Option<ComponentMut<'w, T, S>>;
-    fn map<'w, 's>(
+    type Item<'w> = Option<&'w T>;
+    fn map_read<'w, 's>(item: Option<&'w Component<T, S>>) -> Self::Item<'w>
+    where
+        Self::Backend: 'w + 's,
+    {
+        item.map(Component::as_inner)
+    }
+}
+
+impl<T: ComponentType, S: Storage> MutableQueryData<S> for Option<&'static mut T> {
+    type MutItem<'w> = Option<ComponentMut<'w, T, S>>;
+    fn map_mut<'w, 's>(
         item: Option<bevy_ecs::change_detection::Mut<'w, Component<T, S>>>,
-    ) -> Option<ComponentMut<'w, T, S>>
+    ) -> Self::MutItem<'w>
     where
         Self::Backend: 'w + 's,
     {
         item.map(ComponentMut::new)
     }
 }
-impl<T: ComponentType, S: Storage> ReadQueryData<S> for Read<T> {
-    type Backend = &'static Component<T, S>;
-    type Item<'w> = &'w T;
-    fn map<'w, 's>(item: &'w Component<T, S>) -> &'w T
-    where
-        Self::Backend: 'w + 's,
-    {
-        item.as_inner()
-    }
-}
-impl<T: ComponentType, S: Storage> WriteQueryData<S> for Read<T> {
-    type Backend = &'static Component<T, S>;
-    type Item<'w> = &'w T;
-    fn map<'w, 's>(item: &'w Component<T, S>) -> &'w T
-    where
-        Self::Backend: 'w + 's,
-    {
-        item.as_inner()
-    }
-}
-impl<T: ComponentType, S: Storage> ReadQueryData<S> for Write<T> {
-    type Backend = &'static Component<T, S>;
-    type Item<'w> = &'w T;
-    fn map<'w, 's>(item: &'w Component<T, S>) -> &'w T
-    where
-        Self::Backend: 'w + 's,
-    {
-        item.as_inner()
-    }
-}
-impl<T: ComponentType, S: Storage> WriteQueryData<S> for Write<T> {
-    type Backend = &'static mut Component<T, S>;
-    type Item<'w> = ComponentMut<'w, T, S>;
-    fn map<'w, 's>(item: bevy_ecs::change_detection::Mut<'w, Component<T, S>>) -> Self::Item<'w>
-    where
-        Self::Backend: 'w + 's,
-    {
-        ComponentMut::new(item)
-    }
-}
-impl<T: ComponentType, S: Storage> ReadQueryData<S> for Has<T> {
+
+impl<T: ComponentType, S: Storage> QueryData<S> for Has<T> {
     type Backend = bevy_ecs::query::Has<Component<T, S>>;
     type Item<'w> = bool;
-    fn map<'w, 's>(item: bool) -> bool
+    fn map_read<'w, 's>(item: bool) -> Self::Item<'w>
     where
         Self::Backend: 'w + 's,
     {
@@ -277,81 +310,90 @@ impl<T: ComponentType, S: Storage> ReadQueryData<S> for Has<T> {
     }
 }
 
-macro_rules! tuple_data {
+impl<T: ComponentType, S: Storage> MutableQueryData<S> for Has<T> {
+    type MutItem<'w> = bool;
+    fn map_mut<'w, 's>(item: bool) -> Self::MutItem<'w>
+    where
+        Self::Backend: 'w + 's,
+    {
+        item
+    }
+}
+
+macro_rules! query_data_tuple {
     ($($type:ident : $item:ident),+) => {
-        impl<S: Storage, $($type: ReadQueryData<S>),+> ReadQueryData<S> for ($($type,)+) {
+        impl<S: Storage, $($type: QueryData<S>),+> QueryData<S> for ($($type,)+) {
             type Backend = ($($type::Backend,)+);
             type Item<'w> = ($($type::Item<'w>,)+);
-            fn map<'w, 's>(item: <Self::Backend as bevy_ecs::query::QueryData>::Item<'w, 's>) -> Self::Item<'w> where Self::Backend: 'w + 's {
+            fn map_read<'w, 's>(item: <<Self::Backend as bevy_ecs::query::QueryData>::ReadOnly as bevy_ecs::query::QueryData>::Item<'w, 's>) -> Self::Item<'w>
+            where Self::Backend: 'w + 's {
                 let ($($item,)+) = item;
-                ($($type::map($item),)+)
+                ($($type::map_read($item),)+)
             }
         }
-        impl<S: Storage, $($type: WriteQueryData<S>),+> WriteQueryData<S> for ($($type,)+) {
-            type Backend = ($($type::Backend,)+);
-            type Item<'w> = ($($type::Item<'w>,)+);
-            fn map<'w, 's>(item: <Self::Backend as bevy_ecs::query::QueryData>::Item<'w, 's>) -> Self::Item<'w> where Self::Backend: 'w + 's {
+        impl<S: Storage, $($type: MutableQueryData<S>),+> MutableQueryData<S> for ($($type,)+) {
+            type MutItem<'w> = ($($type::MutItem<'w>,)+);
+            fn map_mut<'w, 's>(item: <Self::Backend as bevy_ecs::query::QueryData>::Item<'w, 's>) -> Self::MutItem<'w>
+            where Self::Backend: 'w + 's {
                 let ($($item,)+) = item;
-                ($($type::map($item),)+)
+                ($($type::map_mut($item),)+)
             }
         }
     };
 }
-tuple_data!(A: a, B: b);
-tuple_data!(A: a, B: b, C: c);
-tuple_data!(A: a, B: b, C: c, D: d);
-tuple_data!(A: a, B: b, C: c, D: d, E: e);
-tuple_data!(A: a, B: b, C: c, D: d, E: e, F: f);
-tuple_data!(A: a, B: b, C: c, D: d, E: e, F: f, G: g);
-tuple_data!(A: a, B: b, C: c, D: d, E: e, F: f, G: g, H: h);
 
-macro_rules! any_of_data {
+query_data_tuple!(A: a, B: b);
+query_data_tuple!(A: a, B: b, C: c);
+query_data_tuple!(A: a, B: b, C: c, D: d);
+query_data_tuple!(A: a, B: b, C: c, D: d, E: e);
+query_data_tuple!(A: a, B: b, C: c, D: d, E: e, F: f);
+query_data_tuple!(A: a, B: b, C: c, D: d, E: e, F: f, G: g);
+query_data_tuple!(A: a, B: b, C: c, D: d, E: e, F: f, G: g, H: h);
+
+macro_rules! any_of_query_data {
     ($($type:ident : $item:ident),+) => {
-        impl<S: Storage, $($type: ReadQueryData<S>),+> ReadQueryData<S> for AnyOf<($($type,)+)> {
+        impl<S: Storage, $($type: QueryData<S>),+> QueryData<S> for AnyOf<($($type,)+)> {
             type Backend = bevy_ecs::query::AnyOf<($($type::Backend,)+)>;
             type Item<'w> = ($(Option<$type::Item<'w>>,)+);
-            fn map<'w, 's>(item: <Self::Backend as bevy_ecs::query::QueryData>::Item<'w, 's>) -> Self::Item<'w>
+            fn map_read<'w, 's>(item: <<Self::Backend as bevy_ecs::query::QueryData>::ReadOnly as bevy_ecs::query::QueryData>::Item<'w, 's>) -> Self::Item<'w>
             where Self::Backend: 'w + 's {
                 let ($($item,)+) = item;
-                ($($item.map($type::map),)+)
+                ($($item.map($type::map_read),)+)
             }
         }
-        impl<S: Storage, $($type: WriteQueryData<S>),+> WriteQueryData<S> for AnyOf<($($type,)+)> {
-            type Backend = bevy_ecs::query::AnyOf<($($type::Backend,)+)>;
-            type Item<'w> = ($(Option<$type::Item<'w>>,)+);
-            fn map<'w, 's>(item: <Self::Backend as bevy_ecs::query::QueryData>::Item<'w, 's>) -> Self::Item<'w>
+        impl<S: Storage, $($type: MutableQueryData<S>),+> MutableQueryData<S> for AnyOf<($($type,)+)> {
+            type MutItem<'w> = ($(Option<$type::MutItem<'w>>,)+);
+            fn map_mut<'w, 's>(item: <Self::Backend as bevy_ecs::query::QueryData>::Item<'w, 's>) -> Self::MutItem<'w>
             where Self::Backend: 'w + 's {
                 let ($($item,)+) = item;
-                ($($item.map($type::map),)+)
+                ($($item.map($type::map_mut),)+)
             }
         }
     };
 }
-any_of_data!(A: a);
-any_of_data!(A: a, B: b);
-any_of_data!(A: a, B: b, C: c);
-any_of_data!(A: a, B: b, C: c, D: d);
-any_of_data!(A: a, B: b, C: c, D: d, E: e);
-any_of_data!(A: a, B: b, C: c, D: d, E: e, F: f);
-any_of_data!(A: a, B: b, C: c, D: d, E: e, F: f, G: g);
-any_of_data!(A: a, B: b, C: c, D: d, E: e, F: f, G: g, H: h);
+any_of_query_data!(A: a);
+any_of_query_data!(A: a, B: b);
+any_of_query_data!(A: a, B: b, C: c);
+any_of_query_data!(A: a, B: b, C: c, D: d);
+any_of_query_data!(A: a, B: b, C: c, D: d, E: e);
+any_of_query_data!(A: a, B: b, C: c, D: d, E: e, F: f);
+any_of_query_data!(A: a, B: b, C: c, D: d, E: e, F: f, G: g);
+any_of_query_data!(A: a, B: b, C: c, D: d, E: e, F: f, G: g, H: h);
 
-/// Read-only query over one component type or a tuple of types.
+/// Query access using Bevy-shaped data parameters such as `&Position` and
+/// `&mut Velocity`. Storage and carrier translation remain internal.
 #[derive(bevy_ecs::system::SystemParam)]
-pub struct Query<'w, 's, D, S: Storage = TableStorage, F: QueryFilter = ()>
+pub struct Query<'w, 's, D, F: QueryFilter = (), S: Storage = TableStorage>
 where
-    D: ReadQueryData<S>,
+    D: QueryData<S>,
 {
-    inner: bevy_ecs::system::Query<
-        'w,
-        's,
-        <D as ReadQueryData<S>>::Backend,
-        <F as QueryFilter>::Backend,
-    >,
+    inner:
+        bevy_ecs::system::Query<'w, 's, <D as QueryData<S>>::Backend, <F as QueryFilter>::Backend>,
 }
-impl<'w, 's, D: ReadQueryData<S>, S: Storage, F: QueryFilter> Query<'w, 's, D, S, F> {
+
+impl<'w, 's, D: QueryData<S>, F: QueryFilter, S: Storage> Query<'w, 's, D, F, S> {
     pub fn iter(&self) -> impl Iterator<Item = D::Item<'_>> + '_ {
-        self.inner.iter().map(D::map)
+        self.inner.iter().map(D::map_read)
     }
     /// Iterate over every unique combination of `K` matching entities.
     /// Combinations are not returned in a stable order. `K` must be greater
@@ -359,20 +401,22 @@ impl<'w, 's, D: ReadQueryData<S>, S: Storage, F: QueryFilter> Query<'w, 's, D, S
     pub fn iter_combinations<const K: usize>(&self) -> impl Iterator<Item = [D::Item<'_>; K]> + '_ {
         self.inner
             .iter_combinations::<K>()
-            .map(|items| items.map(D::map))
+            .map(|items| items.map(D::map_read))
     }
     /// Visit read-only query results in parallel. Work distribution and
     /// iteration order are unspecified; the operation remains sequential when
     /// the ECS crate is built without its multithreaded feature.
     pub fn par_for_each(&self, func: impl Fn(D::Item<'_>) + Send + Sync) {
-        self.inner.par_iter().for_each(|item| func(D::map(item)));
+        self.inner
+            .par_iter()
+            .for_each(|item| func(D::map_read(item)));
     }
     /// Fetch one entity, distinguishing an absent entity from a query mismatch.
     /// This returns `Result` so callers can inspect that distinction.
     pub fn get(&self, entity: Entity) -> Result<D::Item<'_>, QueryEntityError> {
         self.inner
             .get(entity.backend())
-            .map(D::map)
+            .map(D::map_read)
             .map_err(QueryEntityError::from_backend)
     }
     pub fn contains(&self, entity: Entity) -> bool {
@@ -387,7 +431,7 @@ impl<'w, 's, D: ReadQueryData<S>, S: Storage, F: QueryFilter> Query<'w, 's, D, S
     pub fn single(&self) -> Result<D::Item<'_>, QueryCardinalityError> {
         self.inner
             .single()
-            .map(D::map)
+            .map(D::map_read)
             .map_err(|error| match error {
                 bevy_ecs::query::QuerySingleError::NoEntities(_) => QueryCardinalityError::Empty,
                 bevy_ecs::query::QuerySingleError::MultipleEntities(_) => {
@@ -404,7 +448,11 @@ impl<'w, 's, D: ReadQueryData<S>, S: Storage, F: QueryFilter> Query<'w, 's, D, S
     ) -> impl Iterator<Item = Result<D::Item<'a>, QueryEntityError>> + 'a {
         self.inner
             .iter_many(entities.iter().copied().map(Entity::backend))
-            .map(|result| result.map(D::map).map_err(QueryEntityError::from_backend))
+            .map(|result| {
+                result
+                    .map(D::map_read)
+                    .map_err(QueryEntityError::from_backend)
+            })
     }
 
     /// Fetch a fixed set of entities in input order. Missing or non-matching
@@ -415,32 +463,22 @@ impl<'w, 's, D: ReadQueryData<S>, S: Storage, F: QueryFilter> Query<'w, 's, D, S
     ) -> Result<[D::Item<'_>; N], QueryEntityError> {
         self.inner
             .get_many(entities.map(Entity::backend))
-            .map(|items| items.map(D::map))
+            .map(|items| items.map(D::map_read))
             .map_err(QueryEntityError::from_backend)
     }
 }
 
-/// Mutable query over one component type or a tuple of types.
-#[derive(bevy_ecs::system::SystemParam)]
-pub struct QueryMut<'w, 's, D, S: Storage = TableStorage, F: QueryFilter = ()>
-where
-    D: WriteQueryData<S>,
-{
-    inner: bevy_ecs::system::Query<
-        'w,
-        's,
-        <D as WriteQueryData<S>>::Backend,
-        <F as QueryFilter>::Backend,
-    >,
-}
-impl<'w, 's, D: WriteQueryData<S>, S: Storage, F: QueryFilter> QueryMut<'w, 's, D, S, F> {
-    pub fn iter_mut(&mut self) -> impl Iterator<Item = D::Item<'_>> + '_ {
-        self.inner.iter_mut().map(D::map)
+impl<'w, 's, D: MutableQueryData<S>, F: QueryFilter, S: Storage> Query<'w, 's, D, F, S> {
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = D::MutItem<'_>> + '_ {
+        self.inner.iter_mut().map(D::map_mut)
     }
-    /// Iterate over every unique mutable combination of `K` matching
-    /// entities. Combinations are not returned in a stable order. `K` must be
-    /// greater than zero; zero-sized combinations are rejected by the ECS
-    /// backend.
+
+    pub fn par_for_each_mut(&mut self, func: impl Fn(D::MutItem<'_>) + Send + Sync) {
+        self.inner
+            .par_iter_mut()
+            .for_each(|item| func(D::map_mut(item)));
+    }
+
     pub fn iter_combinations_mut<const K: usize>(
         &mut self,
     ) -> QueryCombinationsMut<'_, 's, D, S, F, K> {
@@ -449,36 +487,24 @@ impl<'w, 's, D: WriteQueryData<S>, S: Storage, F: QueryFilter> QueryMut<'w, 's, 
             marker: PhantomData,
         }
     }
-    /// Visit mutable query results in parallel. Work distribution and
-    /// iteration order are unspecified; the operation remains sequential when
-    /// the ECS crate is built without its multithreaded feature.
-    pub fn par_for_each_mut(&mut self, func: impl Fn(D::Item<'_>) + Send + Sync) {
-        self.inner
-            .par_iter_mut()
-            .for_each(|item| func(D::map(item)));
-    }
-    /// Mutably fetch one entity, distinguishing an absent entity from a query
-    /// mismatch. This returns `Result` so callers can inspect that distinction.
-    pub fn get_mut(&mut self, entity: Entity) -> Result<D::Item<'_>, QueryEntityError> {
+
+    pub fn get_mut(&mut self, entity: Entity) -> Result<D::MutItem<'_>, QueryEntityError> {
         self.inner
             .get_mut(entity.backend())
-            .map(D::map)
+            .map(D::map_mut)
             .map_err(QueryEntityError::from_backend)
     }
-    /// Fetch a fixed set of distinct entities mutably in input order.
-    /// Duplicate IDs are rejected with `AliasedMutability`.
+
     pub fn get_many_mut<const N: usize>(
         &mut self,
         entities: [Entity; N],
-    ) -> Result<[D::Item<'_>; N], QueryEntityError> {
+    ) -> Result<[D::MutItem<'_>; N], QueryEntityError> {
         self.inner
             .get_many_mut(entities.map(Entity::backend))
-            .map(|items| items.map(D::map))
+            .map(|items| items.map(D::map_mut))
             .map_err(QueryEntityError::from_backend)
     }
-    /// Create a borrow-checked cursor over requested entities. Unlike read
-    /// many-iteration, this exposes `fetch_next` rather than `Iterator` because
-    /// each mutable result must be released before the next one is fetched.
+
     pub fn iter_many_mut<'a>(
         &'a mut self,
         entities: &'a [Entity],
@@ -490,19 +516,11 @@ impl<'w, 's, D: WriteQueryData<S>, S: Storage, F: QueryFilter> QueryMut<'w, 's, 
             marker: PhantomData,
         }
     }
-    pub fn contains(&self, entity: Entity) -> bool {
-        self.inner.contains(entity.backend())
-    }
-    pub fn is_empty(&self) -> bool {
-        self.inner.is_empty()
-    }
-    pub fn len(&mut self) -> usize {
-        self.inner.iter_mut().count()
-    }
-    pub fn single_mut(&mut self) -> Result<D::Item<'_>, QueryCardinalityError> {
+
+    pub fn single_mut(&mut self) -> Result<D::MutItem<'_>, QueryCardinalityError> {
         self.inner
             .single_mut()
-            .map(D::map)
+            .map(D::map_mut)
             .map_err(|error| match error {
                 bevy_ecs::query::QuerySingleError::NoEntities(_) => QueryCardinalityError::Empty,
                 bevy_ecs::query::QuerySingleError::MultipleEntities(_) => {
@@ -516,12 +534,12 @@ impl<'w, 's, D: WriteQueryData<S>, S: Storage, F: QueryFilter> QueryMut<'w, 's, 
 /// yielded mutable component references cannot outlive or alias the fetch.
 pub struct QueryCombinationsMut<'q, 's, D, S: Storage, F: QueryFilter, const K: usize>
 where
-    D: WriteQueryData<S>,
+    D: MutableQueryData<S>,
 {
     inner: bevy_ecs::query::QueryCombinationIter<
         'q,
         's,
-        <D as WriteQueryData<S>>::Backend,
+        <D as QueryData<S>>::Backend,
         <F as QueryFilter>::Backend,
         K,
     >,
@@ -529,10 +547,10 @@ where
 }
 impl<D, S: Storage, F: QueryFilter, const K: usize> QueryCombinationsMut<'_, '_, D, S, F, K>
 where
-    D: WriteQueryData<S>,
+    D: MutableQueryData<S>,
 {
-    pub fn fetch_next(&mut self) -> Option<[D::Item<'_>; K]> {
-        self.inner.fetch_next().map(|items| items.map(D::map))
+    pub fn fetch_next(&mut self) -> Option<[D::MutItem<'_>; K]> {
+        self.inner.fetch_next().map(|items| items.map(D::map_mut))
     }
 }
 

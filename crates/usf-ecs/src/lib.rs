@@ -1,5 +1,5 @@
 //! USF-owned ECS authoring types backed by a private Bevy ECS implementation.
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
 extern crate self as usf_ecs;
 
@@ -29,28 +29,42 @@ pub use entity::Entity;
 pub use event::{EntityEvent, Event};
 pub use message::{Message, MessageReader, MessageWriter};
 pub use query::{
-    Added, AnyOf, Changed, Has, Maybe, Or, Query, QueryCardinalityError, QueryCombinationsMut,
-    QueryEntityError, QueryFilter, QueryManyMut, QueryMut, Read, ReadQueryData, With, Without,
-    Write, WriteQueryData,
+    Added, AnyOf, Changed, Has, MutableQueryData, Or, Query, QueryCardinalityError,
+    QueryCombinationsMut, QueryData, QueryEntityError, QueryFilter, QueryManyMut, With, Without,
 };
 pub use query_param::{Populated, Single};
 pub use query_state::{QueryState, ReadQueryState};
 pub use resource::{
-    LocalResourceMut, LocalResourceRef, Resource, ResourceMut, ResourceRef, WorldLocalResourceMut,
-    WorldResourceMut,
+    LocalResourceMut, LocalResourceRef, NonSend, NonSendMut, Res, ResMut, Resource, ResourceMut,
+    ResourceRef, WorldLocalResourceMut, WorldResourceMut,
 };
 #[doc(hidden)]
 pub use schedule::{BackendScheduleLabel, BackendSystemSet};
 pub use schedule::{LogLevel, ScheduleBuildSettings};
 pub use schedule::{ScheduleLabel, SystemSet};
 pub use system::{
-    In, Local, ParamSet, ReadOnlySystemParam, StaticSystemParam, SystemParam, SystemParamError,
-    SystemState,
+    In, InMut, InRef, IntoSystem, Local, LocalState, ParamBuilder, ParamSet, ReadOnlySystem,
+    ReadOnlySystemParam, StaticSystemInput, StaticSystemParam, System, SystemIn, SystemInput,
+    SystemParam, SystemParamBuilder, SystemParamError, SystemState,
 };
-pub use usf_ecs_macros::{Bundle, Component, ScheduleLabel, SystemSet};
+pub use usf_ecs_macros::SystemParam;
+pub use usf_ecs_macros::{Bundle, Component, ScheduleLabel, SystemInput, SystemSet};
+/// Implementation paths used by USF derives. Authored content should use the
+/// public USF names and does not need to name these backend items.
+#[doc(hidden)]
+pub mod __private {
+    pub use bevy_ecs;
+    pub use bevy_ecs::system::{
+        IntoAdapterSystem, IntoPipeSystem, IntoSystem, ParamBuilder, ReadOnlySystem,
+        ReadOnlySystemParam, RunSystemError, System, SystemAccess, SystemInput, SystemParam,
+        SystemParamBuilder, WithInputWrapper,
+    };
+}
 #[doc(hidden)]
 pub use world::BackendWorldExt;
-pub use world::{ComponentHookContext, DeferredWorld, EntityMut, EntityRef, WorldMut, WorldRef};
+pub use world::{
+    ComponentHookContext, DeferredWorld, EntityMut, EntityNotSpawned, EntityRef, WorldMut, WorldRef,
+};
 
 /// Bevy version used internally by this implementation.
 pub const SUBSTRATE_VERSION: &str = "0.20.1";
@@ -60,14 +74,15 @@ pub mod prelude {
     pub use crate::{
         Added, AnyOf, Bundle, Changed, Command, Commands, Component, ComponentHook,
         ComponentHookContext, ComponentMut, ComponentType, DeferredWorld, Entity, EntityCommands,
-        EntityEvent, EntityMut, EntityRef, Event, Has, In, Local, LocalResourceMut,
-        LocalResourceRef, LogLevel, Maybe, Message, MessageReader, MessageWriter, Or, ParamSet,
-        Populated, Query, QueryCardinalityError, QueryCombinationsMut, QueryEntityError,
-        QueryFilter, QueryManyMut, QueryMut, QueryState, Read, ReadOnlySystemParam, ReadQueryData,
-        ReadQueryState, RemovedComponents, Resource, ResourceMut, ResourceRef,
-        ScheduleBuildSettings, ScheduleLabel, Single, SparseStorage, StaticSystemParam, Storage,
-        StorageKind, SystemParam, SystemParamError, SystemSet, SystemState, TableStorage, With,
-        Without, WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut, Write,
-        WriteQueryData,
+        EntityEvent, EntityMut, EntityNotSpawned, EntityRef, Event, Has, In, InMut, InRef,
+        IntoSystem, Local, LocalResourceMut, LocalResourceRef, LocalState, LogLevel, Message,
+        MessageReader, MessageWriter, MutableQueryData, NonSend, NonSendMut, Or, ParamBuilder,
+        ParamSet, Populated, Query, QueryCardinalityError, QueryCombinationsMut, QueryData,
+        QueryEntityError, QueryFilter, QueryManyMut, QueryState, ReadOnlySystem,
+        ReadOnlySystemParam, ReadQueryState, RemovedComponents, Res, ResMut, Resource, ResourceMut,
+        ResourceRef, ScheduleBuildSettings, ScheduleLabel, Single, SparseStorage,
+        StaticSystemInput, StaticSystemParam, Storage, StorageKind, System, SystemIn, SystemInput,
+        SystemParam, SystemParamBuilder, SystemParamError, SystemSet, SystemState, TableStorage,
+        With, Without, WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut,
     };
 }

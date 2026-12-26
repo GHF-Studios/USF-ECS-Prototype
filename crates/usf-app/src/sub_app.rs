@@ -1,4 +1,4 @@
-use crate::{ConfiguredSystemFunction, InSet, InSetIf, RunIf, SystemFunction};
+use crate::{IntoSystemSetConfigs, ScheduleTarget, SystemFunction};
 use bevy_ecs::schedule::ScheduleLabel as _;
 use usf_ecs::{BackendScheduleLabel, BackendWorldExt, ScheduleLabel, WorldMut, WorldRef};
 
@@ -40,71 +40,24 @@ impl SubApp {
         self.inner.update();
     }
 
-    pub fn run_schedule<L: ScheduleLabel>(&mut self, label: L) {
-        self.inner
-            .world_mut()
-            .run_schedule(BackendScheduleLabel(label));
+    pub fn run_schedule<L: ScheduleTarget>(&mut self, label: L) {
+        label.run_sub_app(self);
     }
 
     /// Add systems to an authored sub-app schedule.
-    pub fn add_systems<L, F, M>(&mut self, label: L, systems: F)
+    pub fn add_systems<L: ScheduleTarget, F, M>(&mut self, label: L, systems: F)
     where
-        L: ScheduleLabel,
         F: SystemFunction<M>,
     {
-        systems.register_sub_app_label(self, label);
+        label.add_to_sub_app(self, systems);
     }
 
-    pub fn add_chained_systems<L, F, M>(&mut self, label: L, systems: F)
-    where
-        L: ScheduleLabel,
-        F: SystemFunction<M>,
-    {
-        systems.register_chained_sub_app_label(self, label);
-    }
-
-    pub fn add_systems_to_set<L, S, F, M>(&mut self, label: L, set: S, systems: F)
-    where
-        L: ScheduleLabel,
-        S: usf_ecs::SystemSet,
-        InSet<F, S>: ConfiguredSystemFunction<M>,
-    {
-        InSet {
-            system: systems,
-            set,
-        }
-        .register_configured_sub_app_label(self, label);
-    }
-
-    pub fn add_systems_if<L, F, C, M, CM>(&mut self, label: L, systems: F, condition: C)
-    where
-        L: ScheduleLabel,
-        RunIf<F, C>: ConfiguredSystemFunction<(M, CM)>,
-    {
-        RunIf {
-            system: systems,
-            condition,
-        }
-        .register_configured_sub_app_label(self, label);
-    }
-
-    pub fn add_systems_to_set_if<L, S, F, C, M, CM>(
+    pub fn configure_sets<L: ScheduleTarget>(
         &mut self,
-        label: L,
-        set: S,
-        systems: F,
-        condition: C,
-    ) where
-        L: ScheduleLabel,
-        S: usf_ecs::SystemSet,
-        InSetIf<F, S, C>: ConfiguredSystemFunction<(M, CM)>,
-    {
-        InSetIf {
-            system: systems,
-            set,
-            condition,
-        }
-        .register_configured_sub_app_label(self, label);
+        schedule: L,
+        sets: impl IntoSystemSetConfigs,
+    ) {
+        schedule.configure_sub_app(self, sets.into_usf_set_configs());
     }
 }
 

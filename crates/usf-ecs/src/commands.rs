@@ -38,11 +38,13 @@ pub struct Commands<'w, 's> {
     pub(crate) inner: bevy_ecs::system::Commands<'w, 's>,
 }
 impl<'w, 's> Commands<'w, 's> {
-    pub fn spawn_empty(&mut self) -> Entity {
-        Entity::from_backend(self.inner.spawn_empty().id())
+    pub fn spawn_empty(&mut self) -> EntityCommands<'_, 'w, 's> {
+        let entity = Entity::from_backend(self.inner.spawn_empty().id());
+        self.entity(entity)
     }
-    pub fn spawn<B: Bundle>(&mut self, bundle: B) -> Entity {
-        bundle.command_spawn(self)
+    pub fn spawn<B: Bundle>(&mut self, bundle: B) -> EntityCommands<'_, 'w, 's> {
+        let entity = bundle.command_spawn(self);
+        self.entity(entity)
     }
     /// Queue authored bundles for deferred spawning, in iteration order.
     pub fn spawn_batch<I, B>(&mut self, bundles: I)
@@ -92,8 +94,8 @@ impl<'w, 's> Commands<'w, 's> {
             .entity(entity.backend())
             .remove::<Component<T, S>>();
     }
-    pub fn insert_resource<T: Send + Sync + 'static>(&mut self, resource: Resource<T>) {
-        self.inner.insert_resource(resource);
+    pub fn insert_resource<T: Send + Sync + 'static>(&mut self, resource: T) {
+        self.inner.insert_resource(Resource::new(resource));
     }
     pub fn remove_resource<T: Send + Sync + 'static>(&mut self) {
         self.inner.remove_resource::<Resource<T>>();
@@ -120,26 +122,32 @@ impl EntityCommands<'_, '_, '_> {
     pub fn id(&self) -> Entity {
         self.entity
     }
-    pub fn insert<B: Bundle>(&mut self, bundle: B) {
+    pub fn insert<B: Bundle>(&mut self, bundle: B) -> &mut Self {
         bundle.command_insert(self.commands, self.entity);
+        self
     }
-    pub fn remove<T: ComponentType, S: Storage>(&mut self) {
+    pub fn remove<T: ComponentType, S: Storage>(&mut self) -> &mut Self {
         self.commands
             .inner
             .entity(self.entity.backend())
             .remove::<Component<T, S>>();
+        self
     }
-    pub fn despawn(&mut self) {
+    pub fn despawn(&mut self) -> &mut Self {
         self.commands.despawn(self.entity);
+        self
     }
-    pub fn add_child(&mut self, child: Entity) {
+    pub fn add_child(&mut self, child: Entity) -> &mut Self {
         self.commands.add_child(self.entity, child);
+        self
     }
-    pub fn detach_child(&mut self, child: Entity) {
+    pub fn detach_child(&mut self, child: Entity) -> &mut Self {
         self.commands.detach_child(self.entity, child);
+        self
     }
-    pub fn trigger<T: Send + Sync + 'static>(&mut self, value: T) {
+    pub fn trigger<T: Send + Sync + 'static>(&mut self, value: T) -> &mut Self {
         self.commands.trigger_for(self.entity, value);
+        self
     }
 }
 

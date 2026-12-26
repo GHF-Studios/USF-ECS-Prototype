@@ -106,6 +106,18 @@ impl<T: 'static> DerefMut for LocalResourceMut<'_, T> {
 pub struct WorldLocalResourceMut<'w, T> {
     inner: bevy_ecs::change_detection::Mut<'w, T>,
 }
+
+/// Shared resource parameter using Bevy's familiar authoring name.
+pub type Res<'w, T> = ResourceRef<'w, T>;
+
+/// Mutable resource parameter using Bevy's familiar authoring name.
+pub type ResMut<'w, T> = ResourceMut<'w, T>;
+
+/// Shared thread-affine resource parameter using Bevy's familiar authoring name.
+pub type NonSend<'w, T> = LocalResourceRef<'w, T>;
+
+/// Mutable thread-affine resource parameter using Bevy's familiar authoring name.
+pub type NonSendMut<'w, T> = LocalResourceMut<'w, T>;
 impl<'w, T> WorldLocalResourceMut<'w, T> {
     pub(crate) fn new(inner: bevy_ecs::change_detection::Mut<'w, T>) -> Self {
         Self { inner }
