@@ -6,7 +6,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [features]
-default = ["std", "reflection", "async_executor", "backtrace"]
+default = ["std", "reflection", "async_executor", "backtrace", "multi_threaded"]
 std = ["bevy_ecs/std"]
 reflection = ["bevy_ecs/bevy_reflect"]
 async_executor = ["bevy_ecs/async_executor"]
@@ -24,3 +24,4 @@ track_location = ["bevy_ecs/track_location"]
 
 [dependencies]
 bevy_ecs.workspace = true
+usf-ecs-macros.workspace = true

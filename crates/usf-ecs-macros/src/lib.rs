@@ -1,0 +1,105 @@
+use proc_macro::TokenStream;
+use quote::quote;
+use syn::{DeriveInput, parse_macro_input};
+
+/// Marks authored Rust data as a component payload accepted by USF queries.
+/// The stored ECS component remains a USF-owned carrier.
+#[proc_macro_derive(Component)]
+pub fn derive_component(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    let name = input.ident;
+    let mut generics = input.generics.clone();
+    let type_generics = input.generics.split_for_impl().1;
+    generics
+        .make_where_clause()
+        .predicates
+        .push(syn::parse_quote!(#name #type_generics: Send + Sync + 'static));
+    let (impl_generics, type_generics, where_clause) = generics.split_for_impl();
+    let expanded = quote! {
+        impl #impl_generics ::usf_ecs::ComponentType for #name #type_generics #where_clause {}
+    };
+    expanded.into()
+}
+
+/// Composes fields of a Rust struct as an ECS component bundle.
+#[proc_macro_derive(Bundle)]
+pub fn derive_bundle(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    let name = &input.ident;
+    let fields = match &input.data {
+        syn::Data::Struct(data) => &data.fields,
+        _ => {
+            return syn::Error::new_spanned(name, "Bundle can only be derived for structs")
+                .to_compile_error()
+                .into();
+        }
+    };
+    let (accessors, field_types): (Vec<_>, Vec<_>) = fields
+        .iter()
+        .enumerate()
+        .map(|(index, field)| {
+            let accessor = field
+                .ident
+                .as_ref()
+                .map(|ident| quote!(#ident))
+                .unwrap_or_else(|| {
+                    let index = syn::Index::from(index);
+                    quote!(#index)
+                });
+            (accessor, field.ty.clone())
+        })
+        .unzip();
+    let mut generics = input.generics.clone();
+    for ty in field_types {
+        generics
+            .make_where_clause()
+            .predicates
+            .push(syn::parse_quote!(#ty: ::usf_ecs::ComponentType + Send + Sync + 'static));
+    }
+    let (impl_generics, type_generics, where_clause) = generics.split_for_impl();
+    let values = accessors
+        .iter()
+        .map(|field| quote!(::usf_ecs::Component::new(self.#field)));
+    let bundle = quote!((#(#values,)*));
+    let expanded = quote! {
+        impl #impl_generics ::usf_ecs::Bundle for #name #type_generics #where_clause {
+            fn spawn_into(self, world: &mut ::usf_ecs::WorldMut<'_>) -> ::usf_ecs::Entity {
+                world.spawn(#bundle)
+            }
+            fn insert_into(self, world: &mut ::usf_ecs::WorldMut<'_>, entity: ::usf_ecs::Entity) -> bool {
+                world.insert(entity, #bundle)
+            }
+            fn command_spawn(self, commands: &mut ::usf_ecs::Commands<'_, '_>) -> ::usf_ecs::Entity {
+                commands.spawn(#bundle)
+            }
+            fn command_insert(self, commands: &mut ::usf_ecs::Commands<'_, '_>, entity: ::usf_ecs::Entity) {
+                commands.insert(entity, #bundle);
+            }
+        }
+    };
+    expanded.into()
+}
+
+/// Defines a system-set label using the USF-facing namespace.
+#[proc_macro_derive(SystemSet)]
+pub fn derive_system_set(input: TokenStream) -> TokenStream {
+    derive_label(input, "SystemSet")
+}
+
+/// Defines a schedule label using the USF-facing namespace.
+#[proc_macro_derive(ScheduleLabel)]
+pub fn derive_schedule_label(input: TokenStream) -> TokenStream {
+    derive_label(input, "ScheduleLabel")
+}
+
+fn derive_label(input: TokenStream, usf_trait: &str) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    let name = &input.ident;
+    let generics = &input.generics;
+    let (impl_generics, type_generics, where_clause) = generics.split_for_impl();
+    let usf_trait = syn::Ident::new(usf_trait, name.span());
+    let expanded = quote! {
+        impl #impl_generics ::usf_ecs::#usf_trait for #name #type_generics #where_clause {}
+    };
+    expanded.into()
+}

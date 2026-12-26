@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/usf-ecs", "crates/usf-app", "examples/content"]
+members = ["crates/usf-ecs", "crates/usf-app", "crates/usf-ecs-macros", "examples/content"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,3 +13,4 @@ bevy_ecs = { version = "=0.20.1", default-features = false, features = ["std", "
 bevy_app = { version = "=0.20.1", default-features = false, features = ["std", "bevy_reflect", "error_panic_hook"] }
 usf-ecs = { path = "crates/usf-ecs" }
 usf-app = { path = "crates/usf-app" }
+usf-ecs-macros = { path = "crates/usf-ecs-macros" }

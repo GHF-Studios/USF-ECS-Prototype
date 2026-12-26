@@ -1,0 +1,120 @@
+use core::ops::{Deref, DerefMut};
+
+/// A resource stored by the ECS. The wrapped value itself is not a backend resource.
+#[repr(transparent)]
+// The backend derive installs its resource marker and lifecycle hooks on this
+// carrier. A plain marker-trait implementation is insufficient for lookup.
+#[derive(bevy_ecs::resource::Resource)]
+pub struct Resource<T>(pub(crate) T);
+
+impl<T> Resource<T> {
+    pub fn new(value: T) -> Self {
+        Self(value)
+    }
+    pub fn into_inner(self) -> T {
+        self.0
+    }
+    pub fn as_inner(&self) -> &T {
+        &self.0
+    }
+}
+
+/// Read access to a wrapped resource.
+#[derive(bevy_ecs::system::SystemParam)]
+pub struct ResourceRef<'w, T: Send + Sync + 'static> {
+    pub(crate) inner: bevy_ecs::system::Res<'w, Resource<T>>,
+}
+impl<T: Send + Sync + 'static> Deref for ResourceRef<'_, T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        &self.inner.as_ref().0
+    }
+}
+
+/// Mutable access to a wrapped resource.
+#[derive(bevy_ecs::system::SystemParam)]
+pub struct ResourceMut<'w, T: Send + Sync + 'static> {
+    pub(crate) inner: bevy_ecs::system::ResMut<'w, Resource<T>>,
+}
+impl<T: Send + Sync + 'static> Deref for ResourceMut<'_, T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        &self.inner.as_ref().0
+    }
+}
+impl<T: Send + Sync + 'static> DerefMut for ResourceMut<'_, T> {
+    fn deref_mut(&mut self) -> &mut T {
+        &mut self.inner.as_mut().0
+    }
+}
+
+/// Mutable resource access returned by a world view.
+pub struct WorldResourceMut<'w, T> {
+    inner: bevy_ecs::change_detection::Mut<'w, Resource<T>>,
+}
+
+/// Read access to a thread-affine world value.
+#[derive(bevy_ecs::system::SystemParam)]
+pub struct LocalResourceRef<'w, T: 'static> {
+    inner: bevy_ecs::system::NonSend<'w, T>,
+}
+impl<T: 'static> Deref for LocalResourceRef<'_, T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        &self.inner
+    }
+}
+
+/// Mutable access to a thread-affine world value.
+#[derive(bevy_ecs::system::SystemParam)]
+pub struct LocalResourceMut<'w, T: 'static> {
+    inner: bevy_ecs::system::NonSendMut<'w, T>,
+}
+impl<T: 'static> Deref for LocalResourceMut<'_, T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        &self.inner
+    }
+}
+impl<T: 'static> DerefMut for LocalResourceMut<'_, T> {
+    fn deref_mut(&mut self) -> &mut T {
+        &mut self.inner
+    }
+}
+
+/// Mutable local-resource access returned by a world view.
+pub struct WorldLocalResourceMut<'w, T> {
+    inner: bevy_ecs::change_detection::Mut<'w, T>,
+}
+impl<'w, T> WorldLocalResourceMut<'w, T> {
+    pub(crate) fn new(inner: bevy_ecs::change_detection::Mut<'w, T>) -> Self {
+        Self { inner }
+    }
+}
+impl<T> Deref for WorldLocalResourceMut<'_, T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        &self.inner
+    }
+}
+impl<T> DerefMut for WorldLocalResourceMut<'_, T> {
+    fn deref_mut(&mut self) -> &mut T {
+        &mut self.inner
+    }
+}
+impl<'w, T> WorldResourceMut<'w, T> {
+    pub(crate) fn new(inner: bevy_ecs::change_detection::Mut<'w, Resource<T>>) -> Self {
+        Self { inner }
+    }
+}
+impl<T> Deref for WorldResourceMut<'_, T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        &self.inner.0
+    }
+}
+impl<T> DerefMut for WorldResourceMut<'_, T> {
+    fn deref_mut(&mut self) -> &mut T {
+        &mut self.inner.0
+    }
+}

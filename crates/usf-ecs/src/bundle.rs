@@ -1,8 +1,8 @@
-use crate::{Commands, Component, Entity, Storage, WorldMut};
+use crate::{Commands, Component, ComponentType, Entity, Storage, WorldMut};
 
 /// A group of USF component carriers that can be spawned or inserted together.
 /// Implementations are provided for a single carrier and tuples of carriers.
-pub trait Bundle: private::Sealed {
+pub trait Bundle {
     #[doc(hidden)]
     fn spawn_into(self, world: &mut WorldMut<'_>) -> Entity;
     #[doc(hidden)]
@@ -13,12 +13,7 @@ pub trait Bundle: private::Sealed {
     fn command_insert(self, commands: &mut Commands<'_, '_>, entity: Entity);
 }
 
-mod private {
-    pub trait Sealed {}
-}
-
-impl<T: Send + Sync + 'static, S: Storage> private::Sealed for Component<T, S> {}
-impl<T: Send + Sync + 'static, S: Storage> Bundle for Component<T, S> {
+impl<T: ComponentType, S: Storage> Bundle for Component<T, S> {
     fn spawn_into(self, world: &mut WorldMut<'_>) -> Entity {
         Entity::from_backend(world.inner.spawn(self).id())
     }
@@ -41,9 +36,7 @@ impl<T: Send + Sync + 'static, S: Storage> Bundle for Component<T, S> {
 
 macro_rules! tuple_bundle {
     ($($value:ident : $storage:ident),+ $(,)?) => {
-        impl<$($value: Send + Sync + 'static, $storage: Storage),+> private::Sealed
-            for ($(Component<$value, $storage>,)+) {}
-        impl<$($value: Send + Sync + 'static, $storage: Storage),+> Bundle
+        impl<$($value: ComponentType, $storage: Storage),+> Bundle
             for ($(Component<$value, $storage>,)+) {
             fn spawn_into(self, world: &mut WorldMut<'_>) -> Entity {
                 Entity::from_backend(world.inner.spawn(self).id())

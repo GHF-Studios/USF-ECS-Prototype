@@ -1,21 +1,41 @@
 //! USF-owned ECS authoring types backed by a private Bevy ECS implementation.
 #![forbid(unsafe_code)]
 
+extern crate self as usf_ecs;
+
 mod bundle;
+mod commands;
 mod component;
 mod entity;
+mod event;
 mod message;
-mod system_param;
+mod query;
+mod resource;
+mod schedule;
+mod system;
 mod world;
 
 pub use bundle::Bundle;
+pub use commands::{BackendCommandsExt, Command, Commands, EntityCommands};
 pub use component::{
-    Component, ComponentMut, Resource, ResourceMut, ResourceRef, SparseStorage, Storage,
-    StorageKind, TableStorage, WorldResourceMut,
+    Component, ComponentMut, ComponentType, SparseStorage, Storage, StorageKind, TableStorage,
 };
 pub use entity::Entity;
+pub use event::{EntityEvent, Event};
 pub use message::{Message, MessageReader, MessageWriter};
-pub use system_param::{Commands, Query, QueryMut};
+pub use query::{
+    Added, Changed, Has, Maybe, Or, Query, QueryCardinalityError, QueryFilter, QueryMut,
+    ReadQueryData, With, Without, WriteQueryData,
+};
+pub use resource::{
+    LocalResourceMut, LocalResourceRef, Resource, ResourceMut, ResourceRef, WorldLocalResourceMut,
+    WorldResourceMut,
+};
+#[doc(hidden)]
+pub use schedule::{BackendScheduleLabel, BackendSystemSet};
+pub use schedule::{ScheduleLabel, SystemSet};
+pub use system::{In, Local, ReadOnlySystemParam, StaticSystemParam, SystemParam};
+pub use usf_ecs_macros::{Bundle, Component, ScheduleLabel, SystemSet};
 #[doc(hidden)]
 pub use world::BackendWorldExt;
 pub use world::{WorldMut, WorldRef};
@@ -26,8 +46,12 @@ pub const SUBSTRATE_VERSION: &str = "0.20.1";
 /// Common USF ECS authoring imports.
 pub mod prelude {
     pub use crate::{
-        Bundle, Commands, Component, ComponentMut, Entity, Message, MessageReader, MessageWriter,
-        Query, QueryMut, Resource, ResourceMut, ResourceRef, SparseStorage, Storage, StorageKind,
-        TableStorage, WorldMut, WorldRef, WorldResourceMut,
+        Added, Bundle, Changed, Command, Commands, Component, ComponentMut, ComponentType, Entity,
+        EntityCommands, EntityEvent, Event, Has, In, Local, LocalResourceMut, LocalResourceRef,
+        Maybe, Message, MessageReader, MessageWriter, Or, Query, QueryCardinalityError,
+        QueryFilter, QueryMut, ReadOnlySystemParam, ReadQueryData, Resource, ResourceMut,
+        ResourceRef, ScheduleLabel, SparseStorage, StaticSystemParam, Storage, StorageKind,
+        SystemParam, SystemSet, TableStorage, With, Without, WorldLocalResourceMut, WorldMut,
+        WorldRef, WorldResourceMut, WriteQueryData,
     };
 }

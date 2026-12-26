@@ -1,44 +1,46 @@
 # USF ECS Prototype
 
-This repository prototypes a USF-owned authoring surface over Bevy ECS 0.20.1.
-Bevy is the private implementation substrate: neither crate re-exports its API,
-and the content example names no Bevy type, trait, macro, module, or crate.
+This repository develops a USF-owned authoring surface over Bevy ECS/App
+0.20.1. Bevy is the implementation substrate. Content depends on `usf-ecs` and
+`usf-app`; it does not name or directly depend on a Bevy crate.
 
-## Authoring surface
+## Current authoring surface
 
-- Content values are ordinary Rust structs. `Component<T, Storage>` and
-  `Resource<T>` are the stored ECS carriers; `T` itself implements no backend
-  trait.
-- `TableStorage` and `SparseStorage` choose the carrier's backend storage.
-- `Query<T>`, `QueryMut<T>`, `ResourceRef<T>`, `ResourceMut<T>`, `Commands`,
-  `MessageReader<T>`, and `MessageWriter<T>` are system parameters defined by
-  `usf-ecs`.
-- `App`, `Plugin`, `Schedule`, and system registration are defined by
-  `usf-app`. `App::world` and `App::world_mut` provide USF world views.
+- Components are ordinary Rust data explicitly marked with `#[derive(Component)]`.
+  USF carriers choose table or sparse storage without making the payload itself
+  implement a backend trait.
+- `#[derive(Bundle)]` composes component payloads into a spawn/insert unit.
+- Typed `Query` and `QueryMut` support component tuples, optional values,
+  presence checks, and `With`/`Without`/`Added`/`Changed`/`Or` filters.
+- `Resource<T>` and `LocalResource<T>` cover thread-safe and thread-affine
+  world state. Both have typed system access; local resources stay on the main
+  thread.
+- `Commands` supports deferred entity/component/resource changes, typed
+  messages and events, entity-scoped operations, and authored custom commands.
+- Buffered messages and triggered observer events have distinct typed APIs.
+- `App` owns plugin lifecycle, plugin groups, app runners and exit requests.
+  Standard app phases and authored schedules/system sets are available through
+  USF labels and host methods.
 
-The current surface supports typed component carriers with single-component and
-tuple-bundle spawn/insert, remove and despawn; single-component typed queries;
-typed resources and buffered messages; plugins; and Startup, Update, FixedUpdate,
-and PostUpdate schedule registration. Deferred system commands support component
-bundle changes and resource insertion/removal. Component and resource payloads
-require `Send + Sync + 'static` data.
+The example under `examples/content` exercises these surfaces without importing
+Bevy. It intentionally stays small so changes to the content-facing contract
+are easy to review.
 
-This is a real wrapper boundary, not full parity with Bevy. Arbitrary query
-tuples and filters, reflection, relationships, observers, custom schedule graphs,
-sub-apps, app runner control, and advanced scheduling composition are not
-included yet. Those facilities need USF-owned contracts before content can use
-them. There is no unsafe layout conversion or transmute.
+## Coverage status
 
-## Example
+This is a broad, working facade, not yet complete parity with every public
+Bevy ECS/App mechanism. Remaining areas include relationship/hierarchy APIs,
+advanced query combinations and parallel iteration, component lifecycle
+observers, reflective/dynamic world operations, reusable templates, manual
+system state/registries, and the complete schedule configuration vocabulary.
+The inventory in
+[`docs/architecture/usf-ecs-bevy-surface.md`](docs/architecture/usf-ecs-bevy-surface.md)
+tracks each family and its current status.
 
-The nested `definitions` module in `examples/content` contains plain data. The
-example composes it using USF carriers, systems, messages, a plugin, and app
-schedules, then prints accepted values after two updates.
+## Local validation
 
 ```sh
 cargo check --workspace --locked
+cargo doc --workspace --no-deps
 cargo run -p usf-content-example
 ```
-
-The Bevy pin and feature wiring live in the two implementation crate manifests.
-The example's manifest depends only on `usf-ecs` and `usf-app`.

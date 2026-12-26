@@ -1,33 +1,78 @@
+use std::{cell::Cell, rc::Rc};
 use usf_app::prelude::*;
 
 mod definitions {
     use usf_ecs::Entity;
 
+    #[derive(usf_ecs::Component)]
     pub(super) struct Position(pub(super) f32);
+    #[derive(usf_ecs::Component)]
     pub(super) struct Velocity(pub(super) f32);
+    #[derive(usf_ecs::Bundle)]
+    pub(super) struct Body {
+        pub(super) position: Position,
+        pub(super) velocity: Velocity,
+    }
     pub(super) struct TickCount(pub(super) u32);
     pub(super) struct Observed(pub(super) u32);
     pub(super) struct Step(pub(super) u32);
+    pub(super) struct Pulse(pub(super) u32);
+    pub(super) struct PulseSeen(pub(super) u32);
+    pub(super) struct ManualCount(pub(super) u32);
+    pub(super) struct SubTicks(pub(super) u32);
     pub(super) struct Spawned(pub(super) Option<Entity>);
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, ScheduleLabel)]
+struct ManualSchedule;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, SystemSet)]
+struct ManualStep;
+
+fn manual_step(mut count: ResourceMut<definitions::ManualCount>) {
+    count.0 += 1;
+}
+fn sub_app_step(mut count: ResourceMut<definitions::SubTicks>) {
+    count.0 += 1;
+}
+
+fn tick_thread_affine(count: LocalResourceMut<Rc<Cell<u32>>>) {
+    count.set(count.get() + 1);
+}
+
 fn setup(mut commands: Commands, mut spawned: ResourceMut<definitions::Spawned>) {
-    spawned.0 = Some(commands.spawn((
-        Component::new(definitions::Position(10.0)),
-        Component::new(definitions::Velocity(1.0)),
-    )));
+    spawned.0 = Some(commands.spawn(definitions::Body {
+        position: definitions::Position(10.0),
+        velocity: definitions::Velocity(1.0),
+    }));
 }
 
 fn advance(
-    mut positions: QueryMut<definitions::Position>,
+    mut bodies: QueryMut<
+        (definitions::Position, definitions::Velocity),
+        TableStorage,
+        With<definitions::Velocity>,
+    >,
     mut ticks: ResourceMut<definitions::TickCount>,
     mut messages: MessageWriter<definitions::Step>,
+    mut commands: Commands,
 ) {
-    for mut position in positions.iter_mut() {
-        position.0 += 1.0;
+    for (mut position, velocity) in bodies.iter_mut() {
+        position.0 += velocity.0;
     }
     ticks.0 += 1;
     messages.write(definitions::Step(ticks.0));
+    commands.trigger(definitions::Pulse(ticks.0));
+}
+
+struct RecordPulse(u32);
+impl Command for RecordPulse {
+    fn apply(self, world: &mut WorldMut<'_>) {
+        world.insert_resource(Resource::new(definitions::PulseSeen(self.0)));
+    }
+}
+
+fn observe_pulse(pulse: &mut definitions::Pulse, mut commands: Commands<'_, '_>) {
+    commands.queue(RecordPulse(pulse.0));
 }
 
 fn observe(
@@ -46,23 +91,54 @@ impl Plugin for Content {
         world.insert_resource(Resource::new(definitions::TickCount(0)));
         world.insert_resource(Resource::new(definitions::Observed(0)));
         world.insert_resource(Resource::new(definitions::Spawned(None)));
+        world.insert_resource(Resource::new(definitions::PulseSeen(0)));
+        world.insert_resource(Resource::new(definitions::ManualCount(0)));
+        world.insert_local_resource(Rc::new(Cell::new(0u32)));
+        assert!(world.get_local_resource::<Rc<Cell<u32>>>().is_some());
         drop(world);
 
         app.add_message::<definitions::Step>()
+            .add_observer::<definitions::Pulse, _>(observe_pulse)
             .add_systems(Schedule::Startup, setup)
-            .add_systems(Schedule::Update, (advance, observe));
+            .add_systems(Schedule::Update, (advance, observe))
+            .add_systems(Schedule::Update, tick_thread_affine)
+            .init_schedule(ManualSchedule)
+            .add_systems_to_set(ManualSchedule, ManualStep, manual_step);
+    }
+}
+
+struct ContentPlugins;
+impl PluginGroup for ContentPlugins {
+    fn build(self) -> PluginGroupBuilder {
+        PluginGroupBuilder::new().add(Content)
     }
 }
 
 fn main() {
     let mut app = App::new();
-    app.add_plugin(Content);
+    app.add_plugins(ContentPlugins);
+    let mut observer = SubApp::new();
+    observer
+        .world_mut()
+        .insert_resource(Resource::new(definitions::SubTicks(0)));
+    observer.add_systems(ManualSchedule, sub_app_step);
+    observer.set_update_schedule(ManualSchedule);
+    app.insert_sub_app("observer", observer);
     let entity = app.world_mut().spawn((
         Component::new(definitions::Position(0.0)),
         Component::new(definitions::Velocity(0.5)),
     ));
     app.update();
     app.update();
+    app.run_schedule(ManualSchedule);
+    assert_eq!(
+        app.sub_app_world("observer")
+            .unwrap()
+            .get_resource::<definitions::SubTicks>()
+            .unwrap()
+            .0,
+        2
+    );
 
     let world = app.world();
     let position = world
@@ -72,6 +148,7 @@ fn main() {
         .get::<definitions::Velocity, TableStorage>(entity)
         .unwrap();
     let observed = world.get_resource::<definitions::Observed>().unwrap();
+    let pulse_seen = world.get_resource::<definitions::PulseSeen>().unwrap();
     let spawned = world
         .get_resource::<definitions::Spawned>()
         .unwrap()
@@ -81,7 +158,7 @@ fn main() {
         .get::<definitions::Position, TableStorage>(spawned)
         .unwrap();
     println!(
-        "position={:.1}, velocity={:.1}, command-spawned position={:.1}, observed step={}",
-        position.0, velocity.0, spawned_position.0, observed.0
+        "position={:.1}, velocity={:.1}, command-spawned position={:.1}, observed message={}, observed event={}",
+        position.0, velocity.0, spawned_position.0, observed.0, pulse_seen.0
     );
 }
