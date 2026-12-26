@@ -53,7 +53,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [ ] Add unique-many access, parallel many-entity visits, and batching controls when they can be expressed without unsafe uniqueness promises or leaking backend iterator types.
 - [ ] Add sorted/contiguous query iteration where the backend offers it and the semantics can be represented without exposing backend iterator types.
 - [x] Add separate persistent read-only and mutable query states, with basic many-entity and individual access.
-- [ ] Complete `QueryState` manual-tick and access-introspection operations needed for queries outside ordinary system parameters. Explicit `update_archetypes` refresh is available for read-only and mutable persistent query states.
+- [ ] Complete `QueryState` manual-tick and access-introspection operations needed for queries outside ordinary system parameters. Read-only state now supports manual shared-borrow iteration and lookup after explicit archetype refresh; mutable state still uses auto-refreshing exclusive access.
 - [ ] Add an authored query builder for runtime-composed query shapes if it can remain typed enough to preserve access checking; otherwise record the specific dynamic use case that needs another contract.
 - [x] Expose `Ref<T>` / `Mut<T>`-shaped component query items and USF-owned `ChangeTick` values; component, resource, and local-resource handles expose added/changed checks and last-changed ticks.
 - [x] Expose world-issued periodic change-tick maintenance tokens and pass them to manually managed systems without exposing backend tick internals. Query-state manual-tick behavior remains open.

@@ -429,6 +429,20 @@ fn main() {
     let read_world = app.world();
     let position_count = read_positions.len(&read_world);
     assert_eq!(position_count, 8);
+    read_positions.update_archetypes(&read_world);
+    let first_read = read_positions.iter_manual(&read_world);
+    let second_read = read_positions.iter_manual(&read_world);
+    assert_eq!(
+        first_read
+            .zip(second_read)
+            .filter(|(left, right)| left.0 == right.0)
+            .count(),
+        8
+    );
+    assert_eq!(
+        read_positions.get_manual(&read_world, entity).unwrap().0,
+        3.0
+    );
     let repeated = read_positions
         .get_many(&read_world, [entity, entity])
         .unwrap();

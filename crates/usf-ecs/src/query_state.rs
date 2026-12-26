@@ -32,6 +32,20 @@ impl<D: QueryData<S>, S: crate::Storage, F: QueryFilter> ReadQueryState<D, S, F>
         self.inner.iter(world.inner).map(D::map_read)
     }
 
+    /// Iterate without refreshing the cached archetypes. Call
+    /// [`update_archetypes`](Self::update_archetypes) after structural world
+    /// changes and before using this method. The shared borrow allows more
+    /// than one read iterator to remain alive at the same time.
+    pub fn iter_manual<'w, 's>(
+        &'s self,
+        world: &'w WorldRef<'_>,
+    ) -> impl Iterator<Item = D::Item<'w>> + 's
+    where
+        'w: 's,
+    {
+        self.inner.iter_manual(world.inner).map(D::map_read)
+    }
+
     pub fn get<'w>(
         &mut self,
         world: &'w WorldRef<'_>,
@@ -39,6 +53,20 @@ impl<D: QueryData<S>, S: crate::Storage, F: QueryFilter> ReadQueryState<D, S, F>
     ) -> Result<D::Item<'w>, QueryEntityError> {
         self.inner
             .get(world.inner, entity.backend())
+            .map(D::map_read)
+            .map_err(QueryEntityError::from_backend)
+    }
+
+    /// Fetch one entity without refreshing the cached archetypes. Call
+    /// [`update_archetypes`](Self::update_archetypes) after structural world
+    /// changes and before using this method.
+    pub fn get_manual<'w>(
+        &self,
+        world: &'w WorldRef<'_>,
+        entity: Entity,
+    ) -> Result<D::Item<'w>, QueryEntityError> {
+        self.inner
+            .get_manual(world.inner, entity.backend())
             .map(D::map_read)
             .map_err(QueryEntityError::from_backend)
     }
