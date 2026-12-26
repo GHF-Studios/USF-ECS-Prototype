@@ -1,4 +1,11 @@
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::Cell,
+    rc::Rc,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+};
 use usf_app::prelude::*;
 
 mod definitions {
@@ -327,6 +334,15 @@ impl PluginGroup for ContentPlugins {
     }
 }
 
+struct CleanupProbe(Arc<AtomicUsize>);
+impl Plugin for CleanupProbe {
+    fn build(&self, _app: &mut App) {}
+
+    fn cleanup(&self, _app: &mut App) {
+        self.0.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
 fn main() {
     let mut app = App::new();
     app.add_plugins(ContentPlugins);
@@ -469,4 +485,15 @@ fn main() {
         "position={:.1}, velocity={:.1}, command-spawned position={:.1}, observed message={}, observed event={}",
         position.0, velocity.0, spawned_position.0, observed.0, pulse_seen.0
     );
+
+    let cleanup_count = Arc::new(AtomicUsize::new(0));
+    let mut lifecycle_app = App::new();
+    lifecycle_app
+        .add_plugin(CleanupProbe(Arc::clone(&cleanup_count)))
+        .set_runner(|mut app| {
+            app.update();
+            AppExit::Success
+        });
+    assert_eq!(lifecycle_app.run(), AppExit::Success);
+    assert_eq!(cleanup_count.load(Ordering::SeqCst), 1);
 }

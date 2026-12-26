@@ -14,6 +14,8 @@ pub struct App {
     plugins: Vec<Arc<dyn Plugin>>,
     finished_plugins: bool,
     cleaned_plugins: bool,
+    cleanup_on_drop: bool,
+    runner: Option<Box<dyn FnOnce(App) -> AppExit>>,
 }
 
 impl App {
@@ -41,15 +43,8 @@ impl App {
             plugins: Vec::new(),
             finished_plugins: false,
             cleaned_plugins: false,
-        }
-    }
-
-    fn runner_app(inner: bevy_app::App) -> Self {
-        Self {
-            inner,
-            plugins: Vec::new(),
-            finished_plugins: true,
-            cleaned_plugins: true,
+            cleanup_on_drop: false,
+            runner: None,
         }
     }
 
@@ -182,14 +177,31 @@ impl App {
         while !self.finish() {
             std::thread::yield_now();
         }
-        self.cleanup();
+        let plugins = std::mem::take(&mut self.plugins);
+        let runner = self.runner.take();
+        self.inner.set_runner(move |inner| {
+            let mut app = App {
+                inner,
+                plugins,
+                finished_plugins: true,
+                cleaned_plugins: false,
+                cleanup_on_drop: true,
+                runner: None,
+            };
+            match runner {
+                Some(runner) => runner(app).into(),
+                None => {
+                    app.update();
+                    app.should_exit().unwrap_or_default().into()
+                }
+            }
+        });
         self.inner.run().into()
     }
 
     /// Replace the app runner, for example to provide a window/event loop.
     pub fn set_runner(&mut self, runner: impl FnOnce(App) -> AppExit + 'static) -> &mut Self {
-        self.inner
-            .set_runner(move |inner| runner(App::runner_app(inner)).into());
+        self.runner = Some(Box::new(runner));
         self
     }
 
@@ -281,6 +293,14 @@ impl App {
             index += 1;
         }
         self.cleaned_plugins = true;
+    }
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        if self.cleanup_on_drop && !self.cleaned_plugins {
+            self.cleanup();
+        }
     }
 }
 
