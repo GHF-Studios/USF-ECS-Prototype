@@ -1,3 +1,4 @@
+use bevy_ecs::change_detection::{DetectChanges as _, DetectChangesMut as _};
 use core::ops::{Deref, DerefMut};
 
 /// A resource stored by the ECS. The wrapped value itself is not a backend resource.
@@ -30,6 +31,14 @@ impl<T: Send + Sync + 'static> Deref for ResourceRef<'_, T> {
         &self.inner.as_ref().0
     }
 }
+impl<T: Send + Sync + 'static> ResourceRef<'_, T> {
+    pub fn is_added(&self) -> bool {
+        self.inner.is_added()
+    }
+    pub fn is_changed(&self) -> bool {
+        self.inner.is_changed()
+    }
+}
 
 /// Mutable access to a wrapped resource.
 #[derive(bevy_ecs::system::SystemParam)]
@@ -45,6 +54,17 @@ impl<T: Send + Sync + 'static> Deref for ResourceMut<'_, T> {
 impl<T: Send + Sync + 'static> DerefMut for ResourceMut<'_, T> {
     fn deref_mut(&mut self) -> &mut T {
         &mut self.inner.as_mut().0
+    }
+}
+impl<T: Send + Sync + 'static> ResourceMut<'_, T> {
+    pub fn is_added(&self) -> bool {
+        self.inner.is_added()
+    }
+    pub fn is_changed(&self) -> bool {
+        self.inner.is_changed()
+    }
+    pub fn set_changed(&mut self) {
+        self.inner.set_changed();
     }
 }
 
@@ -116,5 +136,16 @@ impl<T> Deref for WorldResourceMut<'_, T> {
 impl<T> DerefMut for WorldResourceMut<'_, T> {
     fn deref_mut(&mut self) -> &mut T {
         &mut self.inner.0
+    }
+}
+impl<T> WorldResourceMut<'_, T> {
+    pub fn is_added(&self) -> bool {
+        self.inner.is_added()
+    }
+    pub fn is_changed(&self) -> bool {
+        self.inner.is_changed()
+    }
+    pub fn set_changed(&mut self) {
+        self.inner.set_changed();
     }
 }

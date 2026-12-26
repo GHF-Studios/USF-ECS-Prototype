@@ -34,6 +34,13 @@ fn manual_step(mut count: ResourceMut<definitions::ManualCount>) {
 fn sub_app_step(mut count: ResourceMut<definitions::SubTicks>) {
     count.0 += 1;
 }
+fn enabled() -> bool {
+    true
+}
+fn conditional_noop() {}
+fn observe_removed(mut removed: RemovedComponents<definitions::Position>) {
+    let _removed_count = removed.read().count();
+}
 
 fn tick_thread_affine(count: LocalResourceMut<Rc<Cell<u32>>>) {
     count.set(count.get() + 1);
@@ -102,8 +109,11 @@ impl Plugin for Content {
             .add_systems(Schedule::Startup, setup)
             .add_systems(Schedule::Update, (advance, observe))
             .add_systems(Schedule::Update, tick_thread_affine)
+            .add_systems(Schedule::Update, observe_removed)
+            .add_systems_if(Schedule::Update, conditional_noop, enabled)
             .init_schedule(ManualSchedule)
-            .add_systems_to_set(ManualSchedule, ManualStep, manual_step);
+            .add_systems_to_set(ManualSchedule, ManualStep, manual_step)
+            .add_systems_to_set_if(ManualSchedule, ManualStep, conditional_noop, enabled);
     }
 }
 
@@ -122,6 +132,8 @@ fn main() {
         .world_mut()
         .insert_resource(Resource::new(definitions::SubTicks(0)));
     observer.add_systems(ManualSchedule, sub_app_step);
+    observer.add_systems_if(ManualSchedule, conditional_noop, enabled);
+    observer.add_systems_to_set_if(ManualSchedule, ManualStep, conditional_noop, enabled);
     observer.set_update_schedule(ManualSchedule);
     app.insert_sub_app("observer", observer);
     let entity = app.world_mut().spawn((

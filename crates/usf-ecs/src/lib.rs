@@ -4,6 +4,7 @@
 extern crate self as usf_ecs;
 
 mod bundle;
+mod change_detection;
 mod commands;
 mod component;
 mod entity;
@@ -16,6 +17,7 @@ mod system;
 mod world;
 
 pub use bundle::Bundle;
+pub use change_detection::RemovedComponents;
 pub use commands::{BackendCommandsExt, Command, Commands, EntityCommands};
 pub use component::{
     Component, ComponentMut, ComponentType, SparseStorage, Storage, StorageKind, TableStorage,
@@ -38,7 +40,7 @@ pub use system::{In, Local, ReadOnlySystemParam, StaticSystemParam, SystemParam}
 pub use usf_ecs_macros::{Bundle, Component, ScheduleLabel, SystemSet};
 #[doc(hidden)]
 pub use world::BackendWorldExt;
-pub use world::{WorldMut, WorldRef};
+pub use world::{EntityMut, EntityRef, WorldMut, WorldRef};
 
 /// Bevy version used internally by this implementation.
 pub const SUBSTRATE_VERSION: &str = "0.20.1";
@@ -47,11 +49,11 @@ pub const SUBSTRATE_VERSION: &str = "0.20.1";
 pub mod prelude {
     pub use crate::{
         Added, Bundle, Changed, Command, Commands, Component, ComponentMut, ComponentType, Entity,
-        EntityCommands, EntityEvent, Event, Has, In, Local, LocalResourceMut, LocalResourceRef,
-        Maybe, Message, MessageReader, MessageWriter, Or, Query, QueryCardinalityError,
-        QueryFilter, QueryMut, ReadOnlySystemParam, ReadQueryData, Resource, ResourceMut,
-        ResourceRef, ScheduleLabel, SparseStorage, StaticSystemParam, Storage, StorageKind,
-        SystemParam, SystemSet, TableStorage, With, Without, WorldLocalResourceMut, WorldMut,
-        WorldRef, WorldResourceMut, WriteQueryData,
+        EntityCommands, EntityEvent, EntityMut, EntityRef, Event, Has, In, Local, LocalResourceMut,
+        LocalResourceRef, Maybe, Message, MessageReader, MessageWriter, Or, Query,
+        QueryCardinalityError, QueryFilter, QueryMut, ReadOnlySystemParam, ReadQueryData,
+        RemovedComponents, Resource, ResourceMut, ResourceRef, ScheduleLabel, SparseStorage,
+        StaticSystemParam, Storage, StorageKind, SystemParam, SystemSet, TableStorage, With,
+        Without, WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut, WriteQueryData,
     };
 }

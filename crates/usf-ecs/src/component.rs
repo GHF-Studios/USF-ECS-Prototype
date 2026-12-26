@@ -1,3 +1,4 @@
+use bevy_ecs::change_detection::{DetectChanges as _, DetectChangesMut as _};
 use core::{
     marker::PhantomData,
     ops::{Deref, DerefMut},
@@ -85,6 +86,21 @@ pub struct ComponentMut<'w, T, S: Storage = TableStorage> {
 impl<'w, T, S: Storage> ComponentMut<'w, T, S> {
     pub(crate) fn new(inner: bevy_ecs::change_detection::Mut<'w, Component<T, S>>) -> Self {
         Self { inner }
+    }
+
+    /// Whether this component was added since change detection last ran.
+    pub fn is_added(&self) -> bool {
+        self.inner.is_added()
+    }
+
+    /// Whether this component was added or mutably accessed since change detection last ran.
+    pub fn is_changed(&self) -> bool {
+        self.inner.is_changed()
+    }
+
+    /// Mark this component changed without requiring a mutable dereference.
+    pub fn set_changed(&mut self) {
+        self.inner.set_changed();
     }
 }
 impl<T, S: Storage> Deref for ComponentMut<'_, T, S> {

@@ -17,10 +17,18 @@ This repository develops a USF-owned authoring surface over Bevy ECS/App
   thread.
 - `Commands` supports deferred entity/component/resource changes, typed
   messages and events, entity-scoped operations, and authored custom commands.
+- `WorldRef`/`WorldMut` and checked `EntityRef`/`EntityMut` provide immediate
+  typed world access when a host or authored command already has exclusive
+  world access. Entity mutation can insert either the default table component
+  or an explicitly selected component carrier.
+- `RemovedComponents<T>` gives each system an independent removal cursor;
+  component and resource mutable access expose added/changed state and an
+  explicit `set_changed` operation.
 - Buffered messages and triggered observer events have distinct typed APIs.
 - `App` owns plugin lifecycle, plugin groups, app runners and exit requests.
   Standard app phases and authored schedules/system sets are available through
-  USF labels and host methods.
+  USF labels and host methods, including system-set assignment and run
+  conditions composed together.
 
 The example under `examples/content` exercises these surfaces without importing
 Bevy. It intentionally stays small so changes to the content-facing contract
@@ -31,8 +39,10 @@ are easy to review.
 This is a broad, working facade, not yet complete parity with every public
 Bevy ECS/App mechanism. Remaining areas include relationship/hierarchy APIs,
 advanced query combinations and parallel iteration, component lifecycle
-observers, reflective/dynamic world operations, reusable templates, manual
-system state/registries, and the complete schedule configuration vocabulary.
+observers beyond removal tracking, reflective/dynamic world operations,
+reusable templates, manual system state/registries, and the complete schedule
+configuration vocabulary. Several app startup/shutdown and error-handling
+facilities are also not represented yet.
 The inventory in
 [`docs/architecture/usf-ecs-bevy-surface.md`](docs/architecture/usf-ecs-bevy-surface.md)
 tracks each family and its current status.

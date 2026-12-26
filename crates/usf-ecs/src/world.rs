@@ -1,6 +1,6 @@
 use crate::{
     Bundle, Component, ComponentMut, ComponentType, Entity, EntityEvent, Event, Resource, Storage,
-    WorldLocalResourceMut, WorldResourceMut,
+    TableStorage, WorldLocalResourceMut, WorldResourceMut,
 };
 
 /// Read-only access to a USF ECS world.
@@ -17,6 +17,12 @@ impl<'w> WorldRef<'w> {
     }
     pub fn contains_entity(&self, entity: Entity) -> bool {
         self.inner.get_entity(entity.backend()).is_ok()
+    }
+    pub fn entity(&self, entity: Entity) -> Option<EntityRef<'_>> {
+        self.inner
+            .get_entity(entity.backend())
+            .ok()
+            .map(|inner| EntityRef { inner })
     }
     pub fn entities(&self) -> impl Iterator<Item = Entity> + '_ {
         self.inner
@@ -52,6 +58,12 @@ impl<'w> WorldMut<'w> {
     }
     pub fn contains_entity(&self, entity: Entity) -> bool {
         self.inner.get_entity(entity.backend()).is_ok()
+    }
+    pub fn entity_mut(&mut self, entity: Entity) -> Option<EntityMut<'_>> {
+        self.inner
+            .get_entity_mut(entity.backend())
+            .ok()
+            .map(|inner| EntityMut { inner })
     }
     pub fn spawn_empty(&mut self) -> Entity {
         Entity::from_backend(self.inner.spawn_empty().id())
@@ -129,6 +141,62 @@ impl<'w> WorldMut<'w> {
     }
     pub fn remove_local_resource<T: 'static>(&mut self) -> Option<T> {
         self.inner.remove_non_send::<T>()
+    }
+}
+
+/// A checked read view of one entity.
+pub struct EntityRef<'w> {
+    inner: bevy_ecs::world::EntityRef<'w>,
+}
+impl EntityRef<'_> {
+    pub fn id(&self) -> Entity {
+        Entity::from_backend(self.inner.id())
+    }
+    pub fn contains<T: ComponentType, S: Storage>(&self) -> bool {
+        self.inner.contains::<Component<T, S>>()
+    }
+    pub fn get<T: ComponentType, S: Storage>(&self) -> Option<&T> {
+        self.inner.get::<Component<T, S>>().map(Component::as_inner)
+    }
+}
+
+/// A checked mutable view of one entity.
+pub struct EntityMut<'w> {
+    inner: bevy_ecs::world::EntityWorldMut<'w>,
+}
+impl EntityMut<'_> {
+    pub fn id(&self) -> Entity {
+        Entity::from_backend(self.inner.id())
+    }
+    pub fn contains<T: ComponentType, S: Storage>(&self) -> bool {
+        self.inner.contains::<Component<T, S>>()
+    }
+    pub fn get<T: ComponentType, S: Storage>(&self) -> Option<&T> {
+        self.inner.get::<Component<T, S>>().map(Component::as_inner)
+    }
+    pub fn get_mut<T: ComponentType, S: Storage>(&mut self) -> Option<ComponentMut<'_, T, S>> {
+        self.inner
+            .get_mut::<Component<T, S>>()
+            .map(ComponentMut::new)
+    }
+    pub fn insert<T: ComponentType>(&mut self, value: T) -> &mut Self {
+        self.insert_component(Component::<T, TableStorage>::new(value))
+    }
+    /// Insert a component carrier with an explicit storage strategy.
+    pub fn insert_component<T: ComponentType, S: Storage>(
+        &mut self,
+        value: Component<T, S>,
+    ) -> &mut Self {
+        self.inner.insert(value);
+        self
+    }
+    pub fn remove<T: ComponentType, S: Storage>(&mut self) -> Option<T> {
+        self.inner
+            .take::<Component<T, S>>()
+            .map(Component::into_inner)
+    }
+    pub fn despawn(self) {
+        self.inner.despawn();
     }
 }
 

@@ -2,7 +2,7 @@
 
 ## Boundary promise
 
-Content uses USF-owned names, traits, derives, types, and functions only. `usf-ecs` and `usf-app` privately implement that surface with the pinned Bevy 0.20.1 crates. Neither crate publicly re-exports a Bevy type, trait, macro, module, or crate. The boundary is maintained against this exact backend version and reviewed when the pin changes.
+Content uses USF-owned names, traits, derives, types, and functions only. `usf-ecs` and `usf-app` privately implement that surface with the pinned Bevy 0.20.1 crates. Neither crate publicly re-exports a Bevy type, trait, macro, module, or crate. A few USF traits carry hidden backend-associated types or blanket implementations so Rust can type-check generic system and query composition; downstream code does not need to name those types or depend on Bevy directly. The boundary is maintained against this exact backend version and reviewed when the pin changes.
 
 The goal is mechanism coverage, not copying backend implementation types whose purpose is internal bookkeeping. The inventory below names the public mechanism families to design against. It is not a claim that every family is implemented yet; the status table distinguishes working coverage from open areas so omissions stay visible.
 
@@ -20,15 +20,15 @@ The goal is mechanism coverage, not copying backend implementation types whose p
 | `event` | Partial: typed global and targeted triggered events |
 | `observer` | Partial: app-level callbacks for global and targeted authored events; observer conditions and entity-local registration remain open |
 | `relationship` | Open: no USF-owned relationship or hierarchy contract yet |
-| `change_detection` | Partial: `Added`/`Changed` query filters; explicit ticks and lifecycle observers remain open |
-| `world` | Partial: typed entity/component/resource access and mutation; dynamic registration and many world operations remain open |
-| `schedule` | Partial: standard phases, authored labels/sets and basic ordering/conditions; executors, stepping and full configuration remain open |
+| `change_detection` | Partial: `Added`/`Changed` filters, added/changed accessors, explicit marking and per-system removal cursors; explicit ticks and lifecycle observers remain open |
+| `world` | Partial: typed entity/component/resource access and mutation, checked entity views; dynamic registration and many world operations remain open |
+| `schedule` | Partial: standard phases, authored labels/sets, ordering, run conditions and set/condition composition; executors, stepping and full configuration remain open |
 | `system` | Partial: system input, local state and wrapped parameters; manual system state and custom parameter authoring remain open |
 | `reflection` | Open: backend feature forwarding exists, but no USF reflection contract is implemented |
 | `template` | Open: no USF-owned reusable template contract yet |
 | `app` (`usf-app`) | Partial: lifecycle, plugins/groups, runners, exit requests and named sub-apps; extraction and broader app services remain open |
 
-These are API ownership boundaries, not claims that each backend feature maps one-to-one to a new USF abstraction. System-parameter injection is an implementation mechanism: `Query`, `Commands`, message access, and other public parameter types are defined beside their concepts and privately implement the backend parameter contract.
+These are API ownership boundaries, not claims that each backend feature maps one-to-one to a new USF abstraction. System-parameter injection is an implementation mechanism: `Query`, `Commands`, message access, removal tracking, and other public parameter types are defined beside their concepts and privately implement the backend parameter contract.
 
 ## Backend capability inventory
 
@@ -52,7 +52,7 @@ Apps, plugins and plugin groups, main schedule labels, startup/shutdown and life
 - Replace `system_param.rs` with concept-owned modules; no public authoring concept is placed in a module solely because Bevy calls it a system parameter.
 - Separate `Resource` from `Component` and expose complete query data/filter behavior rather than a single-component special case.
 - Add a `usf-ecs-macros` proc-macro crate for USF-owned derives. Macro expansions may use a documented hidden support module in `usf-ecs`; authored source does not name Bevy.
-- Keep backend paths centralized under private implementation modules. Public signatures and generated source refer only to USF types.
+- Keep backend paths centralized in implementation modules. Public app method signatures, authored source, and generated source refer only to USF types; backend machinery may still appear in hidden trait metadata required by Rust's type system.
 - Preserve Bevy's scheduling, access validation, deferred command, and change-detection semantics wherever the USF surface claims equivalence.
 - Maintain this capability matrix against Bevy 0.20.1 and update it whenever the backend version changes. “Complete” is not claimed while an author-facing capability is unimplemented or lacks an explicit private/internal rationale.
 

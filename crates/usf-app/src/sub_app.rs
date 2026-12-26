@@ -1,3 +1,4 @@
+use crate::{ConfiguredSystemFunction, InSet, InSetIf, RunIf, SystemFunction};
 use bevy_ecs::schedule::ScheduleLabel as _;
 use usf_ecs::{BackendScheduleLabel, BackendWorldExt, ScheduleLabel, WorldMut, WorldRef};
 
@@ -37,43 +38,56 @@ impl SubApp {
     }
 
     /// Add systems to an authored sub-app schedule.
-    pub fn add_systems<L, M>(
-        &mut self,
-        label: L,
-        systems: impl bevy_ecs::schedule::IntoScheduleConfigs<bevy_ecs::system::ScheduleSystem, M>,
-    ) where
+    pub fn add_systems<L, F, M>(&mut self, label: L, systems: F)
+    where
         L: ScheduleLabel,
+        F: SystemFunction<M>,
     {
-        self.inner.add_systems(BackendScheduleLabel(label), systems);
+        systems.register_sub_app_label(self, label);
     }
 
-    pub fn add_systems_to_set<L, S, M>(
+    pub fn add_systems_to_set<L, S, F, M>(&mut self, label: L, set: S, systems: F)
+    where
+        L: ScheduleLabel,
+        S: usf_ecs::SystemSet,
+        InSet<F, S>: ConfiguredSystemFunction<M>,
+    {
+        InSet {
+            system: systems,
+            set,
+        }
+        .register_configured_sub_app_label(self, label);
+    }
+
+    pub fn add_systems_if<L, F, C, M, CM>(&mut self, label: L, systems: F, condition: C)
+    where
+        L: ScheduleLabel,
+        RunIf<F, C>: ConfiguredSystemFunction<(M, CM)>,
+    {
+        RunIf {
+            system: systems,
+            condition,
+        }
+        .register_configured_sub_app_label(self, label);
+    }
+
+    pub fn add_systems_to_set_if<L, S, F, C, M, CM>(
         &mut self,
         label: L,
         set: S,
-        systems: impl bevy_ecs::schedule::IntoScheduleConfigs<bevy_ecs::system::ScheduleSystem, M>,
-    ) where
-        L: ScheduleLabel,
-        S: usf_ecs::SystemSet,
-    {
-        self.inner.add_systems(
-            BackendScheduleLabel(label),
-            systems.in_set(usf_ecs::BackendSystemSet(set)),
-        );
-    }
-
-    pub fn add_systems_if<L, M, C, CM>(
-        &mut self,
-        label: L,
-        systems: impl bevy_ecs::schedule::IntoScheduleConfigs<bevy_ecs::system::ScheduleSystem, M>,
+        systems: F,
         condition: C,
     ) where
         L: ScheduleLabel,
-        C: bevy_ecs::system::IntoSystem<(), bool, CM>,
-        <C as bevy_ecs::system::IntoSystem<(), bool, CM>>::System: bevy_ecs::system::ReadOnlySystem,
+        S: usf_ecs::SystemSet,
+        InSetIf<F, S, C>: ConfiguredSystemFunction<(M, CM)>,
     {
-        self.inner
-            .add_systems(BackendScheduleLabel(label), systems.run_if(condition));
+        InSetIf {
+            system: systems,
+            set,
+            condition,
+        }
+        .register_configured_sub_app_label(self, label);
     }
 }
 

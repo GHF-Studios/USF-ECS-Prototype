@@ -14,6 +14,8 @@ pub use plugin::{Plugin, PluginGroup, PluginGroupBuilder};
 pub use schedule::Schedule;
 pub use sub_app::SubApp;
 pub use system::SystemFunction;
+#[doc(hidden)]
+pub use system::{ConfiguredSystemFunction, InSet, InSetIf, RunIf};
 
 pub const SUBSTRATE_VERSION: &str = "0.20.1";
 

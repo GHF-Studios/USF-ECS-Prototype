@@ -3,7 +3,10 @@ use std::sync::Arc;
 use usf_ecs::{BackendCommandsExt, BackendWorldExt, Commands, Message};
 
 use crate::sub_app::NamedSubApp;
-use crate::{AppExit, Plugin, PluginGroup, Schedule, SubApp, SystemFunction};
+use crate::{
+    AppExit, ConfiguredSystemFunction, InSet, InSetIf, Plugin, PluginGroup, RunIf, Schedule,
+    SubApp, SystemFunction,
+};
 
 /// Application host for USF ECS content. Backend app and world types stay
 /// private; content composes plugins, systems, and USF ECS types here.
@@ -93,35 +96,38 @@ impl App {
         self
     }
 
-    pub fn add_systems_if<M, C, CM>(
+    pub fn add_systems_if<F, C, M, CM>(
         &mut self,
         schedule: Schedule,
-        systems: impl bevy_ecs::schedule::IntoScheduleConfigs<bevy_ecs::system::ScheduleSystem, M>,
+        systems: F,
         condition: C,
     ) -> &mut Self
     where
-        C: bevy_ecs::system::IntoSystem<(), bool, CM>,
-        <C as bevy_ecs::system::IntoSystem<(), bool, CM>>::System: bevy_ecs::system::ReadOnlySystem,
+        RunIf<F, C>: ConfiguredSystemFunction<(M, CM)>,
     {
-        self.add_backend_systems(schedule, systems.run_if(condition));
+        RunIf {
+            system: systems,
+            condition,
+        }
+        .register_configured(self, schedule);
         self
     }
 
-    pub fn add_systems_to_if<L, M, C, CM>(
+    pub fn add_systems_to_if<L, F, C, M, CM>(
         &mut self,
         schedule: L,
-        systems: impl bevy_ecs::schedule::IntoScheduleConfigs<bevy_ecs::system::ScheduleSystem, M>,
+        systems: F,
         condition: C,
     ) -> &mut Self
     where
         L: usf_ecs::ScheduleLabel,
-        C: bevy_ecs::system::IntoSystem<(), bool, CM>,
-        <C as bevy_ecs::system::IntoSystem<(), bool, CM>>::System: bevy_ecs::system::ReadOnlySystem,
+        RunIf<F, C>: ConfiguredSystemFunction<(M, CM)>,
     {
-        self.inner.add_systems(
-            usf_ecs::BackendScheduleLabel(schedule),
-            systems.run_if(condition),
-        );
+        RunIf {
+            system: systems,
+            condition,
+        }
+        .register_configured_label(self, schedule);
         self
     }
 
@@ -150,10 +156,11 @@ impl App {
         self
     }
 
-    pub fn configure_set_before<L, S>(&mut self, schedule: L, set: S, before: S) -> &mut Self
+    pub fn configure_set_before<L, S, B>(&mut self, schedule: L, set: S, before: B) -> &mut Self
     where
         L: usf_ecs::ScheduleLabel,
         S: usf_ecs::SystemSet,
+        B: usf_ecs::SystemSet,
     {
         self.inner.configure_sets(
             usf_ecs::BackendScheduleLabel(schedule),
@@ -162,10 +169,11 @@ impl App {
         self
     }
 
-    pub fn configure_set_after<L, S>(&mut self, schedule: L, set: S, after: S) -> &mut Self
+    pub fn configure_set_after<L, S, A>(&mut self, schedule: L, set: S, after: A) -> &mut Self
     where
         L: usf_ecs::ScheduleLabel,
         S: usf_ecs::SystemSet,
+        A: usf_ecs::SystemSet,
     {
         self.inner.configure_sets(
             usf_ecs::BackendScheduleLabel(schedule),
@@ -175,45 +183,87 @@ impl App {
     }
 
     /// Add a system composition directly to an authored system set.
-    pub fn add_systems_to_set<L, S, M>(
-        &mut self,
-        schedule: L,
-        set: S,
-        systems: impl bevy_ecs::schedule::IntoScheduleConfigs<bevy_ecs::system::ScheduleSystem, M>,
-    ) -> &mut Self
+    pub fn add_systems_to_set<L, S, F, M>(&mut self, schedule: L, set: S, systems: F) -> &mut Self
     where
         L: usf_ecs::ScheduleLabel,
         S: usf_ecs::SystemSet,
+        InSet<F, S>: ConfiguredSystemFunction<M>,
     {
-        self.inner.add_systems(
-            usf_ecs::BackendScheduleLabel(schedule),
-            systems.in_set(usf_ecs::BackendSystemSet(set)),
-        );
+        InSet {
+            system: systems,
+            set,
+        }
+        .register_configured_label(self, schedule);
         self
     }
 
     /// Add a system composition to a set in one of the standard app phases.
-    pub fn add_systems_to_phase_set<S, M>(
+    pub fn add_systems_to_phase_set<S, F, M>(
         &mut self,
         schedule: Schedule,
         set: S,
-        systems: impl bevy_ecs::schedule::IntoScheduleConfigs<bevy_ecs::system::ScheduleSystem, M>,
+        systems: F,
     ) -> &mut Self
     where
         S: usf_ecs::SystemSet,
+        InSet<F, S>: ConfiguredSystemFunction<M>,
     {
-        self.inner.add_systems(
-            schedule.backend_label(),
-            systems.in_set(usf_ecs::BackendSystemSet(set)),
-        );
+        InSet {
+            system: systems,
+            set,
+        }
+        .register_configured(self, schedule);
         self
     }
 
-    pub fn configure_phase_set_before<S: usf_ecs::SystemSet>(
+    /// Add a system to a set in an app phase and gate it behind a run condition.
+    pub fn add_systems_to_phase_set_if<S, F, C, M, CM>(
         &mut self,
         schedule: Schedule,
         set: S,
-        before: S,
+        systems: F,
+        condition: C,
+    ) -> &mut Self
+    where
+        S: usf_ecs::SystemSet,
+        InSetIf<F, S, C>: ConfiguredSystemFunction<(M, CM)>,
+    {
+        InSetIf {
+            system: systems,
+            set,
+            condition,
+        }
+        .register_configured(self, schedule);
+        self
+    }
+
+    /// Add a system to an authored set and gate it behind a run condition.
+    pub fn add_systems_to_set_if<L, S, F, C, M, CM>(
+        &mut self,
+        schedule: L,
+        set: S,
+        systems: F,
+        condition: C,
+    ) -> &mut Self
+    where
+        L: usf_ecs::ScheduleLabel,
+        S: usf_ecs::SystemSet,
+        InSetIf<F, S, C>: ConfiguredSystemFunction<(M, CM)>,
+    {
+        InSetIf {
+            system: systems,
+            set,
+            condition,
+        }
+        .register_configured_label(self, schedule);
+        self
+    }
+
+    pub fn configure_phase_set_before<S: usf_ecs::SystemSet, B: usf_ecs::SystemSet>(
+        &mut self,
+        schedule: Schedule,
+        set: S,
+        before: B,
     ) -> &mut Self {
         let configured = usf_ecs::BackendSystemSet(set).before(usf_ecs::BackendSystemSet(before));
         self.inner
