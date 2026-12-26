@@ -26,6 +26,19 @@ impl SubApp {
         self.inner.update_schedule = Some(BackendScheduleLabel(label).intern());
     }
 
+    /// Configure extraction from the parent app's main world before this
+    /// sub-app's update schedule runs. The source is read-only and the target
+    /// is the sub-app's mutable world.
+    pub fn set_extract<F>(&mut self, mut extract: F) -> &mut Self
+    where
+        F: FnMut(WorldRef<'_>, &mut WorldMut<'_>) + Send + 'static,
+    {
+        self.inner.set_extract(move |source, target| {
+            extract(source.usf_view(), &mut target.usf_view_mut());
+        });
+        self
+    }
+
     /// Configure build diagnostics and deferred synchronization for schedules
     /// currently present in this sub-app. Schedules created later use their
     /// own defaults.

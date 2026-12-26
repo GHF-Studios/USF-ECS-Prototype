@@ -29,7 +29,7 @@ The goal is mechanism coverage, not copying backend implementation types whose p
 | `system` | Partial: value/reference/custom inputs, `IntoSystem` conversion and adapters, manual lifecycle/run, USF-initialized local state, custom composed parameters and delegated builders through USF derives, sequenced conflicting parameters and manually fetched system state; configurable query builders and advanced system control remain open |
 | `reflection` | Open: backend feature forwarding exists, but no USF reflection contract is implemented |
 | `template` | Open: no USF-owned reusable template contract yet |
-| `app` (`usf-app`) | Partial: lifecycle, plugins/groups, runners with post-run cleanup callbacks, exit requests and named sub-apps; extraction and broader app services remain open |
+| `app` (`usf-app`) | Partial: lifecycle state, plugins/groups, runners with post-run cleanup callbacks, exit requests, named sub-apps, and typed extraction callbacks; task pools, error policy, extraction ownership, and broader app services remain open |
 
 These are API ownership boundaries, not claims that each backend feature maps one-to-one to a new USF abstraction. System-parameter injection is an implementation mechanism: `Query`, `Commands`, message access, removal tracking, and other public parameter types are defined beside their concepts and privately implement the backend parameter contract.
 

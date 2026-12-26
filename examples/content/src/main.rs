@@ -34,6 +34,7 @@ mod definitions {
     pub(super) struct PulseSeen(pub(super) u32);
     pub(super) struct ManualCount(pub(super) u32);
     pub(super) struct SubTicks(pub(super) u32);
+    pub(super) struct ExtractedTicks(pub(super) u32);
     pub(super) struct Spawned(pub(super) Option<Entity>);
 }
 
@@ -354,6 +355,12 @@ fn main() {
     observer
         .world_mut()
         .insert_resource(definitions::SubTicks(0));
+    observer.set_extract(|source, target| {
+        let ticks = source
+            .get_resource::<definitions::TickCount>()
+            .map_or(0, |ticks| ticks.0);
+        target.insert_resource(definitions::ExtractedTicks(ticks));
+    });
     observer.add_systems(ManualSchedule, sub_app_step);
     observer.add_systems(
         ManualSchedule,
@@ -449,6 +456,14 @@ fn main() {
             .0,
         2
     );
+    assert_eq!(
+        app.sub_app_world("observer")
+            .unwrap()
+            .get_resource::<definitions::ExtractedTicks>()
+            .unwrap()
+            .0,
+        2
+    );
 
     let mut system = IntoSystem::into_system(inspect_borrowed_input);
     let mut world_mut = app.world_mut();
@@ -494,6 +509,7 @@ fn main() {
             app.update();
             AppExit::Success
         });
+    assert_eq!(lifecycle_app.lifecycle_state(), AppLifecycleState::Ready);
     assert_eq!(lifecycle_app.run(), AppExit::Success);
     assert_eq!(cleanup_count.load(Ordering::SeqCst), 1);
 }

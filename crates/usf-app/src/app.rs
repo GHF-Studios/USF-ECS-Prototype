@@ -7,6 +7,19 @@ use crate::{
     SystemFunction,
 };
 
+/// Observable lifecycle state for the USF-authored plugin set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AppLifecycleState {
+    /// At least one plugin has not reported readiness yet.
+    Waiting,
+    /// Every added plugin is ready, but `finish` has not run.
+    Ready,
+    /// Plugin finish callbacks have completed.
+    Finished,
+    /// Plugin cleanup callbacks have completed.
+    Cleaned,
+}
+
 /// Application host for USF ECS content. Backend app and world types stay
 /// private; content composes plugins, systems, and USF ECS types here.
 pub struct App {
@@ -255,6 +268,19 @@ impl App {
     /// Complete plugin setup after all plugins have been added.
     pub fn plugins_ready(&self) -> bool {
         self.plugins.iter().all(|plugin| plugin.ready(self))
+    }
+
+    /// Current readiness/finish/cleanup state for authored plugins.
+    pub fn lifecycle_state(&self) -> AppLifecycleState {
+        if self.cleaned_plugins {
+            AppLifecycleState::Cleaned
+        } else if self.finished_plugins {
+            AppLifecycleState::Finished
+        } else if self.plugins_ready() {
+            AppLifecycleState::Ready
+        } else {
+            AppLifecycleState::Waiting
+        }
     }
 
     /// Finish plugin setup once every plugin reports readiness. Returns false

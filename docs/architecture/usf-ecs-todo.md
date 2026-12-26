@@ -83,8 +83,8 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 
 - [ ] Finish the safe `WorldRef` / `WorldMut` surface: entity lookup/reservation, component/resource operations, entity maps/remapping, and world lifecycle operations that content can justify.
 - [x] Match the core immediate-spawn handle shape: `WorldMut::spawn` and `spawn_empty` return a mutable entity handle, and `get_entity_mut` reports stale identities through a USF-owned error.
-- [ ] Cover app lifecycle and host controls still absent from `App`: task-pool setup, panic/error policy, schedule configuration, startup/shutdown behavior, and sub-app extraction/ownership.
-- [ ] Review plugin readiness, finish, and cleanup behavior against the backend lifecycle; expose explicit status/results instead of relying on hidden or surprising timing. The USF runner now calls cleanup after its loop returns (including the default one-update runner), and cleanup callbacks receive the live USF app.
+- [ ] Cover app lifecycle and host controls still absent from `App`: task-pool setup, panic/error policy, startup/shutdown behavior, and sub-app extraction/ownership. Sub-app extraction is now configurable with read-only source and mutable target world views.
+- [x] Review plugin readiness, finish, and cleanup behavior against the backend lifecycle; expose explicit status/results instead of relying on hidden or surprising timing. `lifecycle_state` reports waiting/ready/finished/cleaned, and the runner calls cleanup after it returns (including the default one-update runner) while cleanup callbacks receive the live USF app.
 - [x] Forward supported Bevy ECS/App feature flags through USF crate features and document defaults: `usf-ecs` enables `std`, reflection, async executor, backtrace, and multithreading by default; `usf-app` enables those plus its error panic hook. Other supported flags are opt-in.
 
 ### Reflection and reusable data

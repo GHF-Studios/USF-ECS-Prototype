@@ -10,7 +10,7 @@ mod schedule;
 mod sub_app;
 mod system;
 
-pub use app::App;
+pub use app::{App, AppLifecycleState};
 pub use condition::SystemCondition;
 pub use exit::AppExit;
 pub use plugin::{Plugin, PluginGroup, PluginGroupBuilder};
@@ -33,10 +33,11 @@ pub mod prelude {
         resource_exists_and_changed, resource_exists_and_equals, resource_removed, run_once,
     };
     pub use crate::{
-        App, AppExit, First, FixedFirst, FixedLast, FixedPostUpdate, FixedPreUpdate, FixedUpdate,
-        IntoSystemConfigs, IntoSystemSetConfigs, Last, Plugin, PluginGroup, PluginGroupBuilder,
-        PostStartup, PostUpdate, PreStartup, PreUpdate, RunFixedMainLoop, Schedule, SpawnScene,
-        Startup, SubApp, SystemCondition, SystemConfigs, SystemFunction, Update,
+        App, AppExit, AppLifecycleState, First, FixedFirst, FixedLast, FixedPostUpdate,
+        FixedPreUpdate, FixedUpdate, IntoSystemConfigs, IntoSystemSetConfigs, Last, Plugin,
+        PluginGroup, PluginGroupBuilder, PostStartup, PostUpdate, PreStartup, PreUpdate,
+        RunFixedMainLoop, Schedule, SpawnScene, Startup, SubApp, SystemCondition, SystemConfigs,
+        SystemFunction, Update,
     };
     pub use usf_ecs::prelude::*;
 }
