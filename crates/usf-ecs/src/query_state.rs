@@ -1,5 +1,6 @@
 use crate::{
-    Entity, QueryEntityError, QueryFilter, ReadQueryData, WorldMut, WorldRef, WriteQueryData,
+    Entity, QueryEntityError, QueryFilter, QueryManyMut, ReadQueryData, WorldMut, WorldRef,
+    WriteQueryData,
 };
 use core::marker::PhantomData;
 
@@ -130,6 +131,20 @@ impl<D: WriteQueryData<S>, S: crate::Storage, F: QueryFilter> QueryState<D, S, F
             .get_many_mut(world.inner, entities.map(Entity::backend))
             .map(|items| items.map(D::map))
             .map_err(QueryEntityError::from_backend)
+    }
+
+    pub fn iter_many_mut<'w, 's, 'e>(
+        &'s mut self,
+        world: &'w mut WorldMut<'_>,
+        entities: &'e [Entity],
+    ) -> QueryManyMut<'w, 's, 'e, D, S, F> {
+        QueryManyMut {
+            inner: self.inner.iter_many_mut(
+                world.inner,
+                super::query::BackendEntityIter(entities.iter().copied()),
+            ),
+            marker: PhantomData,
+        }
     }
 
     pub fn contains(&mut self, world: &mut WorldMut<'_>, entity: Entity) -> bool {

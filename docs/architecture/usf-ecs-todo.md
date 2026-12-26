@@ -43,7 +43,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 ### Queries and change detection
 
 - [x] Add structured per-entity query errors and fixed-size read/write many-fetches; read many-iteration preserves request order and reports each missing or non-matching entity.
-- [ ] Add the remaining useful read/write query operations: unique-many access, parallel many-entity visits, batching controls, and a safe mutable many-entity cursor (Bevy exposes this as a borrow-shrinking cursor, not a standard iterator).
+- [ ] Add the remaining useful read/write query operations: unique-many access, parallel many-entity visits, and batching controls. Mutable many-entity access is available through a safe borrow-shrinking cursor, not a standard iterator.
 - [ ] Add sorted/contiguous query iteration where the backend offers it and the semantics can be represented without exposing backend iterator types.
 - [x] Add separate persistent read-only and mutable query states, with basic many-entity and individual access.
 - [ ] Complete `QueryState` manual-tick, refresh/access operations needed for queries outside ordinary system parameters.

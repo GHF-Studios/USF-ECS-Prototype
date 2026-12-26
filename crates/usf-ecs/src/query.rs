@@ -72,6 +72,40 @@ impl core::fmt::Display for QueryEntityError {
 
 impl std::error::Error for QueryEntityError {}
 
+pub(crate) struct BackendEntityIter<'a>(pub(crate) std::iter::Copied<std::slice::Iter<'a, Entity>>);
+
+impl Iterator for BackendEntityIter<'_> {
+    type Item = bevy_ecs::entity::Entity;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.0.next().map(Entity::backend)
+    }
+}
+
+/// Mutable many-entity query cursor. Each fetched item borrows the cursor, so
+/// it must be released before the next fetch; this preserves mutable alias
+/// safety even when the requested entity slice contains duplicates.
+pub struct QueryManyMut<'w, 's, 'e, D, S: Storage = TableStorage, F: QueryFilter = ()>
+where
+    D: WriteQueryData<S>,
+{
+    pub(crate) inner:
+        bevy_ecs::query::QueryManyIter<'w, 's, D::Backend, F::Backend, BackendEntityIter<'e>>,
+    pub(crate) marker: PhantomData<(D, S, F)>,
+}
+
+impl<'w, 's, 'e, D: WriteQueryData<S>, S: Storage, F: QueryFilter>
+    QueryManyMut<'w, 's, 'e, D, S, F>
+{
+    /// Fetch the next requested entity. Errors remain in input order and
+    /// include missing entities or entities that do not match the query.
+    pub fn fetch_next(&mut self) -> Option<Result<D::Item<'_>, QueryEntityError>> {
+        self.inner
+            .fetch_next()
+            .map(|result| result.map(D::map).map_err(QueryEntityError::from_backend))
+    }
+}
+
 impl<T: ComponentType, S: Storage> QueryFilter for With<T, S> {
     type Backend = bevy_ecs::query::With<Component<T, S>>;
 }
@@ -441,6 +475,20 @@ impl<'w, 's, D: WriteQueryData<S>, S: Storage, F: QueryFilter> QueryMut<'w, 's, 
             .get_many_mut(entities.map(Entity::backend))
             .map(|items| items.map(D::map))
             .map_err(QueryEntityError::from_backend)
+    }
+    /// Create a borrow-checked cursor over requested entities. Unlike read
+    /// many-iteration, this exposes `fetch_next` rather than `Iterator` because
+    /// each mutable result must be released before the next one is fetched.
+    pub fn iter_many_mut<'a>(
+        &'a mut self,
+        entities: &'a [Entity],
+    ) -> QueryManyMut<'a, 's, 'a, D, S, F> {
+        QueryManyMut {
+            inner: self
+                .inner
+                .iter_many_mut(BackendEntityIter(entities.iter().copied())),
+            marker: PhantomData,
+        }
     }
     pub fn contains(&self, entity: Entity) -> bool {
         self.inner.contains(entity.backend())

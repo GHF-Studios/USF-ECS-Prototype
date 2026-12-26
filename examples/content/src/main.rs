@@ -256,6 +256,14 @@ fn main() {
     let mut positions = QueryState::<definitions::Position>::new(&mut world);
     let [mut selected_position] = positions.get_many_mut(&mut world, [entity]).unwrap();
     selected_position.0 += 0.0;
+    let requested = [entity, parent];
+    let mut selected = positions.iter_many_mut(&mut world, &requested);
+    assert!(selected.fetch_next().unwrap().is_ok());
+    assert!(matches!(
+        selected.fetch_next().unwrap(),
+        Err(QueryEntityError::QueryDoesNotMatch(found)) if found == parent
+    ));
+    assert!(selected.fetch_next().is_none());
     let position_count = positions.iter_mut(&mut world).count();
     assert_eq!(position_count, 8);
     drop(world);

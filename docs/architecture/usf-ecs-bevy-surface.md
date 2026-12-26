@@ -17,7 +17,7 @@ The goal is mechanism coverage, not copying backend implementation types whose p
 | `resource` | Implemented: shared resources, local resources and typed system access |
 | `entity` | Implemented: opaque identity, round-trip bits and index |
 | `bundle` | Implemented: tuples plus `#[derive(Bundle)]` for authored structs |
-| `query` | Partial: mixed read/write tuples, `AnyOf` and common filters, optional/presence data, exact-one/nonempty parameters, combinations, structured entity errors, fixed-size many-fetches, read-only/mutable persistent query state and parallel whole-query visitation; unique-many, mutable many cursor, builders, contiguous/sorted and parallel scheduling controls remain open |
+| `query` | Partial: mixed read/write tuples, `AnyOf` and common filters, optional/presence data, exact-one/nonempty parameters, combinations, structured entity errors, fixed-size many-fetches, borrow-checked mutable many cursor, read-only/mutable persistent query state and parallel whole-query visitation; unique-many, builders, contiguous/sorted and parallel scheduling controls remain open |
 | `commands` | Partial: deferred common mutations, entity-scoped helpers, batch spawning and custom commands; advanced command APIs remain open |
 | `message` | Partial: typed buffered messages and reader/writer system parameters |
 | `event` | Partial: typed global and targeted triggered events |

@@ -30,8 +30,8 @@ pub use event::{EntityEvent, Event};
 pub use message::{Message, MessageReader, MessageWriter};
 pub use query::{
     Added, AnyOf, Changed, Has, Maybe, Or, Query, QueryCardinalityError, QueryCombinationsMut,
-    QueryEntityError, QueryFilter, QueryMut, Read, ReadQueryData, With, Without, Write,
-    WriteQueryData,
+    QueryEntityError, QueryFilter, QueryManyMut, QueryMut, Read, ReadQueryData, With, Without,
+    Write, WriteQueryData,
 };
 pub use query_param::{Populated, Single};
 pub use query_state::{QueryState, ReadQueryState};
@@ -63,7 +63,7 @@ pub mod prelude {
         EntityEvent, EntityMut, EntityRef, Event, Has, In, Local, LocalResourceMut,
         LocalResourceRef, LogLevel, Maybe, Message, MessageReader, MessageWriter, Or, ParamSet,
         Populated, Query, QueryCardinalityError, QueryCombinationsMut, QueryEntityError,
-        QueryFilter, QueryMut, QueryState, Read, ReadOnlySystemParam, ReadQueryData,
+        QueryFilter, QueryManyMut, QueryMut, QueryState, Read, ReadOnlySystemParam, ReadQueryData,
         ReadQueryState, RemovedComponents, Resource, ResourceMut, ResourceRef,
         ScheduleBuildSettings, ScheduleLabel, Single, SparseStorage, StaticSystemParam, Storage,
         StorageKind, SystemParam, SystemParamError, SystemSet, SystemState, TableStorage, With,
