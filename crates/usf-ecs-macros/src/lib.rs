@@ -8,11 +8,12 @@ mod system_param;
 
 /// Marks authored Rust data as a component payload accepted by USF queries.
 /// The stored ECS component remains a USF-owned carrier.
-#[proc_macro_derive(Component, attributes(component))]
+#[proc_macro_derive(Component, attributes(component, require))]
 pub fn derive_component(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
-    let name = input.ident;
+    let name = &input.ident;
     let mut hooks = std::collections::BTreeMap::<String, syn::Path>::new();
+    let mut required = Vec::<(syn::Type, Option<syn::Expr>)>::new();
     for attribute in input
         .attrs
         .iter()
@@ -36,12 +37,45 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
             return error.to_compile_error().into();
         }
     }
+    for attribute in input
+        .attrs
+        .iter()
+        .filter(|attribute| attribute.path().is_ident("require"))
+    {
+        let result = attribute.parse_nested_meta(|meta| {
+            let required_type = syn::Type::Path(syn::TypePath {
+                qself: None,
+                path: meta.path.clone(),
+            });
+            let constructor = if meta.input.peek(syn::Token![=]) {
+                Some(meta.value()?.parse::<syn::Expr>()?)
+            } else {
+                None
+            };
+            required.push((required_type, constructor));
+            Ok(())
+        });
+        if let Err(error) = result {
+            return error.to_compile_error().into();
+        }
+    }
     let mut generics = input.generics.clone();
     let type_generics = input.generics.split_for_impl().1;
     generics
         .make_where_clause()
         .predicates
         .push(syn::parse_quote!(#name #type_generics: Send + Sync + 'static));
+    for (required_type, constructor) in &required {
+        if constructor.is_some() {
+            generics.make_where_clause().predicates.push(
+                syn::parse_quote!(#required_type: ::usf_ecs::ComponentType + Send + Sync + 'static),
+            );
+        } else {
+            generics.make_where_clause().predicates.push(syn::parse_quote!(
+                #required_type: ::usf_ecs::ComponentType + ::core::default::Default + Send + Sync + 'static
+            ));
+        }
+    }
     let (impl_generics, type_generics, where_clause) = generics.split_for_impl();
     let hook_constants = hooks.iter().map(|(hook, path)| {
         let hook = syn::Ident::new(&hook.to_ascii_uppercase(), name.span());
@@ -49,9 +83,25 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
             const #hook: Option<::usf_ecs::ComponentHook> = Some(#path);
         }
     });
+    let required_registrations =
+        required
+            .iter()
+            .map(|(required_type, constructor)| match constructor {
+                Some(constructor) => quote! {
+                builder.register_with::<#required_type, ::usf_ecs::TableStorage>(|| #constructor);
+                    },
+                None => quote! {
+                builder.register::<#required_type, ::usf_ecs::TableStorage>();
+                    },
+            });
     let expanded = quote! {
         impl #impl_generics ::usf_ecs::ComponentType for #name #type_generics #where_clause {
             #(#hook_constants)*
+            fn register_required_components<__UsfStorage: ::usf_ecs::Storage>(
+                builder: &mut ::usf_ecs::RequiredComponentsBuilder<'_, '_, '_>,
+            ) {
+                #(#required_registrations)*
+            }
         }
     };
     expanded.into()

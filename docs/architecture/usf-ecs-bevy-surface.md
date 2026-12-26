@@ -17,7 +17,7 @@ The goal is mechanism coverage, not copying backend implementation types whose p
 
 | USF module | Owns |
 | --- | --- |
-| `component` | Partial: explicit payload marker, storage selection, typed carrier and lifecycle hooks; payloads are accepted directly as components and bundles while storage registration and reflection remain open |
+| `component` | Partial: explicit payload marker, storage selection, typed carrier, lifecycle hooks, and Bevy-style required-component registration with default or authored constructors; typed registration and reflection remain open |
 | `resource` | Implemented: shared resources, local resources and typed system access |
 | `entity` | Implemented: opaque identity, round-trip bits and index |
 | `bundle` | Partial: direct component payloads and tuples, explicit carrier tuples, plus `#[derive(Bundle)]` for authored structs |

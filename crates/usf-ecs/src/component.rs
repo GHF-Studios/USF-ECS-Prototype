@@ -11,10 +11,48 @@ pub trait ComponentType: Send + Sync + 'static {
     const ON_DISCARD: Option<ComponentHook> = None;
     const ON_REMOVE: Option<ComponentHook> = None;
     const ON_DESPAWN: Option<ComponentHook> = None;
+
+    /// Register components automatically inserted when this component is added.
+    #[doc(hidden)]
+    fn register_required_components<S: Storage>(
+        _builder: &mut RequiredComponentsBuilder<'_, '_, '_>,
+    ) {
+    }
 }
 
 /// A component lifecycle callback authored against USF world and entity types.
 pub type ComponentHook = for<'w> fn(crate::DeferredWorld<'w>, crate::ComponentHookContext);
+
+/// Safe authoring surface for registering components required by a component
+/// carrier. The builder is only available while the ECS registers that type.
+#[doc(hidden)]
+pub struct RequiredComponentsBuilder<'a, 'b, 'w> {
+    inner: &'a mut bevy_ecs::component::RequiredComponentsRegistrator<'b, 'w>,
+}
+
+impl<'a, 'b, 'w> RequiredComponentsBuilder<'a, 'b, 'w> {
+    pub(crate) fn new(
+        inner: &'a mut bevy_ecs::component::RequiredComponentsRegistrator<'b, 'w>,
+    ) -> Self {
+        Self { inner }
+    }
+
+    /// Require a component constructed with its `Default` implementation.
+    pub fn register<T: ComponentType + Default, S: Storage>(&mut self) {
+        self.inner
+            .register_required::<Component<T, S>>(|| Component::<T, S>::with_storage(T::default()));
+    }
+
+    /// Require a component constructed by a content-authored factory.
+    pub fn register_with<T: ComponentType, S: Storage>(
+        &mut self,
+        constructor: impl Fn() -> T + 'static,
+    ) {
+        self.inner.register_required::<Component<T, S>>(move || {
+            Component::<T, S>::with_storage(constructor())
+        });
+    }
+}
 
 /// Storage strategy selected for a USF component carrier.
 pub trait Storage: private::Sealed + Send + Sync + 'static {
@@ -101,6 +139,13 @@ impl<T: ComponentType, S: Storage> bevy_ecs::component::Component for Component<
     }
     fn on_despawn() -> Option<bevy_ecs::lifecycle::ComponentHook> {
         <DespawnHook as HookKind<T>>::HOOK.map(|_| invoke_component_hook::<T, DespawnHook> as _)
+    }
+
+    fn register_required_components(
+        _component_id: bevy_ecs::component::ComponentId,
+        registrator: &mut bevy_ecs::component::RequiredComponentsRegistrator<'_, '_>,
+    ) {
+        T::register_required_components::<S>(&mut RequiredComponentsBuilder::new(registrator));
     }
 }
 

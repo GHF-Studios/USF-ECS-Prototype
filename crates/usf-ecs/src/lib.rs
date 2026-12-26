@@ -24,8 +24,8 @@ pub use change_detection::{
 };
 pub use commands::{BackendCommandsExt, Command, Commands, EntityCommands};
 pub use component::{
-    Component, ComponentHook, ComponentMut, ComponentType, SparseStorage, Storage, StorageKind,
-    TableStorage,
+    Component, ComponentHook, ComponentMut, ComponentType, RequiredComponentsBuilder,
+    SparseStorage, Storage, StorageKind, TableStorage,
 };
 pub use entity::Entity;
 pub use event::{EntityEvent, Event};

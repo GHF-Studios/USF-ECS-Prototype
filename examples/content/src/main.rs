@@ -20,6 +20,13 @@ mod definitions {
     pub(super) struct Primary;
     #[derive(usf_ecs::Component)]
     pub(super) struct SparseMarker;
+    #[derive(usf_ecs::Component, Default)]
+    pub(super) struct RequiredMarker;
+    #[derive(usf_ecs::Component)]
+    pub(super) struct ConfiguredMarker(pub(super) u32);
+    #[derive(usf_ecs::Component)]
+    #[require(RequiredMarker, ConfiguredMarker = ConfiguredMarker(7))]
+    pub(super) struct RequiresMarkers;
     #[derive(usf_ecs::Bundle)]
     pub(super) struct Body {
         pub(super) position: Position,
@@ -396,6 +403,19 @@ fn main() {
     assert_eq!(derived_batch, 2);
     let parent = app.world_mut().spawn_empty().id();
     let child = app.world_mut().spawn_empty().id();
+    let required = app.world_mut().spawn(definitions::RequiresMarkers).id();
+    assert!(
+        app.world()
+            .get::<definitions::RequiredMarker, TableStorage>(required)
+            .is_some()
+    );
+    assert_eq!(
+        app.world()
+            .get::<definitions::ConfiguredMarker, TableStorage>(required)
+            .unwrap()
+            .0,
+        7
+    );
     assert!(app.world_mut().add_child(parent, child));
     assert_eq!(app.world().parent_of(child), Some(parent));
     assert_eq!(app.world().children_of(parent).collect::<Vec<_>>(), [child]);
