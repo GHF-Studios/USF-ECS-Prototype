@@ -140,7 +140,7 @@ impl Plugin for Content {
         app.add_message::<definitions::Step>()
             .add_observer::<definitions::Pulse, _>(observe_pulse)
             .add_systems(Schedule::Startup, setup)
-            .add_systems(Schedule::Update, (advance, observe))
+            .add_chained_systems(Schedule::Update, (advance, observe))
             .add_systems(Schedule::Update, inspect_conflicting_access)
             .add_systems(Schedule::Update, (inspect_exactly_one, inspect_non_empty))
             .add_systems(Schedule::Update, tick_thread_affine)

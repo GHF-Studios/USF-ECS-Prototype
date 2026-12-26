@@ -86,6 +86,39 @@ impl App {
         self
     }
 
+    /// Add a tuple of systems with a strict sequential order and the normal
+    /// deferred-command barriers between each system.
+    pub fn add_chained_systems<M>(
+        &mut self,
+        schedule: Schedule,
+        systems: impl SystemFunction<M>,
+    ) -> &mut Self {
+        systems.register_chained(self, schedule);
+        self
+    }
+
+    /// Chain systems while leaving deferred-command application to the
+    /// schedule's regular synchronization points.
+    pub fn add_chained_systems_ignore_deferred<M>(
+        &mut self,
+        schedule: Schedule,
+        systems: impl SystemFunction<M>,
+    ) -> &mut Self {
+        systems.register_chained_ignore_deferred(self, schedule);
+        self
+    }
+
+    /// Chain systems with weak ordering edges that do not override existing
+    /// ordering relationships.
+    pub fn add_chained_systems_weak<M>(
+        &mut self,
+        schedule: Schedule,
+        systems: impl SystemFunction<M>,
+    ) -> &mut Self {
+        systems.register_chained_weak(self, schedule);
+        self
+    }
+
     /// Add systems to an authored schedule label.
     pub fn add_systems_to<L: usf_ecs::ScheduleLabel, M>(
         &mut self,
@@ -93,6 +126,33 @@ impl App {
         systems: impl SystemFunction<M>,
     ) -> &mut Self {
         systems.register_label(self, schedule);
+        self
+    }
+
+    pub fn add_chained_systems_to<L: usf_ecs::ScheduleLabel, M>(
+        &mut self,
+        schedule: L,
+        systems: impl SystemFunction<M>,
+    ) -> &mut Self {
+        systems.register_chained_label(self, schedule);
+        self
+    }
+
+    pub fn add_chained_systems_to_ignore_deferred<L: usf_ecs::ScheduleLabel, M>(
+        &mut self,
+        schedule: L,
+        systems: impl SystemFunction<M>,
+    ) -> &mut Self {
+        systems.register_chained_ignore_deferred_label(self, schedule);
+        self
+    }
+
+    pub fn add_chained_systems_to_weak<L: usf_ecs::ScheduleLabel, M>(
+        &mut self,
+        schedule: L,
+        systems: impl SystemFunction<M>,
+    ) -> &mut Self {
+        systems.register_chained_weak_label(self, schedule);
         self
     }
 

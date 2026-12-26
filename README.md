@@ -45,7 +45,8 @@ This repository develops a USF-owned authoring surface over Bevy ECS/App
 - `App` owns plugin lifecycle, plugin groups, app runners and exit requests.
   Standard app phases and authored schedules/system sets are available through
   USF labels and host methods, including system-set assignment and run
-  conditions composed together.
+  conditions composed together. System tuples can be added with strict,
+  deferred-command-ignoring, or weak chain ordering.
 
 The example under `examples/content` exercises these surfaces without importing
 Bevy. It intentionally stays small so changes to the content-facing contract

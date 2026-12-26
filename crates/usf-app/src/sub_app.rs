@@ -46,6 +46,14 @@ impl SubApp {
         systems.register_sub_app_label(self, label);
     }
 
+    pub fn add_chained_systems<L, F, M>(&mut self, label: L, systems: F)
+    where
+        L: ScheduleLabel,
+        F: SystemFunction<M>,
+    {
+        systems.register_chained_sub_app_label(self, label);
+    }
+
     pub fn add_systems_to_set<L, S, F, M>(&mut self, label: L, set: S, systems: F)
     where
         L: ScheduleLabel,

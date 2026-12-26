@@ -22,7 +22,7 @@ The goal is mechanism coverage, not copying backend implementation types whose p
 | `relationship` | Partial: the built-in parent/child hierarchy supports immediate and deferred attach/detach plus parent/child observation; authored relationship types, traversal and propagation remain open |
 | `change_detection` | Partial: `Added`/`Changed` filters, added/changed accessors, explicit marking and per-system removal cursors; explicit ticks remain open |
 | `world` | Partial: typed entity/component/resource access and mutation, scoped resource access, tracking windows, cleanup and checked entity views; dynamic registration and many world operations remain open |
-| `schedule` | Partial: standard phases, authored labels/sets, ordering, run conditions and set/condition composition; executors, stepping and full configuration remain open |
+| `schedule` | Partial: standard phases, authored labels/sets, strict/weak/deferred chain modes, run conditions and set/condition composition; executors, stepping and full configuration remain open |
 | `system` | Partial: system input, local state, sequenced conflicting parameters and manually fetched system state; custom parameter builders and advanced system control remain open |
 | `reflection` | Open: backend feature forwarding exists, but no USF reflection contract is implemented |
 | `template` | Open: no USF-owned reusable template contract yet |

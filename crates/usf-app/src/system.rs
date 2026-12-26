@@ -7,9 +7,31 @@ pub trait SystemFunction<Marker> {
     #[doc(hidden)]
     fn register(self, app: &mut App, schedule: Schedule);
     #[doc(hidden)]
+    fn register_chained(self, app: &mut App, schedule: Schedule);
+    #[doc(hidden)]
+    fn register_chained_ignore_deferred(self, app: &mut App, schedule: Schedule);
+    #[doc(hidden)]
+    fn register_chained_weak(self, app: &mut App, schedule: Schedule);
+    #[doc(hidden)]
     fn register_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L);
     #[doc(hidden)]
+    fn register_chained_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L);
+    #[doc(hidden)]
+    fn register_chained_ignore_deferred_label<L: usf_ecs::ScheduleLabel>(
+        self,
+        app: &mut App,
+        schedule: L,
+    );
+    #[doc(hidden)]
+    fn register_chained_weak_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L);
+    #[doc(hidden)]
     fn register_sub_app_label<L: usf_ecs::ScheduleLabel>(
+        self,
+        app: &mut crate::SubApp,
+        schedule: L,
+    );
+    #[doc(hidden)]
+    fn register_chained_sub_app_label<L: usf_ecs::ScheduleLabel>(
         self,
         app: &mut crate::SubApp,
         schedule: L,
@@ -54,9 +76,36 @@ where
     fn register(self, app: &mut App, schedule: Schedule) {
         app.add_backend_systems(schedule, self);
     }
+    fn register_chained(self, app: &mut App, schedule: Schedule) {
+        app.add_backend_systems(schedule, self.chain());
+    }
+    fn register_chained_ignore_deferred(self, app: &mut App, schedule: Schedule) {
+        app.add_backend_systems(schedule, self.chain_ignore_deferred());
+    }
+    fn register_chained_weak(self, app: &mut App, schedule: Schedule) {
+        app.add_backend_systems(schedule, self.chain_weak());
+    }
     fn register_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L) {
         app.inner
             .add_systems(usf_ecs::BackendScheduleLabel(schedule), self);
+    }
+    fn register_chained_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L) {
+        app.inner
+            .add_systems(usf_ecs::BackendScheduleLabel(schedule), self.chain());
+    }
+    fn register_chained_ignore_deferred_label<L: usf_ecs::ScheduleLabel>(
+        self,
+        app: &mut App,
+        schedule: L,
+    ) {
+        app.inner.add_systems(
+            usf_ecs::BackendScheduleLabel(schedule),
+            self.chain_ignore_deferred(),
+        );
+    }
+    fn register_chained_weak_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L) {
+        app.inner
+            .add_systems(usf_ecs::BackendScheduleLabel(schedule), self.chain_weak());
     }
     fn register_sub_app_label<L: usf_ecs::ScheduleLabel>(
         self,
@@ -65,6 +114,14 @@ where
     ) {
         app.inner
             .add_systems(usf_ecs::BackendScheduleLabel(schedule), self);
+    }
+    fn register_chained_sub_app_label<L: usf_ecs::ScheduleLabel>(
+        self,
+        app: &mut crate::SubApp,
+        schedule: L,
+    ) {
+        app.inner
+            .add_systems(usf_ecs::BackendScheduleLabel(schedule), self.chain());
     }
 }
 
