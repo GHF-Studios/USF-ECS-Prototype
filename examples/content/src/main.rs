@@ -16,6 +16,7 @@ mod definitions {
         pub(super) position: Position,
         pub(super) velocity: Velocity,
     }
+    #[derive(PartialEq)]
     pub(super) struct TickCount(pub(super) u32);
     pub(super) struct HookAdds(pub(super) u32);
     pub(super) struct Observed(pub(super) u32);
@@ -230,7 +231,49 @@ impl Plugin for Content {
             )
             .add_systems(
                 Update,
+                conditional_noop.run_if(resource_added::<definitions::TickCount>),
+            )
+            .add_systems(
+                Update,
+                conditional_noop.run_if(resource_equals(definitions::TickCount(0))),
+            )
+            .add_systems(
+                Update,
+                conditional_noop.run_if(resource_exists_and_equals(definitions::TickCount(0))),
+            )
+            .add_systems(
+                Update,
+                conditional_noop.run_if(resource_exists_and(|count: &definitions::TickCount| {
+                    count.0 > 0
+                })),
+            )
+            .add_systems(
+                Update,
+                conditional_noop.run_if(resource_exists_and_changed::<definitions::TickCount>),
+            )
+            .add_systems(
+                Update,
+                conditional_noop.run_if(resource_changed_or_removed::<definitions::TickCount>),
+            )
+            .add_systems(
+                Update,
+                conditional_noop.run_if(resource_removed::<definitions::TickCount>),
+            )
+            .add_systems(
+                Update,
                 conditional_noop.run_if(any_with_component::<definitions::Primary>),
+            )
+            .add_systems(
+                Update,
+                conditional_noop.run_if(any_match_filter::<With<definitions::Primary>>),
+            )
+            .add_systems(
+                Update,
+                conditional_noop.run_if(any_component_removed::<definitions::Position>),
+            )
+            .add_systems(
+                Update,
+                conditional_noop.run_if(on_message::<definitions::Step>),
             )
             .init_schedule(ManualSchedule)
             .add_systems(ManualSchedule, manual_step.in_set(ManualStep))

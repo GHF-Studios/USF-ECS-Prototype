@@ -25,7 +25,10 @@ pub const SUBSTRATE_VERSION: &str = "0.20.1";
 
 pub mod prelude {
     pub use crate::common_conditions::{
-        any_with_component, resource_added, resource_changed, resource_exists, run_once,
+        any_component_removed, any_match_filter, any_with_component, on_message, resource_added,
+        resource_changed, resource_changed_or_removed, resource_equals, resource_exists,
+        resource_exists_and, resource_exists_and_changed, resource_exists_and_equals,
+        resource_removed, run_once,
     };
     pub use crate::{
         App, AppExit, First, FixedFirst, FixedLast, FixedPostUpdate, FixedPreUpdate, FixedUpdate,

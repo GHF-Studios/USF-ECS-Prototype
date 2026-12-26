@@ -17,7 +17,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [x] Register typed buffered messages, global and entity-targeted triggered events, and app-level observer callbacks. Readers expose unread length/emptiness and cursor clearing; writers support batches.
 - [x] Track added/changed component and resource state, read component removals with independent per-system cursors, and explicitly mark values changed.
 - [x] Use the built-in parent/child hierarchy for attach, detach, and observation.
-- [x] Define schedules and system-set labels with USF derives; use generic `add_systems`, `init_schedule`, and `run_schedule` paths for built-in or authored labels; expose Bevy-shaped built-in label values such as `Update`; compose strict/weak/deferred-ignoring chains, assign sets, add before/after ordering and run conditions, and configure schedules and sets in apps and sub-apps. Include common `run_once`, resource existence/change, and component-presence conditions. Removed duplicate “add chained / add to set / add if” methods in favor of fluent composition.
+- [x] Define schedules and system-set labels with USF derives; use generic `add_systems`, `init_schedule`, and `run_schedule` paths for built-in or authored labels; expose Bevy-shaped built-in label values such as `Update`; compose strict/weak/deferred-ignoring chains, assign sets, add before/after ordering and run conditions, and configure schedules and sets in apps and sub-apps. Include Bevy's common run-once, resource, message, removal, and query-presence conditions. Removed duplicate “add chained / add to set / add if” methods in favor of fluent composition.
 - [x] Use `ParamSet`, `SystemState`, and `StaticSystemParam` for current conflict sequencing and manual parameter access.
 - [x] Build USF apps and plugins/plugin groups, access their USF world, update/run schedules, request exit, install a runner, and create/update named sub-apps.
 - [x] Compile, document, and run a content example using only USF imports; it now spawns/inserts component payloads and inserts resource payloads directly.
@@ -75,7 +75,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [ ] Add equivalent retained/default controls for schedules created later, if a concrete content use case needs that behavior.
 - [ ] Expose executor selection and schedule stepping where supported, with feature-aware single-threaded and multi-threaded behavior.
 - [x] Support fluent system and set configuration for strict, deferred-ignoring, and weak before/after ordering, ambiguity allowances, shared run conditions, and distributive run conditions.
-- [ ] Complete system configuration parity beyond the implemented Bevy 0.20.1 fluent ordering, ambiguity, and condition methods; the initial common-condition set is not exhaustive.
+- [ ] Complete system configuration parity beyond the implemented Bevy 0.20.1 fluent ordering, ambiguity, and common-condition methods; condition boolean combinators and the full condition utility surface remain open.
 - [ ] Expose supported schedule graph diagnostics and execution-order inspection through USF-owned output types.
 - [ ] Cover fixed-update timing and schedule lifecycle/control in `usf-app` without leaking backend labels or schedule objects.
 
