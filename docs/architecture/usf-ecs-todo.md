@@ -60,7 +60,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 
 ### Commands, events, messages, and relationships
 
-- [ ] Give observers and relationships their own concept-owned module surfaces; observer registration currently lives on `usf_app::App`, while hierarchy operations are mixed into `world` and `commands`.
+- [x] Place observer registration and built-in hierarchy operations in dedicated concept-owned modules while retaining the convenient `App`, `World`, and command methods. General authored relationship types and their lifecycle behavior remain open below.
 - [ ] Cover safe command-queue operations and common deferred entity operations beyond the current convenience set.
 - [ ] Preserve deferred semantics while adding try/return-value variants for queued operations where callers need success information.
 - [ ] Add event/observer conditions, direct entity-scoped observer registration/removal, observer identity, and supported trigger-target patterns.

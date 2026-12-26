@@ -60,19 +60,6 @@ impl<'w, 's> Commands<'w, 's> {
     pub fn despawn(&mut self, entity: Entity) {
         self.inner.entity(entity.backend()).despawn();
     }
-    /// Queue a parent-child relationship; the target entity becomes parent.
-    pub fn add_child(&mut self, parent: Entity, child: Entity) {
-        self.inner
-            .entity(parent.backend())
-            .add_child(child.backend());
-    }
-    /// Queue removal of a parent-child relationship without despawning either
-    /// entity.
-    pub fn detach_child(&mut self, parent: Entity, child: Entity) {
-        self.inner
-            .entity(parent.backend())
-            .detach_child(child.backend());
-    }
     /// Queue a global event. Observers run when the command queue is applied.
     pub fn trigger<T: Send + Sync + 'static>(&mut self, value: T) {
         self.inner.trigger(Event::new(value));
@@ -115,8 +102,8 @@ impl<'w, 's> Commands<'w, 's> {
 
 /// Scoped deferred operations for one entity.
 pub struct EntityCommands<'a, 'w, 's> {
-    commands: &'a mut Commands<'w, 's>,
-    entity: Entity,
+    pub(crate) commands: &'a mut Commands<'w, 's>,
+    pub(crate) entity: Entity,
 }
 impl EntityCommands<'_, '_, '_> {
     pub fn id(&self) -> Entity {
@@ -135,14 +122,6 @@ impl EntityCommands<'_, '_, '_> {
     }
     pub fn despawn(&mut self) -> &mut Self {
         self.commands.despawn(self.entity);
-        self
-    }
-    pub fn add_child(&mut self, child: Entity) -> &mut Self {
-        self.commands.add_child(self.entity, child);
-        self
-    }
-    pub fn detach_child(&mut self, child: Entity) -> &mut Self {
-        self.commands.detach_child(self.entity, child);
         self
     }
     pub fn trigger<T: Send + Sync + 'static>(&mut self, value: T) -> &mut Self {

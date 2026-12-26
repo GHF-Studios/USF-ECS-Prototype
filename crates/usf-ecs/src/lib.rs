@@ -13,6 +13,7 @@ mod message;
 mod query;
 mod query_param;
 mod query_state;
+mod relationship;
 mod resource;
 mod schedule;
 mod system;

@@ -6,6 +6,7 @@ pub mod common_conditions;
 mod condition;
 mod error;
 mod exit;
+mod observer;
 mod plugin;
 mod schedule;
 mod sub_app;

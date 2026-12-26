@@ -87,20 +87,6 @@ impl<'w> WorldRef<'w> {
             .map(|inner| EntityRef { inner })
             .map_err(|_| EntityNotSpawned { entity })
     }
-    /// Return the parent assigned to an entity in the built-in hierarchy.
-    pub fn parent_of(&self, child: Entity) -> Option<Entity> {
-        self.inner
-            .get::<bevy_ecs::hierarchy::ChildOf>(child.backend())
-            .map(|parent| Entity::from_backend(parent.parent()))
-    }
-    /// Iterate over the children of an entity in the built-in hierarchy.
-    pub fn children_of(&self, parent: Entity) -> impl Iterator<Item = Entity> + '_ {
-        self.inner
-            .get::<bevy_ecs::hierarchy::Children>(parent.backend())
-            .into_iter()
-            .flat_map(|children| children.iter().copied())
-            .map(Entity::from_backend)
-    }
     pub fn entities(&self) -> impl Iterator<Item = Entity> + '_ {
         self.inner
             .iter_entities()
@@ -226,28 +212,6 @@ impl<'w> WorldMut<'w> {
     pub fn despawn(&mut self, entity: Entity) -> bool {
         self.inner.despawn(entity.backend())
     }
-    /// Attach an existing entity as a child. Returns false if either identity
-    /// is not present in this world. Despawning a parent also despawns its
-    /// hierarchy descendants, matching the built-in relationship semantics.
-    pub fn add_child(&mut self, parent: Entity, child: Entity) -> bool {
-        if !self.contains_entity(parent) || !self.contains_entity(child) {
-            return false;
-        }
-        self.inner
-            .entity_mut(parent.backend())
-            .add_child(child.backend());
-        true
-    }
-    /// Detach an entity from its parent without despawning it.
-    pub fn detach_child(&mut self, parent: Entity, child: Entity) -> bool {
-        if !self.contains_entity(parent) || !self.contains_entity(child) {
-            return false;
-        }
-        self.inner
-            .entity_mut(parent.backend())
-            .detach_child(child.backend());
-        true
-    }
     pub fn trigger<T: Send + Sync + 'static>(&mut self, value: T) {
         self.inner.trigger(Event::new(value));
     }
@@ -357,7 +321,7 @@ impl EntityRef<'_> {
 
 /// A checked mutable view of one entity.
 pub struct EntityMut<'w> {
-    inner: bevy_ecs::world::EntityWorldMut<'w>,
+    pub(crate) inner: bevy_ecs::world::EntityWorldMut<'w>,
 }
 impl EntityMut<'_> {
     pub fn id(&self) -> Entity {
@@ -389,14 +353,6 @@ impl EntityMut<'_> {
         self.inner
             .take::<Component<T, S>>()
             .map(Component::into_inner)
-    }
-    pub fn add_child(&mut self, child: Entity) -> &mut Self {
-        self.inner.add_child(child.backend());
-        self
-    }
-    pub fn detach_child(&mut self, child: Entity) -> &mut Self {
-        self.inner.detach_child(child.backend());
-        self
     }
     pub fn despawn(self) {
         self.inner.despawn();
