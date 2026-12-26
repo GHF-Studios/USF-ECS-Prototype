@@ -18,6 +18,9 @@ pub struct Changed<T, S: Storage = TableStorage>(PhantomData<(T, S)>);
 pub struct Or<F>(PhantomData<F>);
 /// Optional component access that does not exclude entities lacking `T`.
 pub struct Maybe<T>(PhantomData<T>);
+/// Query-data shape that matches entities with any listed component and
+/// returns an `Option` for each value.
+pub struct AnyOf<D>(PhantomData<D>);
 /// Presence of a component on the current match without borrowing its data.
 pub struct Has<T>(PhantomData<T>);
 /// Read-only access marker for composing mixed read/write query tuples, such
@@ -224,6 +227,37 @@ tuple_data!(A: a, B: b, C: c, D: d, E: e);
 tuple_data!(A: a, B: b, C: c, D: d, E: e, F: f);
 tuple_data!(A: a, B: b, C: c, D: d, E: e, F: f, G: g);
 tuple_data!(A: a, B: b, C: c, D: d, E: e, F: f, G: g, H: h);
+
+macro_rules! any_of_data {
+    ($($type:ident : $item:ident),+) => {
+        impl<S: Storage, $($type: ReadQueryData<S>),+> ReadQueryData<S> for AnyOf<($($type,)+)> {
+            type Backend = bevy_ecs::query::AnyOf<($($type::Backend,)+)>;
+            type Item<'w> = ($(Option<$type::Item<'w>>,)+);
+            fn map<'w, 's>(item: <Self::Backend as bevy_ecs::query::QueryData>::Item<'w, 's>) -> Self::Item<'w>
+            where Self::Backend: 'w + 's {
+                let ($($item,)+) = item;
+                ($($item.map($type::map),)+)
+            }
+        }
+        impl<S: Storage, $($type: WriteQueryData<S>),+> WriteQueryData<S> for AnyOf<($($type,)+)> {
+            type Backend = bevy_ecs::query::AnyOf<($($type::Backend,)+)>;
+            type Item<'w> = ($(Option<$type::Item<'w>>,)+);
+            fn map<'w, 's>(item: <Self::Backend as bevy_ecs::query::QueryData>::Item<'w, 's>) -> Self::Item<'w>
+            where Self::Backend: 'w + 's {
+                let ($($item,)+) = item;
+                ($($item.map($type::map),)+)
+            }
+        }
+    };
+}
+any_of_data!(A: a);
+any_of_data!(A: a, B: b);
+any_of_data!(A: a, B: b, C: c);
+any_of_data!(A: a, B: b, C: c, D: d);
+any_of_data!(A: a, B: b, C: c, D: d, E: e);
+any_of_data!(A: a, B: b, C: c, D: d, E: e, F: f);
+any_of_data!(A: a, B: b, C: c, D: d, E: e, F: f, G: g);
+any_of_data!(A: a, B: b, C: c, D: d, E: e, F: f, G: g, H: h);
 
 /// Read-only query over one component type or a tuple of types.
 #[derive(bevy_ecs::system::SystemParam)]

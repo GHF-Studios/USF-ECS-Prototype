@@ -60,6 +60,11 @@ fn inspect_exactly_one(primary: Single<definitions::Primary>) {
 fn inspect_non_empty(mut positions: Populated<definitions::Position>) {
     let _position_count = positions.len();
 }
+fn inspect_any_of(values: Query<AnyOf<(definitions::Position, definitions::Primary)>>) {
+    for (position, primary) in values.iter() {
+        let _present = (position.is_some(), primary.is_some());
+    }
+}
 fn observe_removed(mut removed: RemovedComponents<definitions::Position>) {
     let _removed_count = removed.read().count();
 }
@@ -143,6 +148,7 @@ impl Plugin for Content {
             .add_chained_systems(Schedule::Update, (advance, observe))
             .add_systems(Schedule::Update, inspect_conflicting_access)
             .add_systems(Schedule::Update, (inspect_exactly_one, inspect_non_empty))
+            .add_systems(Schedule::Update, inspect_any_of)
             .add_systems(Schedule::Update, tick_thread_affine)
             .add_systems(Schedule::Update, observe_removed)
             .add_systems_if(Schedule::Update, conditional_noop, enabled)

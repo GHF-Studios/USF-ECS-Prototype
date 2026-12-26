@@ -13,7 +13,7 @@ This repository develops a USF-owned authoring surface over Bevy ECS/App
 - `#[derive(Bundle)]` composes component payloads into a spawn/insert unit.
 - Typed `Query` and `QueryMut` support component tuples, mixed `Read<T>` /
   `Write<T>` access, optional values, presence checks, and
-  `With`/`Without`/`Added`/`Changed`/`Or` filters. They
+  `AnyOf`, `With`/`Without`/`Added`/`Changed`/`Or` shapes. They
   also provide unique combinations and parallel visitation without exposing
   backend query iterators. `QueryState` supports the same authored query data
   in manual world access; `Single` and `Populated` add exact-one and nonempty

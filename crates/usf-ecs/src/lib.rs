@@ -29,7 +29,7 @@ pub use entity::Entity;
 pub use event::{EntityEvent, Event};
 pub use message::{Message, MessageReader, MessageWriter};
 pub use query::{
-    Added, Changed, Has, Maybe, Or, Query, QueryCardinalityError, QueryCombinationsMut,
+    Added, AnyOf, Changed, Has, Maybe, Or, Query, QueryCardinalityError, QueryCombinationsMut,
     QueryFilter, QueryMut, Read, ReadQueryData, With, Without, Write, WriteQueryData,
 };
 pub use query_param::{Populated, Single};
@@ -56,14 +56,14 @@ pub const SUBSTRATE_VERSION: &str = "0.20.1";
 /// Common USF ECS authoring imports.
 pub mod prelude {
     pub use crate::{
-        Added, Bundle, Changed, Command, Commands, Component, ComponentHook, ComponentHookContext,
-        ComponentMut, ComponentType, DeferredWorld, Entity, EntityCommands, EntityEvent, EntityMut,
-        EntityRef, Event, Has, In, Local, LocalResourceMut, LocalResourceRef, Maybe, Message,
-        MessageReader, MessageWriter, Or, ParamSet, Populated, Query, QueryCardinalityError,
-        QueryCombinationsMut, QueryFilter, QueryMut, QueryState, Read, ReadOnlySystemParam,
-        ReadQueryData, RemovedComponents, Resource, ResourceMut, ResourceRef, ScheduleLabel,
-        Single, SparseStorage, StaticSystemParam, Storage, StorageKind, SystemParam,
-        SystemParamError, SystemSet, SystemState, TableStorage, With, Without,
+        Added, AnyOf, Bundle, Changed, Command, Commands, Component, ComponentHook,
+        ComponentHookContext, ComponentMut, ComponentType, DeferredWorld, Entity, EntityCommands,
+        EntityEvent, EntityMut, EntityRef, Event, Has, In, Local, LocalResourceMut,
+        LocalResourceRef, Maybe, Message, MessageReader, MessageWriter, Or, ParamSet, Populated,
+        Query, QueryCardinalityError, QueryCombinationsMut, QueryFilter, QueryMut, QueryState,
+        Read, ReadOnlySystemParam, ReadQueryData, RemovedComponents, Resource, ResourceMut,
+        ResourceRef, ScheduleLabel, Single, SparseStorage, StaticSystemParam, Storage, StorageKind,
+        SystemParam, SystemParamError, SystemSet, SystemState, TableStorage, With, Without,
         WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut, Write, WriteQueryData,
     };
 }
