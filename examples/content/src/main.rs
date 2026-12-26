@@ -505,6 +505,7 @@ fn main() {
     let mut lifecycle_app = App::new();
     lifecycle_app
         .add_plugin(CleanupProbe(Arc::clone(&cleanup_count)))
+        .set_error_policy(ErrorPolicy::MatchSeverity)
         .set_runner(|mut app| {
             app.update();
             AppExit::Success

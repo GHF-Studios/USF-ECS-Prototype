@@ -3,8 +3,8 @@ use usf_ecs::{BackendCommandsExt, BackendWorldExt, Commands, Message};
 
 use crate::sub_app::NamedSubApp;
 use crate::{
-    AppExit, IntoSystemSetConfigs, Plugin, PluginGroup, Schedule, ScheduleTarget, SubApp,
-    SystemFunction,
+    AppExit, ErrorPolicy, IntoSystemSetConfigs, Plugin, PluginGroup, Schedule, ScheduleTarget,
+    SubApp, SystemFunction,
 };
 
 /// Observable lifecycle state for the USF-authored plugin set.
@@ -29,6 +29,7 @@ pub struct App {
     cleaned_plugins: bool,
     cleanup_on_drop: bool,
     runner: Option<Box<dyn FnOnce(App) -> AppExit>>,
+    error_policy: Option<ErrorPolicy>,
 }
 
 impl App {
@@ -58,6 +59,7 @@ impl App {
             cleaned_plugins: false,
             cleanup_on_drop: false,
             runner: None,
+            error_policy: None,
         }
     }
 
@@ -192,6 +194,7 @@ impl App {
         }
         let plugins = std::mem::take(&mut self.plugins);
         let runner = self.runner.take();
+        let error_policy = self.error_policy;
         self.inner.set_runner(move |inner| {
             let mut app = App {
                 inner,
@@ -200,6 +203,7 @@ impl App {
                 cleaned_plugins: false,
                 cleanup_on_drop: true,
                 runner: None,
+                error_policy,
             };
             match runner {
                 Some(runner) => runner(app).into(),
@@ -216,6 +220,24 @@ impl App {
     pub fn set_runner(&mut self, runner: impl FnOnce(App) -> AppExit + 'static) -> &mut Self {
         self.runner = Some(Box::new(runner));
         self
+    }
+
+    /// Set a built-in error policy for systems, conditions, commands, and
+    /// observers. It may be configured only once, matching the backend app.
+    pub fn set_error_policy(&mut self, policy: ErrorPolicy) -> &mut Self {
+        assert!(
+            self.error_policy.is_none(),
+            "set_error_policy called more than once"
+        );
+        self.inner.set_error_handler(policy.backend_handler());
+        self.error_policy = Some(policy);
+        self
+    }
+
+    /// Return the explicitly selected error policy, or `None` when the
+    /// backend's default severity-based policy is active.
+    pub fn error_policy(&self) -> Option<ErrorPolicy> {
+        self.error_policy
     }
 
     /// Whether an exit request has been written to the app's message stream.
