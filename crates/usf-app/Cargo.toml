@@ -20,4 +20,5 @@ web = ["bevy_app/web"]
 
 [dependencies]
 bevy_app.workspace = true
+bevy_ecs.workspace = true
 usf-ecs.workspace = true

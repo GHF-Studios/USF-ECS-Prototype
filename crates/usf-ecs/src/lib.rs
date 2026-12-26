@@ -1,40 +1,33 @@
-//! USF's ECS-facing API surface.
-//!
-//! This prototype deliberately forwards Bevy ECS 0.20.1's public types and
-//! operations instead of wrapping their storage or reimplementing behavior.
-//! Authored crates depend on `usf-ecs`; this crate owns the Bevy dependency and
-//! the version/feature boundary.
-
+//! USF-owned ECS authoring types backed by a private Bevy ECS implementation.
 #![forbid(unsafe_code)]
 
-/// The Bevy ECS version this API surface is pinned to.
+mod bundle;
+mod component;
+mod entity;
+mod message;
+mod system_param;
+mod world;
+
+pub use bundle::Bundle;
+pub use component::{
+    Component, ComponentMut, Resource, ResourceMut, ResourceRef, SparseStorage, Storage,
+    StorageKind, TableStorage, WorldResourceMut,
+};
+pub use entity::Entity;
+pub use message::{Message, MessageReader, MessageWriter};
+pub use system_param::{Commands, Query, QueryMut};
+#[doc(hidden)]
+pub use world::BackendWorldExt;
+pub use world::{WorldMut, WorldRef};
+
+/// Bevy version used internally by this implementation.
 pub const SUBSTRATE_VERSION: &str = "0.20.1";
 
-pub use bevy_ecs::{
-    archetype, batching, bundle, change_detection, component, entity, entity_disabling, error,
-    event, hierarchy, intern, label, lifecycle, message, name, never, observer, query,
-    relationship, resource, schedule, spawn, storage, system, template, traversal, world,
-};
-
-#[cfg(feature = "reflection")]
-pub use bevy_ecs::reflect;
-
-pub use bevy_ecs::{ptr, utils};
-
-/// Establishes the crate path expected by the ECS derive macros.
-///
-/// Invoke once in the crate root before deriving components, resources, or
-/// other ECS types. Authored content then names only `usf_ecs`; the compatibility
-/// path required by the upstream derive expansions stays inside this seam.
-#[macro_export]
-macro_rules! content_crate {
-    () => {
-        #[allow(unused_imports)]
-        extern crate usf_ecs as bevy_ecs;
-    };
-}
-
-/// Common ECS authoring imports, aligned with Bevy's 0.20.1 prelude.
+/// Common USF ECS authoring imports.
 pub mod prelude {
-    pub use bevy_ecs::prelude::*;
+    pub use crate::{
+        Bundle, Commands, Component, ComponentMut, Entity, Message, MessageReader, MessageWriter,
+        Query, QueryMut, Resource, ResourceMut, ResourceRef, SparseStorage, Storage, StorageKind,
+        TableStorage, WorldMut, WorldRef, WorldResourceMut,
+    };
 }

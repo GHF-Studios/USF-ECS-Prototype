@@ -1531,6 +1531,7 @@ name = "usf-app"
 version = "0.1.0"
 dependencies = [
  "bevy_app",
+ "bevy_ecs",
  "usf-ecs",
 ]
 
