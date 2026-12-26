@@ -5,7 +5,7 @@ For the current implementation checklist, see
 
 ## Boundary promise
 
-Content uses USF-owned names, traits, derives, types, and functions only. `usf-ecs` and `usf-app` privately implement that surface with the pinned Bevy 0.20.1 crates. Neither crate publicly re-exports a Bevy type, trait, macro, module, or crate. A few USF traits carry hidden backend-associated types or blanket implementations so Rust can type-check generic system and query composition; downstream code does not need to name those types or depend on Bevy directly. The boundary is maintained against this exact backend version and reviewed when the pin changes.
+Ordinary built-in content uses USF-owned names, traits, derives, types, and functions. `usf-ecs` and `usf-app` implement that surface with the pinned Bevy 0.20.1 crates, and neither crate publicly re-exports a Bevy type, trait, macro, module, or crate. This is not yet a complete Bevy-independent extension seam: some public traits expose hidden backend-associated types or directly require backend traits, so custom system parameters and a few initialization/extension cases still require Bevy knowledge. The example proves the built-in authoring path is Bevy-free; it does not prove all extensions are. The boundary is maintained against this exact backend version and reviewed when the pin changes.
 
 The goal is mechanism coverage, not copying backend implementation types whose purpose is internal bookkeeping. The inventory below names the public mechanism families to design against. It is not a claim that every family is implemented yet; the status table distinguishes working coverage from open areas so omissions stay visible.
 
@@ -17,7 +17,7 @@ The goal is mechanism coverage, not copying backend implementation types whose p
 | `resource` | Implemented: shared resources, local resources and typed system access |
 | `entity` | Implemented: opaque identity, round-trip bits and index |
 | `bundle` | Implemented: tuples plus `#[derive(Bundle)]` for authored structs |
-| `query` | Partial: mixed read/write tuples, `AnyOf` and common filters, optional/presence data, exact-one/nonempty parameters, combinations, manual query state and parallel visitation; builders, contiguous/sorted/many and parallel scheduling controls remain open |
+| `query` | Partial: mixed read/write tuples, `AnyOf` and common filters, optional/presence data, exact-one/nonempty parameters, combinations, structured entity errors, fixed-size many-fetches, read-only/mutable persistent query state and parallel whole-query visitation; unique-many, mutable many cursor, builders, contiguous/sorted and parallel scheduling controls remain open |
 | `commands` | Partial: deferred common mutations, entity-scoped helpers, batch spawning and custom commands; advanced command APIs remain open |
 | `message` | Partial: typed buffered messages and reader/writer system parameters |
 | `event` | Partial: typed global and targeted triggered events |
@@ -25,7 +25,7 @@ The goal is mechanism coverage, not copying backend implementation types whose p
 | `relationship` | Partial: the built-in parent/child hierarchy supports immediate and deferred attach/detach plus parent/child observation; authored relationship types, traversal and propagation remain open |
 | `change_detection` | Partial: `Added`/`Changed` filters, added/changed accessors, explicit marking and per-system removal cursors; explicit ticks remain open |
 | `world` | Partial: typed entity/component/resource access and mutation, scoped resource access, tracking windows, cleanup and checked entity views; dynamic registration and many world operations remain open |
-| `schedule` | Partial: standard phases, authored labels/sets, strict/weak/deferred chain modes, run conditions and set/condition composition; executors, stepping and full configuration remain open |
+| `schedule` | Partial: standard phases, authored labels/sets, strict/weak/deferred chain modes, run conditions and set/condition composition, plus build diagnostics/deferred synchronization configured on schedules currently in apps and sub-apps; executors, stepping, runtime diagnostics, and retained defaults for future schedules remain open |
 | `system` | Partial: system input, local state, sequenced conflicting parameters and manually fetched system state; custom parameter builders and advanced system control remain open |
 | `reflection` | Open: backend feature forwarding exists, but no USF reflection contract is implemented |
 | `template` | Open: no USF-owned reusable template contract yet |

@@ -11,13 +11,13 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [x] Read and mutate typed components and resources through systems, world access, checked entity views, and scoped resource access.
 - [x] Use opaque entity identities with bits and index access; spawn, batch-spawn, insert, remove, and despawn entities.
 - [x] Query one or several component types with mixed read/write access, optional/presence data, `AnyOf`, and the `With`, `Without`, `Added`, `Changed`, and `Or` filters.
-- [x] Use exact-one and non-empty query system parameters, combinations, many-entity read iteration, and parallel whole-query visits.
+- [x] Use exact-one and non-empty query system parameters, combinations, many-entity read iteration, structured entity errors, fixed-size many-fetches, read-only and mutable persistent query state, and parallel whole-query visits.
 - [x] Access thread-safe resources and thread-affine local resources from systems.
 - [x] Queue common entity/component/resource changes, custom commands, batch spawns, hierarchy changes, messages, and triggered events.
 - [x] Register typed buffered messages, global and entity-targeted triggered events, and app-level observer callbacks.
 - [x] Track added/changed component and resource state, read component removals with independent per-system cursors, and explicitly mark values changed.
 - [x] Use the built-in parent/child hierarchy for attach, detach, and observation.
-- [x] Define schedules and system-set labels with USF derives; register systems in standard or authored schedules, compose strict/weak/deferred-ignoring chains, assign sets, and attach basic run conditions.
+- [x] Define schedules and system-set labels with USF derives; register systems in standard or authored schedules, compose strict/weak/deferred-ignoring chains, assign sets, attach basic run conditions, and configure current schedules' build diagnostics and deferred synchronization in apps and sub-apps.
 - [x] Use `ParamSet`, `SystemState`, and `StaticSystemParam` for current conflict sequencing and manual parameter access.
 - [x] Build USF apps and plugins/plugin groups, access their USF world, update/run schedules, request exit, install a runner, and create/update named sub-apps.
 - [x] Compile, document, and run a content example using only USF imports. The latest committed addition is `AnyOf` query data (`1762f0c`, pushed to `main`).
@@ -42,9 +42,11 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 
 ### Queries and change detection
 
-- [ ] Add the remaining useful read/write query operations: mutable many-entity access, unique-many access, parallel many-entity visits, batching controls, and structured per-entity query errors.
+- [x] Add structured per-entity query errors and fixed-size read/write many-fetches; read many-iteration preserves request order and reports each missing or non-matching entity.
+- [ ] Add the remaining useful read/write query operations: unique-many access, parallel many-entity visits, batching controls, and a safe mutable many-entity cursor (Bevy exposes this as a borrow-shrinking cursor, not a standard iterator).
 - [ ] Add sorted/contiguous query iteration where the backend offers it and the semantics can be represented without exposing backend iterator types.
-- [ ] Complete `QueryState` read/write, many, manual-tick, and refresh/access operations needed for queries outside ordinary system parameters.
+- [x] Add separate persistent read-only and mutable query states, with basic many-entity and individual access.
+- [ ] Complete `QueryState` manual-tick, refresh/access operations needed for queries outside ordinary system parameters.
 - [ ] Add an authored query builder for runtime-composed query shapes if it can remain typed enough to preserve access checking; otherwise record the specific dynamic use case that needs another contract.
 - [ ] Expose change-detection details content needs (for example last-changed information and explicit tick behavior) through USF-owned wrappers.
 - [ ] Decide whether generic `Ref<T>`/change-detection wrappers are part of the promised public surface and implement them consistently for components and resources.
@@ -64,7 +66,8 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 
 - [ ] Cover authored system adapters/combinators, exclusive-world systems, reusable system registration/handles, and explicit system execution with USF inputs/results.
 - [ ] Complete system-parameter families and conflict control without putting every mechanism into one `system/param.rs` owner.
-- [ ] Add schedule build settings: ambiguity/hierarchy reporting, deferred insertion policy, naming/diagnostic options, and equivalent controls for future schedules.
+- [x] Add schedule build settings for ambiguity/hierarchy reporting, deferred insertion policy, short names, and set reporting. Apps and sub-apps apply them only to schedules present at configuration time.
+- [ ] Add equivalent retained/default controls for schedules created later, if a concrete content use case needs that behavior.
 - [ ] Expose executor selection and schedule stepping where supported, with feature-aware single-threaded and multi-threaded behavior.
 - [ ] Complete set-level before/after/ambiguous-access configuration and condition composition for all schedule/system configuration forms.
 - [ ] Expose supported schedule graph diagnostics and execution-order inspection through USF-owned output types.

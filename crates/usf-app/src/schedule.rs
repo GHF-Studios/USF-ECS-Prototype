@@ -1,3 +1,23 @@
+pub(crate) fn backend_build_settings(
+    settings: usf_ecs::ScheduleBuildSettings,
+) -> bevy_ecs::schedule::ScheduleBuildSettings {
+    use bevy_ecs::schedule::LogLevel as BackendLogLevel;
+
+    let log_level = |level| match level {
+        usf_ecs::LogLevel::Ignore => BackendLogLevel::Ignore,
+        usf_ecs::LogLevel::Warn => BackendLogLevel::Warn,
+        usf_ecs::LogLevel::Error => BackendLogLevel::Error,
+    };
+
+    bevy_ecs::schedule::ScheduleBuildSettings {
+        ambiguity_detection: log_level(settings.ambiguity_detection),
+        hierarchy_detection: log_level(settings.hierarchy_detection),
+        auto_insert_apply_deferred: settings.auto_insert_apply_deferred,
+        use_shortnames: settings.use_shortnames,
+        report_sets: settings.report_sets,
+    }
+}
+
 /// Built-in application schedules. These names represent distinct phases of
 /// one app update; use `FixedUpdate` for fixed-step simulation work.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

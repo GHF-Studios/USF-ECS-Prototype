@@ -1,5 +1,83 @@
-use crate::{Entity, QueryFilter, WorldMut, WriteQueryData};
+use crate::{
+    Entity, QueryEntityError, QueryFilter, ReadQueryData, WorldMut, WorldRef, WriteQueryData,
+};
 use core::marker::PhantomData;
+
+/// A persistent read-only query shape for manual access outside a scheduled
+/// system. The state should be created against the world it will query.
+pub struct ReadQueryState<D, S: crate::Storage = crate::TableStorage, F: QueryFilter = ()>
+where
+    D: ReadQueryData<S>,
+{
+    inner: bevy_ecs::query::QueryState<D::Backend, F::Backend>,
+    marker: PhantomData<(D, S, F)>,
+}
+
+impl<D: ReadQueryData<S>, S: crate::Storage, F: QueryFilter> ReadQueryState<D, S, F> {
+    pub fn new(world: &mut WorldMut<'_>) -> Self {
+        Self {
+            inner: world.inner.query_filtered::<D::Backend, F::Backend>(),
+            marker: PhantomData,
+        }
+    }
+
+    pub fn iter<'w, 's>(
+        &'s mut self,
+        world: &'w WorldRef<'_>,
+    ) -> impl Iterator<Item = D::Item<'w>> + 's
+    where
+        'w: 's,
+    {
+        self.inner.iter(world.inner).map(D::map)
+    }
+
+    pub fn get<'w>(
+        &mut self,
+        world: &'w WorldRef<'_>,
+        entity: Entity,
+    ) -> Result<D::Item<'w>, QueryEntityError> {
+        self.inner
+            .get(world.inner, entity.backend())
+            .map(D::map)
+            .map_err(QueryEntityError::from_backend)
+    }
+
+    pub fn get_many<'w, const N: usize>(
+        &mut self,
+        world: &'w WorldRef<'_>,
+        entities: [Entity; N],
+    ) -> Result<[D::Item<'w>; N], QueryEntityError> {
+        self.inner
+            .get_many(world.inner, entities.map(Entity::backend))
+            .map(|items| items.map(D::map))
+            .map_err(QueryEntityError::from_backend)
+    }
+
+    pub fn iter_many<'w, 's>(
+        &'s mut self,
+        world: &'w WorldRef<'_>,
+        entities: &'s [Entity],
+    ) -> impl Iterator<Item = Result<D::Item<'w>, QueryEntityError>> + 's
+    where
+        'w: 's,
+    {
+        self.inner
+            .iter_many(world.inner, entities.iter().copied().map(Entity::backend))
+            .map(|result| result.map(D::map).map_err(QueryEntityError::from_backend))
+    }
+
+    pub fn contains(&mut self, world: &WorldRef<'_>, entity: Entity) -> bool {
+        self.inner.get(world.inner, entity.backend()).is_ok()
+    }
+
+    pub fn is_empty(&mut self, world: &WorldRef<'_>) -> bool {
+        self.inner.iter(world.inner).next().is_none()
+    }
+
+    pub fn len(&mut self, world: &WorldRef<'_>) -> usize {
+        self.inner.iter(world.inner).count()
+    }
+}
 
 /// A persistent query shape for manual world access outside a scheduled
 /// system. The state should be created against the world it will query.
@@ -33,14 +111,25 @@ impl<D: WriteQueryData<S>, S: crate::Storage, F: QueryFilter> QueryState<D, S, F
         &'s mut self,
         world: &'w mut WorldMut<'_>,
         entity: Entity,
-    ) -> Option<D::Item<'w>>
+    ) -> Result<D::Item<'w>, QueryEntityError>
     where
         'w: 's,
     {
         self.inner
             .get_mut(world.inner, entity.backend())
-            .ok()
             .map(D::map)
+            .map_err(QueryEntityError::from_backend)
+    }
+
+    pub fn get_many_mut<'w, const N: usize>(
+        &'w mut self,
+        world: &'w mut WorldMut<'_>,
+        entities: [Entity; N],
+    ) -> Result<[D::Item<'w>; N], QueryEntityError> {
+        self.inner
+            .get_many_mut(world.inner, entities.map(Entity::backend))
+            .map(|items| items.map(D::map))
+            .map_err(QueryEntityError::from_backend)
     }
 
     pub fn contains(&mut self, world: &mut WorldMut<'_>, entity: Entity) -> bool {

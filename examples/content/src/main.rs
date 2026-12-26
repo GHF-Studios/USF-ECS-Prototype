@@ -168,6 +168,10 @@ impl PluginGroup for ContentPlugins {
 fn main() {
     let mut app = App::new();
     app.add_plugins(ContentPlugins);
+    app.configure_schedules(ScheduleBuildSettings {
+        ambiguity_detection: LogLevel::Warn,
+        ..Default::default()
+    });
     let mut observer = SubApp::new();
     observer
         .world_mut()
@@ -216,6 +220,21 @@ fn main() {
     app.update();
     app.run_schedule(ManualSchedule);
     let mut world = app.world_mut();
+    let mut read_positions = ReadQueryState::<definitions::Position>::new(&mut world);
+    drop(world);
+    let read_world = app.world();
+    let position_count = read_positions.len(&read_world);
+    assert_eq!(position_count, 8);
+    let repeated = read_positions
+        .get_many(&read_world, [entity, entity])
+        .unwrap();
+    assert_eq!(repeated[0].0, repeated[1].0);
+    assert!(matches!(
+        read_positions.get(&read_world, parent),
+        Err(QueryEntityError::QueryDoesNotMatch(found)) if found == parent
+    ));
+
+    let mut world = app.world_mut();
     let mut manual_state = SystemState::<ResourceMut<definitions::ManualCount>>::new(&mut world);
     {
         let mut count = manual_state.get_mut(&mut world).unwrap();
@@ -235,6 +254,8 @@ fn main() {
         3
     );
     let mut positions = QueryState::<definitions::Position>::new(&mut world);
+    let [mut selected_position] = positions.get_many_mut(&mut world, [entity]).unwrap();
+    selected_position.0 += 0.0;
     let position_count = positions.iter_mut(&mut world).count();
     assert_eq!(position_count, 8);
     drop(world);

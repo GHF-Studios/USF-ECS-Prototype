@@ -30,16 +30,18 @@ pub use event::{EntityEvent, Event};
 pub use message::{Message, MessageReader, MessageWriter};
 pub use query::{
     Added, AnyOf, Changed, Has, Maybe, Or, Query, QueryCardinalityError, QueryCombinationsMut,
-    QueryFilter, QueryMut, Read, ReadQueryData, With, Without, Write, WriteQueryData,
+    QueryEntityError, QueryFilter, QueryMut, Read, ReadQueryData, With, Without, Write,
+    WriteQueryData,
 };
 pub use query_param::{Populated, Single};
-pub use query_state::QueryState;
+pub use query_state::{QueryState, ReadQueryState};
 pub use resource::{
     LocalResourceMut, LocalResourceRef, Resource, ResourceMut, ResourceRef, WorldLocalResourceMut,
     WorldResourceMut,
 };
 #[doc(hidden)]
 pub use schedule::{BackendScheduleLabel, BackendSystemSet};
+pub use schedule::{LogLevel, ScheduleBuildSettings};
 pub use schedule::{ScheduleLabel, SystemSet};
 pub use system::{
     In, Local, ParamSet, ReadOnlySystemParam, StaticSystemParam, SystemParam, SystemParamError,
@@ -59,11 +61,13 @@ pub mod prelude {
         Added, AnyOf, Bundle, Changed, Command, Commands, Component, ComponentHook,
         ComponentHookContext, ComponentMut, ComponentType, DeferredWorld, Entity, EntityCommands,
         EntityEvent, EntityMut, EntityRef, Event, Has, In, Local, LocalResourceMut,
-        LocalResourceRef, Maybe, Message, MessageReader, MessageWriter, Or, ParamSet, Populated,
-        Query, QueryCardinalityError, QueryCombinationsMut, QueryFilter, QueryMut, QueryState,
-        Read, ReadOnlySystemParam, ReadQueryData, RemovedComponents, Resource, ResourceMut,
-        ResourceRef, ScheduleLabel, Single, SparseStorage, StaticSystemParam, Storage, StorageKind,
-        SystemParam, SystemParamError, SystemSet, SystemState, TableStorage, With, Without,
-        WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut, Write, WriteQueryData,
+        LocalResourceRef, LogLevel, Maybe, Message, MessageReader, MessageWriter, Or, ParamSet,
+        Populated, Query, QueryCardinalityError, QueryCombinationsMut, QueryEntityError,
+        QueryFilter, QueryMut, QueryState, Read, ReadOnlySystemParam, ReadQueryData,
+        ReadQueryState, RemovedComponents, Resource, ResourceMut, ResourceRef,
+        ScheduleBuildSettings, ScheduleLabel, Single, SparseStorage, StaticSystemParam, Storage,
+        StorageKind, SystemParam, SystemParamError, SystemSet, SystemState, TableStorage, With,
+        Without, WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut, Write,
+        WriteQueryData,
     };
 }

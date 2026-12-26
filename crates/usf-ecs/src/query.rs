@@ -29,6 +29,49 @@ pub struct Read<T>(PhantomData<T>);
 /// Mutable access marker for composing mixed read/write query tuples.
 pub struct Write<T>(PhantomData<T>);
 
+/// A requested entity could not produce a value for this query.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QueryEntityError {
+    /// The entity ID is not currently alive in the queried world.
+    NotSpawned(Entity),
+    /// The entity is alive but does not satisfy the query data or filter.
+    QueryDoesNotMatch(Entity),
+    /// A mutable multi-fetch requested the same entity more than once.
+    AliasedMutability(Entity),
+}
+
+impl QueryEntityError {
+    pub(crate) fn from_backend(error: bevy_ecs::query::QueryEntityError) -> Self {
+        match error {
+            bevy_ecs::query::QueryEntityError::NotSpawned(error) => {
+                Self::NotSpawned(Entity::from_backend(error.entity()))
+            }
+            bevy_ecs::query::QueryEntityError::QueryDoesNotMatch(entity, _) => {
+                Self::QueryDoesNotMatch(Entity::from_backend(entity))
+            }
+            bevy_ecs::query::QueryEntityError::AliasedMutability(entity) => {
+                Self::AliasedMutability(Entity::from_backend(entity))
+            }
+        }
+    }
+}
+
+impl core::fmt::Display for QueryEntityError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::NotSpawned(entity) => write!(f, "entity {entity:?} is not spawned"),
+            Self::QueryDoesNotMatch(entity) => {
+                write!(f, "entity {entity:?} does not match the query")
+            }
+            Self::AliasedMutability(entity) => {
+                write!(f, "entity {entity:?} was requested mutably more than once")
+            }
+        }
+    }
+}
+
+impl std::error::Error for QueryEntityError {}
+
 impl<T: ComponentType, S: Storage> QueryFilter for With<T, S> {
     type Backend = bevy_ecs::query::With<Component<T, S>>;
 }
@@ -290,8 +333,13 @@ impl<'w, 's, D: ReadQueryData<S>, S: Storage, F: QueryFilter> Query<'w, 's, D, S
     pub fn par_for_each(&self, func: impl Fn(D::Item<'_>) + Send + Sync) {
         self.inner.par_iter().for_each(|item| func(D::map(item)));
     }
-    pub fn get(&self, entity: Entity) -> Option<D::Item<'_>> {
-        self.inner.get(entity.backend()).ok().map(D::map)
+    /// Fetch one entity, distinguishing an absent entity from a query mismatch.
+    /// This returns `Result` so callers can inspect that distinction.
+    pub fn get(&self, entity: Entity) -> Result<D::Item<'_>, QueryEntityError> {
+        self.inner
+            .get(entity.backend())
+            .map(D::map)
+            .map_err(QueryEntityError::from_backend)
     }
     pub fn contains(&self, entity: Entity) -> bool {
         self.inner.contains(entity.backend())
@@ -313,14 +361,28 @@ impl<'w, 's, D: ReadQueryData<S>, S: Storage, F: QueryFilter> Query<'w, 's, D, S
                 }
             })
     }
+    /// Visit requested entities in the supplied order. A non-existing entity
+    /// or one that does not match the query is yielded as an error instead of
+    /// silently disappearing from the result.
     pub fn iter_many<'a>(
         &'a self,
         entities: &'a [Entity],
-    ) -> impl Iterator<Item = D::Item<'a>> + 'a {
+    ) -> impl Iterator<Item = Result<D::Item<'a>, QueryEntityError>> + 'a {
         self.inner
             .iter_many(entities.iter().copied().map(Entity::backend))
-            .filter_map(Result::ok)
-            .map(D::map)
+            .map(|result| result.map(D::map).map_err(QueryEntityError::from_backend))
+    }
+
+    /// Fetch a fixed set of entities in input order. Missing or non-matching
+    /// entities fail the entire operation.
+    pub fn get_many<const N: usize>(
+        &self,
+        entities: [Entity; N],
+    ) -> Result<[D::Item<'_>; N], QueryEntityError> {
+        self.inner
+            .get_many(entities.map(Entity::backend))
+            .map(|items| items.map(D::map))
+            .map_err(QueryEntityError::from_backend)
     }
 }
 
@@ -361,8 +423,24 @@ impl<'w, 's, D: WriteQueryData<S>, S: Storage, F: QueryFilter> QueryMut<'w, 's, 
             .par_iter_mut()
             .for_each(|item| func(D::map(item)));
     }
-    pub fn get_mut(&mut self, entity: Entity) -> Option<D::Item<'_>> {
-        self.inner.get_mut(entity.backend()).ok().map(D::map)
+    /// Mutably fetch one entity, distinguishing an absent entity from a query
+    /// mismatch. This returns `Result` so callers can inspect that distinction.
+    pub fn get_mut(&mut self, entity: Entity) -> Result<D::Item<'_>, QueryEntityError> {
+        self.inner
+            .get_mut(entity.backend())
+            .map(D::map)
+            .map_err(QueryEntityError::from_backend)
+    }
+    /// Fetch a fixed set of distinct entities mutably in input order.
+    /// Duplicate IDs are rejected with `AliasedMutability`.
+    pub fn get_many_mut<const N: usize>(
+        &mut self,
+        entities: [Entity; N],
+    ) -> Result<[D::Item<'_>; N], QueryEntityError> {
+        self.inner
+            .get_many_mut(entities.map(Entity::backend))
+            .map(|items| items.map(D::map))
+            .map_err(QueryEntityError::from_backend)
     }
     pub fn contains(&self, entity: Entity) -> bool {
         self.inner.contains(entity.backend())

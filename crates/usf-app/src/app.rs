@@ -86,6 +86,15 @@ impl App {
         self
     }
 
+    /// Configure build diagnostics and deferred synchronization for schedules
+    /// currently present in this app. Schedules created later use their own
+    /// defaults.
+    pub fn configure_schedules(&mut self, settings: usf_ecs::ScheduleBuildSettings) -> &mut Self {
+        self.inner
+            .configure_schedules(crate::schedule::backend_build_settings(settings));
+        self
+    }
+
     /// Add a tuple of systems with a strict sequential order and the normal
     /// deferred-command barriers between each system.
     pub fn add_chained_systems<M>(

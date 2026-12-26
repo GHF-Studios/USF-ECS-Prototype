@@ -26,6 +26,15 @@ impl SubApp {
         self.inner.update_schedule = Some(BackendScheduleLabel(label).intern());
     }
 
+    /// Configure build diagnostics and deferred synchronization for schedules
+    /// currently present in this sub-app. Schedules created later use their
+    /// own defaults.
+    pub fn configure_schedules(&mut self, settings: usf_ecs::ScheduleBuildSettings) -> &mut Self {
+        self.inner
+            .configure_schedules(crate::schedule::backend_build_settings(settings));
+        self
+    }
+
     /// Run the configured schedule and clear change-detection trackers.
     pub fn update(&mut self) {
         self.inner.update();
