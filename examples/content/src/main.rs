@@ -1,18 +1,21 @@
 use usf_app::prelude::*;
 use usf_ecs::prelude::*;
+usf_ecs::content_crate!();
 
-// Bevy's derive macros resolve the substrate crate name at the content call
-// site. This aliases the USF seam, not a direct Bevy dependency; content's
-// Cargo.toml intentionally names only usf-ecs and usf-app.
-extern crate usf_ecs as bevy_ecs;
+mod definitions {
+    use usf_ecs::prelude::*;
 
-#[derive(Component)]
-struct Position(f32);
+    #[derive(Component)]
+    pub(super) struct Position(pub(super) f32);
 
-#[derive(Resource, Default)]
-struct TickCount(u32);
+    #[derive(Resource, Default)]
+    pub(super) struct TickCount(pub(super) u32);
+}
 
-fn advance(mut positions: Query<&mut Position>, mut ticks: ResMut<TickCount>) {
+fn advance(
+    mut positions: Query<&mut definitions::Position>,
+    mut ticks: ResMut<definitions::TickCount>,
+) {
     for mut position in &mut positions {
         position.0 += 1.0;
     }
@@ -23,7 +26,7 @@ struct Content;
 
 impl Plugin for Content {
     fn build(&self, app: &mut App) {
-        app.insert_resource(TickCount::default())
+        app.insert_resource(definitions::TickCount::default())
             .add_systems(Update, advance);
     }
 }
@@ -31,6 +34,6 @@ impl Plugin for Content {
 fn main() {
     let mut app = App::new();
     app.add_plugins(Content);
-    app.world_mut().spawn(Position(0.0));
+    app.world_mut().spawn(definitions::Position(0.0));
     app.update();
 }

@@ -21,6 +21,19 @@ pub use bevy_ecs::reflect;
 
 pub use bevy_ecs::{ptr, utils};
 
+/// Establishes the crate path expected by the ECS derive macros.
+///
+/// Invoke once in the crate root before deriving components, resources, or
+/// other ECS types. Authored content then names only `usf_ecs`; the compatibility
+/// path required by the upstream derive expansions stays inside this seam.
+#[macro_export]
+macro_rules! content_crate {
+    () => {
+        #[allow(unused_imports)]
+        extern crate usf_ecs as bevy_ecs;
+    };
+}
+
 /// Common ECS authoring imports, aligned with Bevy's 0.20.1 prelude.
 pub mod prelude {
     pub use bevy_ecs::prelude::*;
