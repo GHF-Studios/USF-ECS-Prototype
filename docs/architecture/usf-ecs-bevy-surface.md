@@ -59,6 +59,10 @@ Apps, plugins and plugin groups, main schedule labels, startup/shutdown and life
 - Preserve Bevy's scheduling, access validation, deferred command, and change-detection semantics wherever the USF surface claims equivalence.
 - Maintain this capability matrix against Bevy 0.20.1 and update it whenever the backend version changes. “Complete” is not claimed while an author-facing capability is unimplemented or lacks an explicit private/internal rationale.
 
+## Feature selection
+
+Workspace Bevy dependencies are declared without default features so they do not silently override the USF feature boundary. `usf-ecs` defaults to `std`, reflection, async executor, backtrace, and multithreading. `usf-app` defaults to `std`, reflection, error panic hook, async executor, backtrace, and multithreading. The two USF manifests forward the supported Bevy feature flags; features outside those default sets are opt-in. The content example opts into the defaults explicitly so workspace feature unification does not mask a crate's `--no-default-features` behavior.
+
 ## Validation
 
 The content example must compile using only USF imports and exercise representative items from each author-facing family. `cargo check --workspace --locked`, `cargo doc --workspace --no-deps`, and the example run are required after the surface change. The project does not add a large suite of tests by default; each non-obvious invariant is documented beside the contract and validated through focused executable examples or compiler checks. The current example covers direct component payload bundles and resources, but uses USF-specific query syntax and does not claim import-replacement compatibility.

@@ -6,5 +6,5 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-usf-ecs.workspace = true
-usf-app.workspace = true
+usf-ecs = { workspace = true, features = ["std", "reflection", "async_executor", "backtrace", "multi_threaded"] }
+usf-app = { workspace = true, features = ["std", "reflection", "error_panic_hook", "async_executor", "backtrace", "multi_threaded"] }
