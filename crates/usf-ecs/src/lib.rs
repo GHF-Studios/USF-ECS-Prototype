@@ -50,7 +50,7 @@ pub use system::{
     SystemInput, SystemParam, SystemParamBuilder, SystemParamError, SystemState, SystemStateFlags,
 };
 pub use usf_ecs_macros::SystemParam;
-pub use usf_ecs_macros::{Bundle, Component, ScheduleLabel, SystemInput, SystemSet};
+pub use usf_ecs_macros::{Bundle, Component, QueryData, ScheduleLabel, SystemInput, SystemSet};
 /// Implementation paths used by USF derives. Authored content should use the
 /// public USF names and does not need to name these backend items.
 #[doc(hidden)]

@@ -2,6 +2,7 @@ use proc_macro::TokenStream;
 use quote::quote;
 use syn::{DeriveInput, parse_macro_input};
 
+mod query_data;
 mod system_input;
 mod system_param;
 
@@ -155,6 +156,13 @@ pub fn derive_system_param(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(SystemInput)]
 pub fn derive_system_input(input: TokenStream) -> TokenStream {
     system_input::derive(input)
+}
+
+/// Composes supported USF query fields into a named query-data shape.
+#[proc_macro_derive(QueryData, attributes(query_data))]
+pub fn derive_query_data(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    query_data::derive(input).into()
 }
 
 fn derive_label(input: TokenStream, usf_trait: &str) -> TokenStream {

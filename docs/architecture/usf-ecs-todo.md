@@ -32,7 +32,8 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [x] Match Bevy's `SystemInput` associated types and wrapping contract, with USF forms of `In`, `InRef`, `InMut`, `StaticSystemInput`, optional/tuple inputs, and a derive for single-field custom input wrappers.
 - [x] Expose stateful system conversion, input/output piping, output mapping, pre-supplied mutable input, initialization, execution, and read-only execution through USF-facing traits and `WorldMut`/`WorldRef`.
 - [ ] Add `with_input_from`, `FromInput` conversion authoring, and configurable query-builder helpers for custom `SystemParam` fields.
-- [ ] Remove backend-associated types from the public `QueryData`/`MutableQueryData` extension surface or provide a USF derive that generates custom query-data mappings without requiring content to name backend traits. Built-in reference query shapes work today; custom implementations still encounter hidden backend-associated types.
+- [x] Derive named query views by composing supported USF query fields. `#[derive(QueryData)]` emits the read mapping, and `#[query_data(mutable)]` also emits mutable item mapping; content does not name backend traits.
+- [ ] Remove backend-associated types from the public `QueryData`/`MutableQueryData` extension surface. The derive handles composition only; custom fetch/access semantics still encounter hidden backend-associated types.
 - [ ] Audit every public trait, generic bound, associated type, derive expansion, and rustdoc signature for backend types. Keep necessary backend bridges private or explicitly hidden and prove content can use the mechanism without a Bevy path.
 - [ ] Keep the distinction explicit: Bevy is the chosen substrate; no promise of swapping engines is being made.
 
@@ -98,7 +99,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 ### Content example and coverage record
 
 - [x] Keep a compact executable example demonstrating the current authoring surface, including direct payload bundles/resources and Bevy-shaped built-in query data.
-- [ ] Expand the example only when a newly supported mechanism materially changes the authored content shape; keep it small enough to read as authored content.
+- [x] Show a named mutable query view in the compact example; it replaces the previous tuple query for the same position/velocity update.
 - [ ] For each open item above, either implement it, close it with a concrete backend-private rationale, or record the specific unmet content use case. Do not equate feature forwarding or successful compilation with API coverage.
 - [ ] Re-run scoped formatting, compilation, docs, and the example after each coherent batch; avoid adding tests unless a specific invariant warrants one.
 - [ ] Keep this checklist and `usf-ecs-bevy-surface.md` synchronized with the actual public API.

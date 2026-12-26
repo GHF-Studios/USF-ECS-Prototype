@@ -38,6 +38,14 @@ mod definitions {
     pub(super) struct Spawned(pub(super) Option<Entity>);
 }
 
+#[derive(QueryData)]
+#[query_data(mutable)]
+#[allow(dead_code)] // The fields declare query access; runtime items are generated separately.
+struct BodyMotion {
+    position: &'static mut definitions::Position,
+    velocity: &'static definitions::Velocity,
+}
+
 fn position_added(mut world: DeferredWorld<'_>, _context: ComponentHookContext) {
     if let Some(mut count) = world.get_resource_mut::<definitions::HookAdds>() {
         count.0 += 1;
@@ -172,19 +180,13 @@ fn setup(mut commands: Commands, mut spawned: ResMut<definitions::Spawned>) {
 }
 
 fn advance(
-    mut bodies: Query<
-        (
-            &'static mut definitions::Position,
-            &'static definitions::Velocity,
-        ),
-        With<definitions::Velocity>,
-    >,
+    mut bodies: Query<BodyMotion, With<definitions::Velocity>>,
     mut ticks: ResMut<definitions::TickCount>,
     mut messages: MessageWriter<definitions::Step>,
     mut commands: Commands,
 ) {
-    for (mut position, velocity) in bodies.iter_mut() {
-        position.0 += velocity.0;
+    for mut body in bodies.iter_mut() {
+        body.position.0 += body.velocity.0;
     }
     ticks.0 += 1;
     messages.write(definitions::Step(ticks.0));
