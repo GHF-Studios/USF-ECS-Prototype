@@ -63,6 +63,8 @@ error-handling facilities are also not represented yet.
 The inventory in
 [`docs/architecture/usf-ecs-bevy-surface.md`](docs/architecture/usf-ecs-bevy-surface.md)
 tracks each family and its current status.
+The actionable checklist is in
+[`docs/architecture/usf-ecs-todo.md`](docs/architecture/usf-ecs-todo.md).
 
 ## Local validation
 

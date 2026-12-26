@@ -1,5 +1,8 @@
 # USF ECS and App Surface
 
+For the current implementation checklist, see
+[`usf-ecs-todo.md`](usf-ecs-todo.md).
+
 ## Boundary promise
 
 Content uses USF-owned names, traits, derives, types, and functions only. `usf-ecs` and `usf-app` privately implement that surface with the pinned Bevy 0.20.1 crates. Neither crate publicly re-exports a Bevy type, trait, macro, module, or crate. A few USF traits carry hidden backend-associated types or blanket implementations so Rust can type-check generic system and query composition; downstream code does not need to name those types or depend on Bevy directly. The boundary is maintained against this exact backend version and reviewed when the pin changes.
