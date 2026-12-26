@@ -38,6 +38,12 @@ fn enabled() -> bool {
     true
 }
 fn conditional_noop() {}
+fn inspect_conflicting_access(
+    mut accesses: ParamSet<'_, '_, Query<definitions::Position>, QueryMut<definitions::Position>>,
+) {
+    let _read_count = accesses.p0().len();
+    let _mutable_count = accesses.p1().len();
+}
 fn observe_removed(mut removed: RemovedComponents<definitions::Position>) {
     let _removed_count = removed.read().count();
 }
@@ -51,11 +57,21 @@ fn setup(mut commands: Commands, mut spawned: ResourceMut<definitions::Spawned>)
         position: definitions::Position(10.0),
         velocity: definitions::Velocity(1.0),
     }));
+    commands.spawn_batch([
+        (
+            Component::new(definitions::Position(20.0)),
+            Component::new(definitions::Velocity(0.0)),
+        ),
+        (
+            Component::new(definitions::Position(30.0)),
+            Component::new(definitions::Velocity(0.0)),
+        ),
+    ]);
 }
 
 fn advance(
     mut bodies: QueryMut<
-        (definitions::Position, definitions::Velocity),
+        (Write<definitions::Position>, Read<definitions::Velocity>),
         TableStorage,
         With<definitions::Velocity>,
     >,
@@ -108,6 +124,7 @@ impl Plugin for Content {
             .add_observer::<definitions::Pulse, _>(observe_pulse)
             .add_systems(Schedule::Startup, setup)
             .add_systems(Schedule::Update, (advance, observe))
+            .add_systems(Schedule::Update, inspect_conflicting_access)
             .add_systems(Schedule::Update, tick_thread_affine)
             .add_systems(Schedule::Update, observe_removed)
             .add_systems_if(Schedule::Update, conditional_noop, enabled)
@@ -140,9 +157,59 @@ fn main() {
         Component::new(definitions::Position(0.0)),
         Component::new(definitions::Velocity(0.5)),
     ));
+    let batch = app
+        .world_mut()
+        .spawn_batch([
+            Component::new(definitions::Position(-1.0)),
+            Component::new(definitions::Position(1.0)),
+        ])
+        .count();
+    assert_eq!(batch, 2);
+    let derived_batch = app
+        .world_mut()
+        .spawn_batch([
+            definitions::Body {
+                position: definitions::Position(40.0),
+                velocity: definitions::Velocity(0.0),
+            },
+            definitions::Body {
+                position: definitions::Position(50.0),
+                velocity: definitions::Velocity(0.0),
+            },
+        ])
+        .count();
+    assert_eq!(derived_batch, 2);
+    let parent = app.world_mut().spawn_empty();
+    let child = app.world_mut().spawn_empty();
+    assert!(app.world_mut().add_child(parent, child));
+    assert_eq!(app.world().parent_of(child), Some(parent));
+    assert_eq!(app.world().children_of(parent).collect::<Vec<_>>(), [child]);
     app.update();
     app.update();
     app.run_schedule(ManualSchedule);
+    let mut world = app.world_mut();
+    let mut manual_state = SystemState::<ResourceMut<definitions::ManualCount>>::new(&mut world);
+    {
+        let mut count = manual_state.get_mut(&mut world).unwrap();
+        count.0 += 1;
+    }
+    manual_state.apply(&mut world);
+    let scoped_count = world.resource_scope(
+        |world, mut count: WorldResourceMut<'_, definitions::ManualCount>| {
+            count.0 += 1;
+            world.get_resource_mut::<definitions::Observed>().unwrap().0 = count.0;
+            count.0
+        },
+    );
+    assert_eq!(scoped_count, Some(3));
+    assert_eq!(
+        world.get_resource::<definitions::ManualCount>().unwrap().0,
+        3
+    );
+    let mut positions = QueryState::<definitions::Position>::new(&mut world);
+    let position_count = positions.iter_mut(&mut world).count();
+    assert_eq!(position_count, 8);
+    drop(world);
     assert_eq!(
         app.sub_app_world("observer")
             .unwrap()

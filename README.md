@@ -10,17 +10,30 @@ This repository develops a USF-owned authoring surface over Bevy ECS/App
   USF carriers choose table or sparse storage without making the payload itself
   implement a backend trait.
 - `#[derive(Bundle)]` composes component payloads into a spawn/insert unit.
-- Typed `Query` and `QueryMut` support component tuples, optional values,
-  presence checks, and `With`/`Without`/`Added`/`Changed`/`Or` filters.
+- Typed `Query` and `QueryMut` support component tuples, mixed `Read<T>` /
+  `Write<T>` access, optional values, presence checks, and
+  `With`/`Without`/`Added`/`Changed`/`Or` filters. They
+  also provide unique combinations and parallel visitation without exposing
+  backend query iterators. `QueryState` supports the same authored query data
+  in manual world access.
 - `Resource<T>` and `LocalResource<T>` cover thread-safe and thread-affine
   world state. Both have typed system access; local resources stay on the main
   thread.
 - `Commands` supports deferred entity/component/resource changes, typed
-  messages and events, entity-scoped operations, and authored custom commands.
+  messages and events, entity-scoped operations, batch spawning, and authored
+  custom commands. `WorldMut` has an immediate batch-spawn path as well.
 - `WorldRef`/`WorldMut` and checked `EntityRef`/`EntityMut` provide immediate
   typed world access when a host or authored command already has exclusive
   world access. Entity mutation can insert either the default table component
   or an explicitly selected component carrier.
+- `ParamSet` allows conflicting system accesses to be sequenced explicitly;
+  `SystemState` supports fetching and applying system parameters manually
+  against a USF world view.
+- `WorldMut::resource_scope` provides simultaneous scoped access to a resource
+  and the rest of the world. World cleanup and change-tracker operations are
+  available explicitly.
+- The built-in entity hierarchy supports parent/child attachment, detachment,
+  and read-only relationship inspection through USF entity identities.
 - `RemovedComponents<T>` gives each system an independent removal cursor;
   component and resource mutable access expose added/changed state and an
   explicit `set_changed` operation.
@@ -37,12 +50,12 @@ are easy to review.
 ## Coverage status
 
 This is a broad, working facade, not yet complete parity with every public
-Bevy ECS/App mechanism. Remaining areas include relationship/hierarchy APIs,
-advanced query combinations and parallel iteration, component lifecycle
+Bevy ECS/App mechanism. Remaining areas include authored relationship types,
+advanced query builders and parallel scheduling controls, component lifecycle
 observers beyond removal tracking, reflective/dynamic world operations,
-reusable templates, manual system state/registries, and the complete schedule
-configuration vocabulary. Several app startup/shutdown and error-handling
-facilities are also not represented yet.
+reusable templates, custom system-parameter builders/registries, and the
+complete schedule configuration vocabulary. Several app startup/shutdown and
+error-handling facilities are also not represented yet.
 The inventory in
 [`docs/architecture/usf-ecs-bevy-surface.md`](docs/architecture/usf-ecs-bevy-surface.md)
 tracks each family and its current status.

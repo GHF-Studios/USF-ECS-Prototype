@@ -14,16 +14,16 @@ The goal is mechanism coverage, not copying backend implementation types whose p
 | `resource` | Implemented: shared resources, local resources and typed system access |
 | `entity` | Implemented: opaque identity, round-trip bits and index |
 | `bundle` | Implemented: tuples plus `#[derive(Bundle)]` for authored structs |
-| `query` | Partial: tuples, basic filters, optional/presence data; mixed access and advanced iteration remain open |
-| `commands` | Partial: deferred common mutations, entity-scoped helpers and custom commands; batch/advanced command APIs remain open |
+| `query` | Partial: mixed read/write tuples, common filters, optional/presence data, combinations, manual query state and parallel visitation; builders, contiguous/sorted/many and parallel scheduling controls remain open |
+| `commands` | Partial: deferred common mutations, entity-scoped helpers, batch spawning and custom commands; advanced command APIs remain open |
 | `message` | Partial: typed buffered messages and reader/writer system parameters |
 | `event` | Partial: typed global and targeted triggered events |
 | `observer` | Partial: app-level callbacks for global and targeted authored events; observer conditions and entity-local registration remain open |
-| `relationship` | Open: no USF-owned relationship or hierarchy contract yet |
+| `relationship` | Partial: the built-in parent/child hierarchy supports immediate and deferred attach/detach plus parent/child observation; authored relationship types, traversal and propagation remain open |
 | `change_detection` | Partial: `Added`/`Changed` filters, added/changed accessors, explicit marking and per-system removal cursors; explicit ticks and lifecycle observers remain open |
-| `world` | Partial: typed entity/component/resource access and mutation, checked entity views; dynamic registration and many world operations remain open |
+| `world` | Partial: typed entity/component/resource access and mutation, scoped resource access, tracking windows, cleanup and checked entity views; dynamic registration and many world operations remain open |
 | `schedule` | Partial: standard phases, authored labels/sets, ordering, run conditions and set/condition composition; executors, stepping and full configuration remain open |
-| `system` | Partial: system input, local state and wrapped parameters; manual system state and custom parameter authoring remain open |
+| `system` | Partial: system input, local state, sequenced conflicting parameters and manually fetched system state; custom parameter builders and advanced system control remain open |
 | `reflection` | Open: backend feature forwarding exists, but no USF reflection contract is implemented |
 | `template` | Open: no USF-owned reusable template contract yet |
 | `app` (`usf-app`) | Partial: lifecycle, plugins/groups, runners, exit requests and named sub-apps; extraction and broader app services remain open |

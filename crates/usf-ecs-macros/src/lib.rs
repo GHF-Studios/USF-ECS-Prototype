@@ -50,7 +50,7 @@ pub fn derive_bundle(input: TokenStream) -> TokenStream {
         })
         .unzip();
     let mut generics = input.generics.clone();
-    for ty in field_types {
+    for ty in &field_types {
         generics
             .make_where_clause()
             .predicates
@@ -61,8 +61,23 @@ pub fn derive_bundle(input: TokenStream) -> TokenStream {
         .iter()
         .map(|field| quote!(::usf_ecs::Component::new(self.#field)));
     let bundle = quote!((#(#values,)*));
+    let batch_values = accessors
+        .iter()
+        .map(|field| quote!(::usf_ecs::Component::new(value.#field)));
+    let batch_bundle = quote!((#(#batch_values,)*));
+    let tuple_types = field_types
+        .iter()
+        .map(|ty| quote!(::usf_ecs::Component<#ty>));
+    let tuple_type = quote!((#(#tuple_types,)*));
     let expanded = quote! {
         impl #impl_generics ::usf_ecs::Bundle for #name #type_generics #where_clause {
+            fn spawn_many_into<I>(bundles: I, world: &mut ::usf_ecs::WorldMut<'_>) -> ::std::vec::Vec<::usf_ecs::Entity>
+            where I: ::std::iter::IntoIterator<Item = Self> {
+                <#tuple_type as ::usf_ecs::Bundle>::spawn_many_into(
+                    bundles.into_iter().map(|value| #batch_bundle),
+                    world,
+                )
+            }
             fn spawn_into(self, world: &mut ::usf_ecs::WorldMut<'_>) -> ::usf_ecs::Entity {
                 world.spawn(#bundle)
             }

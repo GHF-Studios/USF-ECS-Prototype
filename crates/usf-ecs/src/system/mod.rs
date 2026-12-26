@@ -6,4 +6,6 @@ mod param;
 /// Backend scheduling and access analysis are implemented by the ECS substrate.
 pub use input::In;
 pub use local::Local;
-pub use param::{ReadOnlySystemParam, StaticSystemParam, SystemParam};
+pub use param::{
+    ParamSet, ReadOnlySystemParam, StaticSystemParam, SystemParam, SystemParamError, SystemState,
+};

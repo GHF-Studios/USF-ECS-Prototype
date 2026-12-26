@@ -24,6 +24,20 @@ impl<'w> WorldRef<'w> {
             .ok()
             .map(|inner| EntityRef { inner })
     }
+    /// Return the parent assigned to an entity in the built-in hierarchy.
+    pub fn parent_of(&self, child: Entity) -> Option<Entity> {
+        self.inner
+            .get::<bevy_ecs::hierarchy::ChildOf>(child.backend())
+            .map(|parent| Entity::from_backend(parent.parent()))
+    }
+    /// Iterate over the children of an entity in the built-in hierarchy.
+    pub fn children_of(&self, parent: Entity) -> impl Iterator<Item = Entity> + '_ {
+        self.inner
+            .get::<bevy_ecs::hierarchy::Children>(parent.backend())
+            .into_iter()
+            .flat_map(|children| children.iter().copied())
+            .map(Entity::from_backend)
+    }
     pub fn entities(&self) -> impl Iterator<Item = Entity> + '_ {
         self.inner
             .iter_entities()
@@ -39,8 +53,14 @@ impl<'w> WorldRef<'w> {
             .get_resource::<Resource<T>>()
             .map(|value| &value.0)
     }
+    pub fn contains_resource<T: Send + Sync + 'static>(&self) -> bool {
+        self.inner.contains_resource::<Resource<T>>()
+    }
     pub fn get_local_resource<T: 'static>(&self) -> Option<&T> {
         self.inner.get_non_send::<T>()
+    }
+    pub fn contains_local_resource<T: 'static>(&self) -> bool {
+        self.inner.get_non_send::<T>().is_some()
     }
 }
 
@@ -55,6 +75,10 @@ impl<'w> WorldMut<'w> {
     }
     pub fn entity_count(&self) -> u32 {
         self.inner.entity_count()
+    }
+    /// Apply queued structural changes that have reached the world command queue.
+    pub fn flush(&mut self) {
+        self.inner.flush();
     }
     pub fn contains_entity(&self, entity: Entity) -> bool {
         self.inner.get_entity(entity.backend()).is_ok()
@@ -76,6 +100,16 @@ impl<'w> WorldMut<'w> {
     pub fn spawn<B: Bundle>(&mut self, bundle: B) -> Entity {
         bundle.spawn_into(self)
     }
+    /// Spawn authored bundles and return their entity identities in spawn
+    /// order. Each bundle is passed through the same USF spawn contract.
+    pub fn spawn_batch<'a, I, B>(&'a mut self, bundles: I) -> impl Iterator<Item = Entity> + 'a
+    where
+        I: IntoIterator<Item = B>,
+        I::IntoIter: 'a,
+        B: Bundle + 'a,
+    {
+        B::spawn_many_into(bundles, self).into_iter()
+    }
     pub fn insert<B: Bundle>(&mut self, entity: Entity, bundle: B) -> bool {
         bundle.insert_into(self, entity)
     }
@@ -96,6 +130,28 @@ impl<'w> WorldMut<'w> {
     }
     pub fn despawn(&mut self, entity: Entity) -> bool {
         self.inner.despawn(entity.backend())
+    }
+    /// Attach an existing entity as a child. Returns false if either identity
+    /// is not present in this world. Despawning a parent also despawns its
+    /// hierarchy descendants, matching the built-in relationship semantics.
+    pub fn add_child(&mut self, parent: Entity, child: Entity) -> bool {
+        if !self.contains_entity(parent) || !self.contains_entity(child) {
+            return false;
+        }
+        self.inner
+            .entity_mut(parent.backend())
+            .add_child(child.backend());
+        true
+    }
+    /// Detach an entity from its parent without despawning it.
+    pub fn detach_child(&mut self, parent: Entity, child: Entity) -> bool {
+        if !self.contains_entity(parent) || !self.contains_entity(child) {
+            return false;
+        }
+        self.inner
+            .entity_mut(parent.backend())
+            .detach_child(child.backend());
+        true
     }
     pub fn trigger<T: Send + Sync + 'static>(&mut self, value: T) {
         self.inner.trigger(Event::new(value));
@@ -121,6 +177,21 @@ impl<'w> WorldMut<'w> {
             .remove_resource::<Resource<T>>()
             .map(Resource::into_inner)
     }
+    pub fn contains_resource<T: Send + Sync + 'static>(&self) -> bool {
+        self.inner.contains_resource::<Resource<T>>()
+    }
+    /// Temporarily lend one resource alongside mutable world access. Returns
+    /// `None` when the resource is absent; the resource is restored when the
+    /// closure returns, including during unwinding.
+    pub fn resource_scope<T: Send + Sync + 'static, R>(
+        &mut self,
+        f: impl FnOnce(&mut WorldMut<'_>, WorldResourceMut<'_, T>) -> R,
+    ) -> Option<R> {
+        self.inner.try_resource_scope(|world, resource| {
+            let mut view = world.usf_view_mut();
+            f(&mut view, WorldResourceMut::new(resource))
+        })
+    }
     pub fn get_resource_mut<T: Send + Sync + 'static>(
         &mut self,
     ) -> Option<WorldResourceMut<'_, T>> {
@@ -141,6 +212,23 @@ impl<'w> WorldMut<'w> {
     }
     pub fn remove_local_resource<T: 'static>(&mut self) -> Option<T> {
         self.inner.remove_non_send::<T>()
+    }
+    pub fn contains_local_resource<T: 'static>(&self) -> bool {
+        self.inner.get_non_send::<T>().is_some()
+    }
+    /// Reset component change and removal tracking. Callers must do this only
+    /// after every observer of the current tracking window has run.
+    pub fn clear_trackers(&mut self) {
+        self.inner.clear_trackers();
+    }
+    pub fn clear_entities(&mut self) {
+        self.inner.clear_entities();
+    }
+    pub fn clear_resources(&mut self) {
+        self.inner.clear_resources();
+    }
+    pub fn clear_all(&mut self) {
+        self.inner.clear_all();
     }
 }
 
@@ -194,6 +282,14 @@ impl EntityMut<'_> {
         self.inner
             .take::<Component<T, S>>()
             .map(Component::into_inner)
+    }
+    pub fn add_child(&mut self, child: Entity) -> &mut Self {
+        self.inner.add_child(child.backend());
+        self
+    }
+    pub fn detach_child(&mut self, child: Entity) -> &mut Self {
+        self.inner.detach_child(child.backend());
+        self
     }
     pub fn despawn(self) {
         self.inner.despawn();

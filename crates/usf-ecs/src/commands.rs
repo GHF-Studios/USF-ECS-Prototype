@@ -25,6 +25,13 @@ impl<C: Command> bevy_ecs::system::Command for BackendCommand<C> {
     }
 }
 
+struct SpawnBatch<B>(Vec<B>);
+impl<B: Bundle + Send + 'static> Command for SpawnBatch<B> {
+    fn apply(self, world: &mut WorldMut<'_>) {
+        world.spawn_batch(self.0).count();
+    }
+}
+
 /// Deferred structural changes available inside systems.
 #[derive(bevy_ecs::system::SystemParam)]
 pub struct Commands<'w, 's> {
@@ -37,11 +44,32 @@ impl<'w, 's> Commands<'w, 's> {
     pub fn spawn<B: Bundle>(&mut self, bundle: B) -> Entity {
         bundle.command_spawn(self)
     }
+    /// Queue authored bundles for deferred spawning, in iteration order.
+    pub fn spawn_batch<I, B>(&mut self, bundles: I)
+    where
+        I: IntoIterator<Item = B>,
+        B: Bundle + Send + 'static,
+    {
+        self.queue(SpawnBatch(bundles.into_iter().collect()));
+    }
     pub fn insert<B: Bundle>(&mut self, entity: Entity, bundle: B) {
         bundle.command_insert(self, entity);
     }
     pub fn despawn(&mut self, entity: Entity) {
         self.inner.entity(entity.backend()).despawn();
+    }
+    /// Queue a parent-child relationship; the target entity becomes parent.
+    pub fn add_child(&mut self, parent: Entity, child: Entity) {
+        self.inner
+            .entity(parent.backend())
+            .add_child(child.backend());
+    }
+    /// Queue removal of a parent-child relationship without despawning either
+    /// entity.
+    pub fn detach_child(&mut self, parent: Entity, child: Entity) {
+        self.inner
+            .entity(parent.backend())
+            .detach_child(child.backend());
     }
     /// Queue a global event. Observers run when the command queue is applied.
     pub fn trigger<T: Send + Sync + 'static>(&mut self, value: T) {
@@ -103,6 +131,12 @@ impl EntityCommands<'_, '_, '_> {
     }
     pub fn despawn(&mut self) {
         self.commands.despawn(self.entity);
+    }
+    pub fn add_child(&mut self, child: Entity) {
+        self.commands.add_child(self.entity, child);
+    }
+    pub fn detach_child(&mut self, child: Entity) {
+        self.commands.detach_child(self.entity, child);
     }
     pub fn trigger<T: Send + Sync + 'static>(&mut self, value: T) {
         self.commands.trigger_for(self.entity, value);

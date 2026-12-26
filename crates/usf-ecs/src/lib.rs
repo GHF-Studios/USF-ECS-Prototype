@@ -11,6 +11,7 @@ mod entity;
 mod event;
 mod message;
 mod query;
+mod query_state;
 mod resource;
 mod schedule;
 mod system;
@@ -26,9 +27,10 @@ pub use entity::Entity;
 pub use event::{EntityEvent, Event};
 pub use message::{Message, MessageReader, MessageWriter};
 pub use query::{
-    Added, Changed, Has, Maybe, Or, Query, QueryCardinalityError, QueryFilter, QueryMut,
-    ReadQueryData, With, Without, WriteQueryData,
+    Added, Changed, Has, Maybe, Or, Query, QueryCardinalityError, QueryCombinationsMut,
+    QueryFilter, QueryMut, Read, ReadQueryData, With, Without, Write, WriteQueryData,
 };
+pub use query_state::QueryState;
 pub use resource::{
     LocalResourceMut, LocalResourceRef, Resource, ResourceMut, ResourceRef, WorldLocalResourceMut,
     WorldResourceMut,
@@ -36,7 +38,10 @@ pub use resource::{
 #[doc(hidden)]
 pub use schedule::{BackendScheduleLabel, BackendSystemSet};
 pub use schedule::{ScheduleLabel, SystemSet};
-pub use system::{In, Local, ReadOnlySystemParam, StaticSystemParam, SystemParam};
+pub use system::{
+    In, Local, ParamSet, ReadOnlySystemParam, StaticSystemParam, SystemParam, SystemParamError,
+    SystemState,
+};
 pub use usf_ecs_macros::{Bundle, Component, ScheduleLabel, SystemSet};
 #[doc(hidden)]
 pub use world::BackendWorldExt;
@@ -50,10 +55,11 @@ pub mod prelude {
     pub use crate::{
         Added, Bundle, Changed, Command, Commands, Component, ComponentMut, ComponentType, Entity,
         EntityCommands, EntityEvent, EntityMut, EntityRef, Event, Has, In, Local, LocalResourceMut,
-        LocalResourceRef, Maybe, Message, MessageReader, MessageWriter, Or, Query,
-        QueryCardinalityError, QueryFilter, QueryMut, ReadOnlySystemParam, ReadQueryData,
-        RemovedComponents, Resource, ResourceMut, ResourceRef, ScheduleLabel, SparseStorage,
-        StaticSystemParam, Storage, StorageKind, SystemParam, SystemSet, TableStorage, With,
-        Without, WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut, WriteQueryData,
+        LocalResourceRef, Maybe, Message, MessageReader, MessageWriter, Or, ParamSet, Query,
+        QueryCardinalityError, QueryCombinationsMut, QueryFilter, QueryMut, QueryState, Read,
+        ReadOnlySystemParam, ReadQueryData, RemovedComponents, Resource, ResourceMut, ResourceRef,
+        ScheduleLabel, SparseStorage, StaticSystemParam, Storage, StorageKind, SystemParam,
+        SystemParamError, SystemSet, SystemState, TableStorage, With, Without,
+        WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut, Write, WriteQueryData,
     };
 }
