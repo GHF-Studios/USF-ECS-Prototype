@@ -81,7 +81,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [x] Support fluent system and set configuration for strict, deferred-ignoring, and weak before/after ordering, ambiguity allowances, shared run conditions, and distributive run conditions.
 - [x] Add Bevy-shaped boolean run-condition composition (`and_then`, eager/short-circuiting AND/OR/NAND/NOR, XOR/XNOR), negation, and changed-result conditions. Common component-presence/removal conditions cover both table and sparse storage.
 - [ ] Expose supported schedule graph diagnostics and execution-order inspection through USF-owned output types.
-- [ ] Cover fixed-update timing and schedule lifecycle/control in `usf-app` without leaking backend labels or schedule objects.
+- [x] Document fixed-update timing and direct schedule execution in `usf-app` without leaking backend labels or schedule objects. `App::update` runs the main schedule once, whose fixed loop can run `FixedUpdate` zero or more times; direct `run_schedule(FixedUpdate)` runs exactly once outside that accumulator. Sub-app update and direct schedule execution are distinguished too.
 
 ### World and app facilities
 

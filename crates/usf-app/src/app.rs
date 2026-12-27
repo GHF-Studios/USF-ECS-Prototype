@@ -127,6 +127,9 @@ impl App {
         self
     }
 
+    /// Run this schedule directly once, outside the app's main schedule flow.
+    /// Calling this with `FixedUpdate` runs it exactly once and bypasses the
+    /// fixed-update accumulator and loop.
     pub fn run_schedule<L: ScheduleTarget>(&mut self, label: L) {
         label.run_app(self);
     }
@@ -208,7 +211,9 @@ impl App {
         self.inner.world_mut().usf_view_mut()
     }
 
-    /// Run one app update. This executes the configured main schedule once.
+    /// Run the app's configured main schedule once. Its fixed-update loop may
+    /// execute `FixedUpdate` zero, one, or several times according to elapsed
+    /// time; this method does not mean one fixed simulation step.
     pub fn update(&mut self) {
         assert!(
             self.finish(),
@@ -217,6 +222,9 @@ impl App {
         self.inner.update();
     }
 
+    /// Run one main schedule when plugins are ready, returning whether it ran.
+    /// The fixed-update loop inside it may execute `FixedUpdate` zero or more
+    /// times according to elapsed time.
     pub fn try_update(&mut self) -> bool {
         if !self.finish() {
             return false;

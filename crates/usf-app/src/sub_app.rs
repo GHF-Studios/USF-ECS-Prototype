@@ -92,11 +92,15 @@ impl SubApp {
         self
     }
 
-    /// Run the configured schedule and clear change-detection trackers.
+    /// Run the configured update schedule once and clear change-detection
+    /// trackers. This bypasses the parent app's extraction/update traversal.
     pub fn update(&mut self) {
         self.inner.update();
     }
 
+    /// Run this schedule directly once, outside the parent's update traversal.
+    /// Calling this with `FixedUpdate` runs it exactly once and bypasses the
+    /// fixed-update accumulator and loop.
     pub fn run_schedule<L: ScheduleTarget>(&mut self, label: L) {
         label.run_sub_app(self);
     }
