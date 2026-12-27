@@ -9,6 +9,10 @@ Ordinary built-in content uses USF-owned names, traits, derives, types, and func
 
 The goal is mechanism coverage, not copying backend implementation types whose purpose is internal bookkeeping. The inventory below names the public mechanism families to design against. It is not a claim that every family is implemented yet; the status table distinguishes working coverage from open areas so omissions stay visible.
 
+### Entity clone and remap contract
+
+`WorldMut::clone_entity` clones one live entity into the same world. A payload component is skipped by default unless its `ComponentType::CLONE_BEHAVIOR` opts into a supported policy; `#[component(clone_behavior = "clone")]` delegates to that payload's `Clone` implementation. Entity references are never guessed from arbitrary payload data: component authors mark fields with `#[entities]`, and the field type must implement `MapEntities`. The clone operation maps the source entity to its new identity before writing cloned component payloads, so marked self-references point to the clone. Other references are preserved unless the same mapper already knows their destination. This contract does not promise cloning an entity graph or remapping between worlds.
+
 ## Authoring concepts and ownership
 
 ### Derived query-data invariant
@@ -19,7 +23,7 @@ The goal is mechanism coverage, not copying backend implementation types whose p
 | --- | --- |
 | `component` | Partial: explicit payload marker, storage selection, typed carrier, lifecycle hooks, Bevy-style required-component registration with default or authored constructors, and typed registration-state inspection; hook/configuration inspection and reflection remain open |
 | `resource` | Implemented baseline: shared and local resources, typed system access, direct insertion, and default or world-dependent closure initialization that preserves existing values; optional `FromWorld` trait parity is not provided |
-| `entity` | Implemented: opaque identity, round-trip bits and index, plus a unique entity collection for safe targeted query visits |
+| `entity` | Partial: opaque identity, round-trip bits and index, unique entity collection for safe targeted query visits, entity maps/remappers and explicit field mapping; same-world single-entity cloning is available, while linked graphs, cross-world mapping and reserved identities remain open |
 | `bundle` | Partial: direct component payloads and tuples, explicit carrier tuples, plus `#[derive(Bundle)]` for authored structs |
 | `query` | Partial: Bevy-shaped reference data and filters, `AnyOf`, optional/presence data, exact-one/nonempty parameters, derived named query views over supported fields, combinations, structured entity errors, fixed-size many-fetches, duplicate-safe many cursors and unique-many visits through `UniqueEntities`, read-only/mutable persistent query state with explicit archetype refresh, shared-borrow manual iteration and lookup for read-only state, and parallel whole-query visitation; custom fetch/access authoring, builders, contiguous/sorted and parallel targeted scheduling controls remain open |
 | `commands` | Partial: deferred common mutations, checked deferred entity lookup, chainable entity-scoped spawn helpers, batch spawning/insertion/removal and custom commands; deferred batch handles and advanced command APIs remain open |

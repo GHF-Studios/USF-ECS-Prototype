@@ -6,6 +6,7 @@ use core::{
 
 /// A Rust data type that can be stored as a USF component.
 pub trait ComponentType: Send + Sync + 'static {
+    const CLONE_BEHAVIOR: PayloadCloneBehavior = PayloadCloneBehavior::Default;
     const ON_ADD: Option<ComponentHook> = None;
     const ON_INSERT: Option<ComponentHook> = None;
     const ON_DISCARD: Option<ComponentHook> = None;
@@ -17,6 +18,53 @@ pub trait ComponentType: Send + Sync + 'static {
     fn register_required_components<S: Storage>(
         _builder: &mut RequiredComponentsBuilder<'_, '_, '_>,
     ) {
+    }
+
+    /// Clone this payload when `CLONE_BEHAVIOR` is `Clone`.
+    #[doc(hidden)]
+    fn clone_payload(_value: &Self) -> Option<Self>
+    where
+        Self: Sized,
+    {
+        None
+    }
+
+    /// Remap entity references explicitly marked by the component derive.
+    #[doc(hidden)]
+    fn map_entities<M: crate::EntityMapper>(&mut self, _mapper: &mut M) {}
+}
+
+/// Clone policy selected by a component payload's derive metadata.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PayloadCloneBehavior {
+    /// Leave cloning to reflection or the world's configured default handler.
+    #[default]
+    Default,
+    /// Do not clone the payload.
+    Ignore,
+    /// Clone through the payload's `Clone` implementation.
+    Clone,
+}
+
+struct EntityMapperAdapter<'a, M>(&'a mut M);
+impl<M: bevy_ecs::entity::EntityMapper> crate::EntityMapper for EntityMapperAdapter<'_, M> {
+    fn get_mapped(&mut self, source: crate::Entity) -> crate::Entity {
+        crate::Entity::from_backend(self.0.get_mapped(source.backend()))
+    }
+
+    fn set_mapped(&mut self, source: crate::Entity, target: crate::Entity) {
+        self.0.set_mapped(source.backend(), target.backend());
+    }
+}
+
+fn clone_component_payload<T: ComponentType, S: Storage>(
+    source: &bevy_ecs::entity::SourceComponent,
+    context: &mut bevy_ecs::entity::ComponentCloneCtx,
+) {
+    if let Some(component) = source.read::<Component<T, S>>() {
+        if let Some(value) = T::clone_payload(component.as_inner()) {
+            context.write_target_component(Component::<T, S>::with_storage(value));
+        }
     }
 }
 
@@ -124,6 +172,20 @@ impl<T: ComponentType, S: Storage> bevy_ecs::component::Component for Component<
         StorageKind::Sparse => bevy_ecs::component::StorageType::SparseSet,
     };
     type Mutability = bevy_ecs::component::Mutable;
+
+    fn clone_behavior() -> bevy_ecs::component::ComponentCloneBehavior {
+        match T::CLONE_BEHAVIOR {
+            PayloadCloneBehavior::Default => bevy_ecs::component::ComponentCloneBehavior::Default,
+            PayloadCloneBehavior::Ignore => bevy_ecs::component::ComponentCloneBehavior::Ignore,
+            PayloadCloneBehavior::Clone => {
+                bevy_ecs::component::ComponentCloneBehavior::Custom(clone_component_payload::<T, S>)
+            }
+        }
+    }
+
+    fn map_entities<E: bevy_ecs::entity::EntityMapper>(this: &mut Self, mapper: &mut E) {
+        T::map_entities(&mut this.0, &mut EntityMapperAdapter(mapper));
+    }
 
     fn on_add() -> Option<bevy_ecs::lifecycle::ComponentHook> {
         <AddHook as HookKind<T>>::HOOK.map(|_| invoke_component_hook::<T, AddHook> as _)

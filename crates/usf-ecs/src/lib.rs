@@ -25,10 +25,10 @@ pub use change_detection::{
 };
 pub use commands::{BackendCommandsExt, Command, Commands, EntityCommands};
 pub use component::{
-    Component, ComponentHook, ComponentMut, ComponentType, RequiredComponentsBuilder,
-    SparseStorage, Storage, StorageKind, TableStorage,
+    Component, ComponentHook, ComponentMut, ComponentType, PayloadCloneBehavior,
+    RequiredComponentsBuilder, SparseStorage, Storage, StorageKind, TableStorage,
 };
-pub use entity::{Entity, UniqueEntities};
+pub use entity::{Entity, EntityMap, EntityMapper, MapEntities, UniqueEntities};
 pub use event::{EntityEvent, Event};
 pub use message::{Message, MessageId, MessageReader, MessageWriter};
 pub use query::{
@@ -51,7 +51,9 @@ pub use system::{
     SystemInput, SystemParam, SystemParamBuilder, SystemParamError, SystemState, SystemStateFlags,
 };
 pub use usf_ecs_macros::SystemParam;
-pub use usf_ecs_macros::{Bundle, Component, QueryData, ScheduleLabel, SystemInput, SystemSet};
+pub use usf_ecs_macros::{
+    Bundle, Component, MapEntities, QueryData, ScheduleLabel, SystemInput, SystemSet,
+};
 /// Implementation paths used by USF derives. Authored content should use the
 /// public USF names and does not need to name these backend items.
 #[doc(hidden)]
@@ -78,16 +80,17 @@ pub mod prelude {
     pub use crate::{
         Added, AnyOf, Bundle, ChangeTick, Changed, CheckChangeTicks, Command, Commands, Component,
         ComponentHook, ComponentHookContext, ComponentMut, ComponentType, DeferredWorld, Entity,
-        EntityCommands, EntityEvent, EntityMut, EntityNotSpawned, EntityRef, Event, Has, In, InMut,
-        InRef, IntoSystem, Local, LocalResourceMut, LocalResourceRef, LocalState, LogLevel,
-        Message, MessageId, MessageReader, MessageWriter, Mut, MutableQueryData, NonSend,
-        NonSendMut, Or, ParamBuilder, ParamSet, Populated, Query, QueryCardinalityError,
-        QueryCombinationsMut, QueryData, QueryEntityError, QueryFilter, QueryManyMut, QueryState,
-        ReadOnlySystem, ReadOnlySystemParam, ReadQueryState, Ref, RemovedComponents, Res, ResMut,
-        Resource, ResourceMut, ResourceRef, ScheduleBuildSettings, ScheduleLabel, Single,
-        SparseStorage, StaticSystemInput, StaticSystemParam, Storage, StorageKind, System,
-        SystemFlags, SystemIn, SystemInput, SystemParam, SystemParamBuilder, SystemParamError,
-        SystemSet, SystemState, SystemStateFlags, TableStorage, UniqueEntities, With, Without,
-        WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut,
+        EntityCommands, EntityEvent, EntityMap, EntityMapper, EntityMut, EntityNotSpawned,
+        EntityRef, Event, Has, In, InMut, InRef, IntoSystem, Local, LocalResourceMut,
+        LocalResourceRef, LocalState, LogLevel, MapEntities, Message, MessageId, MessageReader,
+        MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut, Or, ParamBuilder, ParamSet,
+        PayloadCloneBehavior, Populated, Query, QueryCardinalityError, QueryCombinationsMut,
+        QueryData, QueryEntityError, QueryFilter, QueryManyMut, QueryState, ReadOnlySystem,
+        ReadOnlySystemParam, ReadQueryState, Ref, RemovedComponents, Res, ResMut, Resource,
+        ResourceMut, ResourceRef, ScheduleBuildSettings, ScheduleLabel, Single, SparseStorage,
+        StaticSystemInput, StaticSystemParam, Storage, StorageKind, System, SystemFlags, SystemIn,
+        SystemInput, SystemParam, SystemParamBuilder, SystemParamError, SystemSet, SystemState,
+        SystemStateFlags, TableStorage, UniqueEntities, With, Without, WorldLocalResourceMut,
+        WorldMut, WorldRef, WorldResourceMut,
     };
 }

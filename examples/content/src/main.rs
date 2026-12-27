@@ -20,6 +20,12 @@ mod definitions {
     pub(super) struct Primary;
     #[derive(usf_ecs::Component)]
     pub(super) struct BatchMarker;
+    #[derive(Clone, usf_ecs::Component)]
+    #[component(clone_behavior = "clone")]
+    pub(super) struct EntityReferences {
+        #[entities]
+        pub(super) targets: Vec<Entity>,
+    }
     #[derive(usf_ecs::Component)]
     pub(super) struct SparseMarker;
     #[derive(usf_ecs::Component, Default)]
@@ -402,6 +408,24 @@ fn main() {
         .spawn_batch([definitions::Position(-1.0), definitions::Position(1.0)])
         .count();
     assert_eq!(batch, 2);
+    {
+        let mut world = app.world_mut();
+        let source = world.spawn_empty().id();
+        world.insert(
+            source,
+            Component::new(definitions::EntityReferences {
+                targets: vec![source],
+            }),
+        );
+        let clone = world.clone_entity(source).unwrap();
+        assert_eq!(
+            world
+                .get::<definitions::EntityReferences, TableStorage>(clone)
+                .unwrap()
+                .targets,
+            vec![clone]
+        );
+    }
     assert!(app.world_mut().insert(entity, definitions::Primary));
     let derived_batch = app
         .world_mut()

@@ -2,6 +2,94 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Entity(bevy_ecs::entity::Entity);
 
+/// A lookup from identities in one entity set to their corresponding
+/// identities in another. Unmapped entities remain unchanged.
+#[derive(Debug, Clone, Default)]
+pub struct EntityMap(std::collections::HashMap<Entity, Entity>);
+
+impl EntityMap {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn insert(&mut self, source: Entity, target: Entity) -> Option<Entity> {
+        self.0.insert(source, target)
+    }
+
+    pub fn get(&self, source: Entity) -> Option<Entity> {
+        self.0.get(&source).copied()
+    }
+
+    pub fn map(&self, source: Entity) -> Entity {
+        self.get(source).unwrap_or(source)
+    }
+
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+/// Supplies entity remapping to content-authored data.
+pub trait EntityMapper {
+    fn get_mapped(&mut self, source: Entity) -> Entity;
+    fn set_mapped(&mut self, source: Entity, target: Entity);
+}
+
+impl EntityMapper for EntityMap {
+    fn get_mapped(&mut self, source: Entity) -> Entity {
+        self.map(source)
+    }
+
+    fn set_mapped(&mut self, source: Entity, target: Entity) {
+        self.insert(source, target);
+    }
+}
+
+/// Updates entity references held by an authored value.
+pub trait MapEntities {
+    fn map_entities<M: EntityMapper>(&mut self, mapper: &mut M);
+}
+
+impl MapEntities for Entity {
+    fn map_entities<M: EntityMapper>(&mut self, mapper: &mut M) {
+        *self = mapper.get_mapped(*self);
+    }
+}
+
+impl<T: MapEntities> MapEntities for Option<T> {
+    fn map_entities<M: EntityMapper>(&mut self, mapper: &mut M) {
+        if let Some(value) = self {
+            value.map_entities(mapper);
+        }
+    }
+}
+
+impl<T: MapEntities> MapEntities for Vec<T> {
+    fn map_entities<M: EntityMapper>(&mut self, mapper: &mut M) {
+        for value in self {
+            value.map_entities(mapper);
+        }
+    }
+}
+
+impl<T: MapEntities, const N: usize> MapEntities for [T; N] {
+    fn map_entities<M: EntityMapper>(&mut self, mapper: &mut M) {
+        for value in self {
+            value.map_entities(mapper);
+        }
+    }
+}
+
+impl<T: MapEntities> MapEntities for Box<T> {
+    fn map_entities<M: EntityMapper>(&mut self, mapper: &mut M) {
+        (**self).map_entities(mapper);
+    }
+}
+
 /// A collection of entity identities with duplicates removed.
 ///
 /// Iteration follows entity ordering, not insertion order. Use this when a

@@ -199,6 +199,19 @@ impl<'w> WorldMut<'w> {
             inner: self.inner.spawn_empty(),
         }
     }
+    /// Clone the source entity's cloneable components into a newly spawned
+    /// entity. Payloads opt into `Clone` with component derive metadata;
+    /// marked entity references are remapped from source to the new identity.
+    pub fn clone_entity(&mut self, source: Entity) -> Result<Entity, EntityNotSpawned> {
+        if !self.contains_entity(source) {
+            return Err(EntityNotSpawned::new(source));
+        }
+        let target = self.spawn_empty().id();
+        bevy_ecs::entity::EntityCloner::build_opt_out(self.inner)
+            .clone_entity(source.backend(), target.backend());
+        self.inner.flush();
+        Ok(target)
+    }
     pub fn get<T: ComponentType, S: Storage>(&self, entity: Entity) -> Option<&T> {
         self.inner
             .get::<Component<T, S>>(entity.backend())

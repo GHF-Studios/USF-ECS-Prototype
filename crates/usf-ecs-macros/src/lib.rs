@@ -8,12 +8,14 @@ mod system_param;
 
 /// Marks authored Rust data as a component payload accepted by USF queries.
 /// The stored ECS component remains a USF-owned carrier.
-#[proc_macro_derive(Component, attributes(component, require))]
+#[proc_macro_derive(Component, attributes(component, require, entities))]
 pub fn derive_component(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     let name = &input.ident;
     let mut hooks = std::collections::BTreeMap::<String, syn::Path>::new();
     let mut required = Vec::<(syn::Type, Option<syn::Expr>)>::new();
+    let mut clone_behavior = quote!(::usf_ecs::PayloadCloneBehavior::Default);
+    let mut clone_payload_enabled = false;
     for attribute in input
         .attrs
         .iter()
@@ -23,6 +25,24 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
             let Some(name) = meta.path.get_ident().map(ToString::to_string) else {
                 return Err(meta.error("component hook name must be an identifier"));
             };
+            if name == "clone_behavior" {
+                let behavior = meta.value()?.parse::<syn::LitStr>()?;
+                clone_behavior = match behavior.value().as_str() {
+                    "default" => quote!(::usf_ecs::PayloadCloneBehavior::Default),
+                    "ignore" => quote!(::usf_ecs::PayloadCloneBehavior::Ignore),
+                    "clone" => {
+                        clone_payload_enabled = true;
+                        quote!(::usf_ecs::PayloadCloneBehavior::Clone)
+                    }
+                    _ => {
+                        return Err(syn::Error::new_spanned(
+                            behavior,
+                            "expected \"default\", \"ignore\", or \"clone\"",
+                        ));
+                    }
+                };
+                return Ok(());
+            }
             let path: syn::Path = meta.value()?.parse()?;
             if !matches!(
                 name.as_str(),
@@ -65,6 +85,48 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
         .make_where_clause()
         .predicates
         .push(syn::parse_quote!(#name #type_generics: Send + Sync + 'static));
+    let mapped_members: Vec<_> = match &input.data {
+        syn::Data::Struct(data) => data
+            .fields
+            .iter()
+            .enumerate()
+            .filter(|(_, field)| {
+                field
+                    .attrs
+                    .iter()
+                    .any(|attribute| attribute.path().is_ident("entities"))
+            })
+            .map(|(index, field)| {
+                let ty = &field.ty;
+                generics
+                    .make_where_clause()
+                    .predicates
+                    .push(syn::parse_quote!(#ty: ::usf_ecs::MapEntities));
+                field
+                    .ident
+                    .clone()
+                    .map(syn::Member::Named)
+                    .unwrap_or_else(|| syn::Member::Unnamed(syn::Index::from(index)))
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let clone_payload = if clone_payload_enabled {
+        generics
+            .make_where_clause()
+            .predicates
+            .push(syn::parse_quote!(#name #type_generics: ::core::clone::Clone));
+        quote! {
+            fn clone_payload(value: &Self) -> Option<Self> {
+                Some(value.clone())
+            }
+        }
+    } else {
+        quote!()
+    };
+    let map_entities = mapped_members
+        .iter()
+        .map(|member| quote!(::usf_ecs::MapEntities::map_entities(&mut self.#member, mapper);));
     for (required_type, constructor) in &required {
         if constructor.is_some() {
             generics.make_where_clause().predicates.push(
@@ -96,11 +158,62 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
             });
     let expanded = quote! {
         impl #impl_generics ::usf_ecs::ComponentType for #name #type_generics #where_clause {
+            const CLONE_BEHAVIOR: ::usf_ecs::PayloadCloneBehavior = #clone_behavior;
             #(#hook_constants)*
+            #clone_payload
+            fn map_entities<__UsfMapper: ::usf_ecs::EntityMapper>(
+                &mut self,
+                mapper: &mut __UsfMapper,
+            ) {
+                #(#map_entities)*
+            }
             fn register_required_components<__UsfStorage: ::usf_ecs::Storage>(
                 builder: &mut ::usf_ecs::RequiredComponentsBuilder<'_, '_, '_>,
             ) {
                 #(#required_registrations)*
+            }
+        }
+    };
+    expanded.into()
+}
+
+/// Recursively remaps every field in an authored entity-bearing data struct.
+#[proc_macro_derive(MapEntities)]
+pub fn derive_map_entities(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    let name = &input.ident;
+    let fields = match &input.data {
+        syn::Data::Struct(data) => &data.fields,
+        _ => {
+            return syn::Error::new_spanned(name, "MapEntities can only be derived for structs")
+                .to_compile_error()
+                .into();
+        }
+    };
+
+    let mut generics = input.generics.clone();
+    for field in &fields.iter().collect::<Vec<_>>() {
+        let ty = &field.ty;
+        generics
+            .make_where_clause()
+            .predicates
+            .push(syn::parse_quote!(#ty: ::usf_ecs::MapEntities));
+    }
+    let (impl_generics, type_generics, where_clause) = generics.split_for_impl();
+    let members = fields.iter().enumerate().map(|(index, field)| {
+        field
+            .ident
+            .clone()
+            .map(syn::Member::Named)
+            .unwrap_or_else(|| syn::Member::Unnamed(syn::Index::from(index)))
+    });
+    let expanded = quote! {
+        impl #impl_generics ::usf_ecs::MapEntities for #name #type_generics #where_clause {
+            fn map_entities<__UsfMapper: ::usf_ecs::EntityMapper>(
+                &mut self,
+                mapper: &mut __UsfMapper,
+            ) {
+                #( ::usf_ecs::MapEntities::map_entities(&mut self.#members, mapper); )*
             }
         }
     };
