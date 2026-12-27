@@ -189,6 +189,7 @@ fn setup(mut commands: Commands, mut spawned: ResMut<definitions::Spawned>) {
 fn advance(
     mut bodies: Query<BodyMotion, With<definitions::Velocity>>,
     mut ticks: ResMut<definitions::TickCount>,
+    spawned: Res<definitions::Spawned>,
     mut messages: MessageWriter<definitions::Step>,
     mut commands: Commands,
 ) {
@@ -196,6 +197,9 @@ fn advance(
         body.position.0 += body.velocity.0;
     }
     ticks.0 += 1;
+    if let Some(entity) = spawned.0 {
+        assert_eq!(commands.get_entity(entity).unwrap().id(), entity);
+    }
     messages.write(definitions::Step(ticks.0));
     commands.trigger(definitions::Pulse(ticks.0));
 }

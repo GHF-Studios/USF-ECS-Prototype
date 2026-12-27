@@ -1,6 +1,6 @@
 use crate::{
-    BackendWorldExt, Bundle, Component, ComponentType, Entity, EntityEvent, Event, Resource,
-    Storage, TableStorage, WorldMut,
+    BackendWorldExt, Bundle, Component, ComponentType, Entity, EntityEvent, EntityNotSpawned,
+    Event, Resource, Storage, TableStorage, WorldMut,
 };
 
 /// A deferred operation with exclusive access to a world when its command
@@ -97,6 +97,18 @@ impl<'w, 's> Commands<'w, 's> {
             commands: self,
             entity,
         }
+    }
+
+    /// Fetch deferred commands for an entity that is currently alive or has
+    /// already been reserved by this command queue.
+    pub fn get_entity<'a>(
+        &'a mut self,
+        entity: Entity,
+    ) -> Result<EntityCommands<'a, 'w, 's>, EntityNotSpawned> {
+        self.inner
+            .get_entity(entity.backend())
+            .map_err(|_| EntityNotSpawned::new(entity))?;
+        Ok(self.entity(entity))
     }
 }
 

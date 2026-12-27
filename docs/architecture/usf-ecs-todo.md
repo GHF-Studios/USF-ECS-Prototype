@@ -13,7 +13,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [x] Use Bevy-shaped query syntax (`Query<&T>` / `Query<&mut T>`) for one or several component types, mixed tuples, optional/presence data, `AnyOf`, and `With`, `Without`, `Added`, `Changed`, and `Or` filters.
 - [x] Use exact-one and non-empty query parameters, read/write combinations, ordered many-entity access with structured errors, fixed-size many-fetches, read-only and mutable persistent query states, and parallel whole-query visits. Mutable many-entity iteration is a borrow-shrinking cursor because the backend does not expose it as an ordinary iterator.
 - [x] Access thread-safe resources and thread-affine local resources from systems.
-- [x] Queue common entity/component/resource changes, custom commands, batch spawns, hierarchy changes, messages, and triggered events. `Commands::spawn(...).insert(...).id()` is supported; deferred batch spawn still returns no per-entity handles.
+- [x] Queue common entity/component/resource changes, custom commands, batch spawns, hierarchy changes, messages, and triggered events. `Commands::spawn(...).insert(...).id()` and checked `Commands::get_entity` are supported; deferred batch spawn still returns no per-entity handles.
 - [x] Register typed buffered messages, global and entity-targeted triggered events, and app-level observer callbacks. Readers expose unread length/emptiness and cursor clearing; writers support batches.
 - [x] Track added/changed component and resource state, read component removals with independent per-system cursors, and explicitly mark values changed. `Ref`/`Mut` and resource handles expose last-change ticks through USF `ChangeTick` values.
 - [x] Use the built-in parent/child hierarchy for attach, detach, and observation.
@@ -61,7 +61,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 ### Commands, events, messages, and relationships
 
 - [x] Place observer registration and built-in hierarchy operations in dedicated concept-owned modules while retaining the convenient `App`, `World`, and command methods. General authored relationship types and their lifecycle behavior remain open below.
-- [ ] Cover safe command-queue operations and common deferred entity operations beyond the current convenience set.
+- [ ] Cover safe command-queue operations and common deferred entity operations beyond the current convenience set. Checked deferred entity lookup is available; batch insert/removal and registered-system command operations remain open.
 - [ ] Preserve deferred semantics while adding try/return-value variants for queued operations where callers need success information.
 - [ ] Add event/observer conditions, direct entity-scoped observer registration/removal, observer identity, and supported trigger-target patterns.
 - [x] Complete common message cursor operations, read-with-ID access, typed write IDs, and explicit queue clearing. Readers expose unread length/emptiness and cursor clearing; writers support batches and default values.
