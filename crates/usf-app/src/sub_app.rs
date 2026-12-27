@@ -138,6 +138,26 @@ impl SubApp {
         self
     }
 
+    /// Run an authored extraction callback before the callback already
+    /// configured for this sub-app, preserving that callback.
+    pub fn add_extract_before<F>(&mut self, extract: F) -> &mut Self
+    where
+        F: FnMut(WorldRef<'_>, &mut WorldMut<'_>) + Send + 'static,
+    {
+        chain_extract(&mut self.inner, extract, true);
+        self
+    }
+
+    /// Run an authored extraction callback after the callback already
+    /// configured for this sub-app, preserving that callback.
+    pub fn add_extract_after<F>(&mut self, extract: F) -> &mut Self
+    where
+        F: FnMut(WorldRef<'_>, &mut WorldMut<'_>) + Send + 'static,
+    {
+        chain_extract(&mut self.inner, extract, false);
+        self
+    }
+
     /// Configure build diagnostics and deferred synchronization for schedules
     /// currently present in this sub-app. Schedules created later use their
     /// own defaults.
@@ -347,6 +367,26 @@ impl<'a> SubAppMut<'a> {
         self
     }
 
+    /// Run an authored extraction callback before the callback already
+    /// configured for this sub-app, preserving that callback.
+    pub fn add_extract_before<F>(&mut self, extract: F) -> &mut Self
+    where
+        F: FnMut(WorldRef<'_>, &mut WorldMut<'_>) + Send + 'static,
+    {
+        chain_extract(self.inner, extract, true);
+        self
+    }
+
+    /// Run an authored extraction callback after the callback already
+    /// configured for this sub-app, preserving that callback.
+    pub fn add_extract_after<F>(&mut self, extract: F) -> &mut Self
+    where
+        F: FnMut(WorldRef<'_>, &mut WorldMut<'_>) + Send + 'static,
+    {
+        chain_extract(self.inner, extract, false);
+        self
+    }
+
     pub fn configure_schedules(&mut self, settings: usf_ecs::ScheduleBuildSettings) -> &mut Self {
         self.inner
             .configure_schedules(crate::schedule::backend_build_settings(settings));
@@ -445,6 +485,24 @@ impl Default for SubApp {
     fn default() -> Self {
         Self::new()
     }
+}
+
+fn chain_extract<F>(sub_app: &mut bevy_app::SubApp, mut extract: F, before_existing: bool)
+where
+    F: FnMut(WorldRef<'_>, &mut WorldMut<'_>) + Send + 'static,
+{
+    let mut existing = sub_app.take_extract();
+    sub_app.set_extract(move |source, target| {
+        if before_existing {
+            extract(source.usf_view(), &mut target.usf_view_mut());
+        }
+        if let Some(existing) = existing.as_mut() {
+            existing(source, target);
+        }
+        if !before_existing {
+            extract(source.usf_view(), &mut target.usf_view_mut());
+        }
+    });
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, bevy_app::AppLabel)]

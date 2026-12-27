@@ -1,4 +1,4 @@
-use crate::{MutableQueryData, QueryFilter};
+use crate::{MutableQueryData, QueryData, QueryFilter};
 use core::marker::PhantomData;
 
 /// A query parameter that requires exactly one match. A cardinality failure
@@ -31,7 +31,7 @@ impl<'w, 's, D: MutableQueryData<S>, S: crate::Storage, F: QueryFilter> Single<'
 #[derive(bevy_ecs::system::SystemParam)]
 pub struct Populated<'w, 's, D, S: crate::Storage = crate::TableStorage, F: QueryFilter = ()>
 where
-    D: MutableQueryData<S>,
+    D: QueryData<S>,
 {
     inner: bevy_ecs::system::Populated<
         'w,
@@ -42,6 +42,28 @@ where
     marker: PhantomData<(D, S, F)>,
 }
 
+impl<'w, 's, D: QueryData<S>, S: crate::Storage, F: QueryFilter> Populated<'w, 's, D, S, F> {
+    /// Visit matching query data through shared references.
+    pub fn iter(&self) -> impl Iterator<Item = D::Item<'_>> + '_ {
+        self.inner.iter().map(D::map_read)
+    }
+
+    /// Fetch matching query data for one entity through shared references.
+    pub fn get(&self, entity: crate::Entity) -> Option<D::Item<'_>> {
+        self.inner.get(entity.backend()).ok().map(D::map_read)
+    }
+
+    /// A populated query always contains at least one match.
+    pub const fn is_empty(&self) -> bool {
+        false
+    }
+
+    /// Count currently matching entities.
+    pub fn len(&self) -> usize {
+        self.inner.iter().count()
+    }
+}
+
 impl<'w, 's, D: MutableQueryData<S>, S: crate::Storage, F: QueryFilter> Populated<'w, 's, D, S, F> {
     pub fn iter_mut(&mut self) -> impl Iterator<Item = D::MutItem<'_>> + '_ {
         self.inner.iter_mut().map(D::map_mut)
@@ -49,9 +71,5 @@ impl<'w, 's, D: MutableQueryData<S>, S: crate::Storage, F: QueryFilter> Populate
 
     pub fn get_mut(&mut self, entity: crate::Entity) -> Option<D::MutItem<'_>> {
         self.inner.get_mut(entity.backend()).ok().map(D::map_mut)
-    }
-
-    pub fn len(&mut self) -> usize {
-        self.inner.iter_mut().count()
     }
 }
