@@ -15,6 +15,31 @@ pub enum ScheduleExecutorError {
     MultiThreadedUnavailable,
 }
 
+/// A copy-out view of the executable systems in one schedule.
+///
+/// `execution_order` is absent until the backend has initialized the schedule;
+/// inspecting a schedule never initializes or rebuilds it. System names use
+/// Bevy's normal debug-name behavior and may be placeholders when debug names
+/// are disabled in the build.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScheduleInspection {
+    pub system_count: usize,
+    pub execution_order: Option<Vec<String>>,
+}
+
+impl ScheduleInspection {
+    pub(crate) fn from_backend(schedule: &bevy_ecs::schedule::Schedule) -> Self {
+        Self {
+            system_count: schedule.systems_len(),
+            execution_order: schedule.systems().ok().map(|systems| {
+                systems
+                    .map(|(_, system)| system.name().to_string())
+                    .collect()
+            }),
+        }
+    }
+}
+
 impl ScheduleExecutor {
     pub(crate) fn validate(self) -> Result<(), ScheduleExecutorError> {
         match self {

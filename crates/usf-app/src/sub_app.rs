@@ -105,6 +105,15 @@ impl SubApp {
         label.run_sub_app(self);
     }
 
+    /// Inspect a schedule already present in this sub-app without initializing
+    /// or rebuilding it.
+    pub fn inspect_schedule<L: ScheduleTarget>(
+        &self,
+        label: L,
+    ) -> Option<crate::ScheduleInspection> {
+        label.inspect_sub_app(self)
+    }
+
     /// Set the executor for a schedule already present in this sub-app.
     ///
     /// Selecting a multi-threaded executor returns an error when this crate

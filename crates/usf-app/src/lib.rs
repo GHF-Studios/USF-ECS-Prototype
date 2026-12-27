@@ -20,7 +20,7 @@ pub use plugin::{Plugin, PluginGroup, PluginGroupBuilder};
 pub use schedule::{
     First, FixedFirst, FixedLast, FixedPostUpdate, FixedPreUpdate, FixedUpdate, Last, PostStartup,
     PostUpdate, PreStartup, PreUpdate, RunFixedMainLoop, Schedule, ScheduleExecutor,
-    ScheduleExecutorError, SpawnScene, Startup, Update,
+    ScheduleExecutorError, ScheduleInspection, SpawnScene, Startup, Update,
 };
 pub use sub_app::SubApp;
 #[doc(hidden)]
@@ -40,8 +40,9 @@ pub mod prelude {
         App, AppExit, AppLifecycleState, ErrorPolicy, First, FixedFirst, FixedLast,
         FixedPostUpdate, FixedPreUpdate, FixedUpdate, IntoSystemConfigs, IntoSystemSetConfigs,
         Last, Plugin, PluginGroup, PluginGroupBuilder, PostStartup, PostUpdate, PreStartup,
-        PreUpdate, RunFixedMainLoop, Schedule, ScheduleExecutor, ScheduleExecutorError, SpawnScene,
-        Startup, SubApp, SystemCondition, SystemConfigs, SystemFunction, Update,
+        PreUpdate, RunFixedMainLoop, Schedule, ScheduleExecutor, ScheduleExecutorError,
+        ScheduleInspection, SpawnScene, Startup, SubApp, SystemCondition, SystemConfigs,
+        SystemFunction, Update,
     };
     pub use usf_ecs::prelude::*;
 }

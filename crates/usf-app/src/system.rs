@@ -1,4 +1,4 @@
-use crate::{App, Schedule, ScheduleExecutor, ScheduleExecutorError};
+use crate::{App, Schedule, ScheduleExecutor, ScheduleExecutorError, ScheduleInspection};
 use usf_ecs::{BackendScheduleLabel, BackendSystemSet, SystemSet};
 
 /// A system or system composition accepted by the application scheduler.
@@ -38,6 +38,10 @@ pub trait ScheduleTarget: Sized {
         app: &mut crate::SubApp,
         executor: ScheduleExecutor,
     ) -> Result<(), ScheduleExecutorError>;
+    #[doc(hidden)]
+    fn inspect_app(self, app: &App) -> Option<ScheduleInspection>;
+    #[doc(hidden)]
+    fn inspect_sub_app(self, app: &crate::SubApp) -> Option<ScheduleInspection>;
 }
 
 impl ScheduleTarget for Schedule {
@@ -93,6 +97,18 @@ impl ScheduleTarget for Schedule {
         app.inner
             .edit_schedule(self.backend_label(), |schedule| executor.apply(schedule));
         Ok(())
+    }
+
+    fn inspect_app(self, app: &App) -> Option<ScheduleInspection> {
+        app.inner
+            .get_schedule(self.backend_label())
+            .map(ScheduleInspection::from_backend)
+    }
+
+    fn inspect_sub_app(self, app: &crate::SubApp) -> Option<ScheduleInspection> {
+        app.inner
+            .get_schedule(self.backend_label())
+            .map(ScheduleInspection::from_backend)
     }
 }
 
@@ -159,6 +175,18 @@ impl<L: usf_ecs::ScheduleLabel> ScheduleTarget for L {
                 executor.apply(schedule)
             });
         Ok(())
+    }
+
+    fn inspect_app(self, app: &App) -> Option<ScheduleInspection> {
+        app.inner
+            .get_schedule(BackendScheduleLabel(self))
+            .map(ScheduleInspection::from_backend)
+    }
+
+    fn inspect_sub_app(self, app: &crate::SubApp) -> Option<ScheduleInspection> {
+        app.inner
+            .get_schedule(BackendScheduleLabel(self))
+            .map(ScheduleInspection::from_backend)
     }
 }
 

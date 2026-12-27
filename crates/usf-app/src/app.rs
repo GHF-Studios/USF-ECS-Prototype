@@ -134,6 +134,16 @@ impl App {
         label.run_app(self);
     }
 
+    /// Inspect a schedule already present in the app without initializing or
+    /// rebuilding it. The snapshot reports the current system count and, once
+    /// initialized, the backend's executable system order.
+    pub fn inspect_schedule<L: ScheduleTarget>(
+        &self,
+        label: L,
+    ) -> Option<crate::ScheduleInspection> {
+        label.inspect_app(self)
+    }
+
     /// Set the executor for a schedule already present in this app.
     ///
     /// Selecting a multi-threaded executor returns an error when this crate

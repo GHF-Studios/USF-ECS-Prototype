@@ -579,6 +579,9 @@ fn main() {
         2
     );
     app.run_schedule(ManualSchedule);
+    let inspected = app.inspect_schedule(ManualSchedule).unwrap();
+    assert_eq!(inspected.system_count, 2);
+    assert_eq!(inspected.execution_order.as_ref().map(Vec::len), Some(2));
     let mut disabled_query =
         ReadQueryState::<&'static definitions::Position, TableStorage, With<Disabled>>::new(
             &mut app.world_mut(),
