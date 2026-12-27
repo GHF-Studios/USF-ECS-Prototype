@@ -43,7 +43,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [ ] Expose other safe component registration/lifecycle mechanisms Bevy 0.20.1 supports.
 - [ ] Decide whether payload-as-USF-carrier adequately covers component identity, registration, reflection, and storage semantics; document the invariants and close any demonstrated gaps.
 - [ ] Add the missing safe entity lifecycle operations that content needs, including entity remapping/cloning and reserved-entity workflows where they are useful through USF types.
-- [ ] Cover safe typed component/resource registration and inspection without exposing component IDs or other backend internals.
+- [ ] Cover safe typed component/resource registration and inspection without exposing component IDs or other backend internals. World views can explicitly register component and resource types and report registration state; hook/configuration inspection remains open.
 - [ ] Review local-resource semantics, including non-send access and explicit initialization, through only USF contracts.
 
 ### Queries and change detection

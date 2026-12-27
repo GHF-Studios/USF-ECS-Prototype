@@ -71,6 +71,15 @@ impl<'w> WorldRef<'w> {
     pub fn entity_count(&self) -> u32 {
         self.inner.entity_count()
     }
+    /// Whether this storage-specific component type has been registered.
+    pub fn is_component_registered<T: ComponentType, S: Storage>(&self) -> bool {
+        self.inner.component_id::<Component<T, S>>().is_some()
+    }
+    /// Whether a resource type has been registered, whether or not a value is
+    /// currently present in the world.
+    pub fn is_resource_registered<T: Send + Sync + 'static>(&self) -> bool {
+        self.inner.component_id::<Resource<T>>().is_some()
+    }
     pub fn contains_entity(&self, entity: Entity) -> bool {
         self.inner.get_entity(entity.backend()).is_ok()
     }
@@ -146,6 +155,24 @@ impl<'w> WorldMut<'w> {
     }
     pub fn entity_count(&self) -> u32 {
         self.inner.entity_count()
+    }
+    /// Register the selected storage-specific component type without adding a
+    /// value to any entity. Table and sparse storage are distinct registrations.
+    pub fn register_component<T: ComponentType, S: Storage>(&mut self) {
+        self.inner.register_component::<Component<T, S>>();
+    }
+    /// Register a resource type without inserting a value.
+    pub fn register_resource<T: Send + Sync + 'static>(&mut self) {
+        self.inner.register_component::<Resource<T>>();
+    }
+    /// Whether this storage-specific component type has been registered.
+    pub fn is_component_registered<T: ComponentType, S: Storage>(&self) -> bool {
+        self.inner.component_id::<Component<T, S>>().is_some()
+    }
+    /// Whether a resource type has been registered, whether or not a value is
+    /// currently present in the world.
+    pub fn is_resource_registered<T: Send + Sync + 'static>(&self) -> bool {
+        self.inner.component_id::<Resource<T>>().is_some()
     }
     /// Apply queued structural changes that have reached the world command queue.
     pub fn flush(&mut self) {

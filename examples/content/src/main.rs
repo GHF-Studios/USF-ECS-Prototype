@@ -241,7 +241,11 @@ struct Content;
 impl Plugin for Content {
     fn build(&self, app: &mut App) {
         let mut world = app.world_mut();
+        assert!(!world.is_component_registered::<definitions::BatchMarker, TableStorage>());
+        world.register_component::<definitions::BatchMarker, TableStorage>();
+        assert!(world.is_component_registered::<definitions::BatchMarker, TableStorage>());
         world.insert_resource(definitions::TickCount(0));
+        assert!(world.is_resource_registered::<definitions::TickCount>());
         world.insert_resource(definitions::HookAdds(0));
         world.insert_resource(definitions::Observed(0));
         world.insert_resource(definitions::Spawned(None));

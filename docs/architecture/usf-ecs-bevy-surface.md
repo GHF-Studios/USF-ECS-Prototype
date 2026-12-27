@@ -17,7 +17,7 @@ The goal is mechanism coverage, not copying backend implementation types whose p
 
 | USF module | Owns |
 | --- | --- |
-| `component` | Partial: explicit payload marker, storage selection, typed carrier, lifecycle hooks, and Bevy-style required-component registration with default or authored constructors; typed registration and reflection remain open |
+| `component` | Partial: explicit payload marker, storage selection, typed carrier, lifecycle hooks, Bevy-style required-component registration with default or authored constructors, and typed registration-state inspection; hook/configuration inspection and reflection remain open |
 | `resource` | Implemented: shared resources, local resources and typed system access |
 | `entity` | Implemented: opaque identity, round-trip bits and index, plus a unique entity collection for safe targeted query visits |
 | `bundle` | Partial: direct component payloads and tuples, explicit carrier tuples, plus `#[derive(Bundle)]` for authored structs |
@@ -28,7 +28,7 @@ The goal is mechanism coverage, not copying backend implementation types whose p
 | `observer` | Partial: app-level callbacks for global and targeted authored events; observer conditions and entity-local registration remain open |
 | `relationship` | Partial: the built-in parent/child hierarchy supports immediate and deferred attach/detach plus parent/child observation; authored relationship types, traversal and propagation remain open |
 | `change_detection` | Partial: `Added`/`Changed` filters, change-aware `Ref`/`Mut` accessors, USF `ChangeTick`, world-issued periodic maintenance tokens, explicit marking and per-system removal cursors; manual tick-based query-state control remains open |
-| `world` | Partial: typed entity/component/resource access and mutation, mutable spawn handles, scoped resource access, tracking windows, cleanup and checked entity views; dynamic registration and many world operations remain open |
+| `world` | Partial: typed entity/component/resource access and mutation, mutable spawn handles, scoped resource access, typed registration and registration-state inspection, tracking windows, cleanup and checked entity views; dynamic registration and many world operations remain open |
 | `schedule` | Partial: standard phases, authored labels/sets, one generic App/SubApp registration and stepping surface, strict/weak/deferred chain modes, fluent strict/weak/deferred-ignoring before/after ordering, ambiguity allowances, shared/distributive run conditions, boolean condition composition, negation, and condition-result change detection; build diagnostics/deferred synchronization apply to schedules currently present, while executor selection, schedule stepping controls, graph diagnostics, and retained future-schedule defaults remain open |
 | `system` | Partial: value/reference/custom inputs, `IntoSystem` conversion and adapters, manual lifecycle/run, USF-initialized local state, custom composed parameters and delegated builders through USF derives, sequenced conflicting parameters and manually fetched system state; configurable query builders and advanced system control remain open |
 | `reflection` | Open: backend feature forwarding exists, but no USF reflection contract is implemented |
