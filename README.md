@@ -51,6 +51,8 @@ This repository develops a USF-owned authoring surface over Bevy ECS/App
   component and resource mutable access expose added/changed state and an
   explicit `set_changed` operation.
 - Buffered messages and triggered observer events have distinct typed APIs.
+- Component add/insert/discard/remove/despawn lifecycle observers use USF
+  component patterns and return affected entities as USF `Entity` values.
 - `App` owns plugin lifecycle, plugin groups, app runners and exit requests.
   Standard app phases and authored schedules/system sets are available through
   USF labels and host methods, including system-set assignment and run

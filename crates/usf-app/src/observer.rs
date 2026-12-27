@@ -1,9 +1,75 @@
-use usf_ecs::__private::{IntoEntityObserverRegistration, IntoObserverRegistration};
+use usf_ecs::__private::{
+    IntoComponentLifecycleRegistration, IntoEntityObserverRegistration, IntoObserverRegistration,
+};
 use usf_ecs::{Commands, Entity, ObserverId};
 
 use crate::{App, SubApp};
 
+macro_rules! component_lifecycle_observer_methods {
+    ($name:ident, $with_id:ident, $world_name:ident, $pattern:ident, $description:literal) => {
+        #[doc = $description]
+        pub fn $name<T, Store, Marker, Handler>(&mut self, observer: Handler) -> &mut Self
+        where
+            T: usf_ecs::ComponentType,
+            Store: usf_ecs::Storage,
+            Handler:
+                IntoComponentLifecycleRegistration<usf_ecs::$pattern<T, Store>, Marker> + 'static,
+        {
+            self.$with_id::<T, Store, Marker, Handler>(observer);
+            self
+        }
+
+        #[doc = "Register this lifecycle observer and return its identity."]
+        pub fn $with_id<T, Store, Marker, Handler>(&mut self, observer: Handler) -> ObserverId
+        where
+            T: usf_ecs::ComponentType,
+            Store: usf_ecs::Storage,
+            Handler:
+                IntoComponentLifecycleRegistration<usf_ecs::$pattern<T, Store>, Marker> + 'static,
+        {
+            self.world_mut()
+                .$world_name::<T, Store, Marker, Handler>(observer)
+        }
+    };
+}
+
 impl App {
+    component_lifecycle_observer_methods!(
+        add_component_added_observer,
+        add_component_added_observer_with_id,
+        add_component_added_observer,
+        ComponentAdded,
+        "Observe the first addition of a component to an entity."
+    );
+    component_lifecycle_observer_methods!(
+        add_component_inserted_observer,
+        add_component_inserted_observer_with_id,
+        add_component_inserted_observer,
+        ComponentInserted,
+        "Observe every insertion of a component, including replacement."
+    );
+    component_lifecycle_observer_methods!(
+        add_component_discarded_observer,
+        add_component_discarded_observer_with_id,
+        add_component_discarded_observer,
+        ComponentDiscarded,
+        "Observe when a component is discarded, including replacement."
+    );
+    component_lifecycle_observer_methods!(
+        add_component_removed_observer,
+        add_component_removed_observer_with_id,
+        add_component_removed_observer,
+        ComponentRemoved,
+        "Observe when a component is removed from an entity."
+    );
+    component_lifecycle_observer_methods!(
+        add_component_despawned_observer,
+        add_component_despawned_observer_with_id,
+        add_component_despawned_observer,
+        ComponentDespawned,
+        "Observe when an entity carrying a component is despawned."
+    );
+
     /// Register a system for globally triggered event payloads of type `T`.
     /// The system takes `usf_ecs::On<T>` first, then any supported USF system
     /// parameters.
@@ -143,6 +209,42 @@ impl App {
 }
 
 impl SubApp {
+    component_lifecycle_observer_methods!(
+        add_component_added_observer,
+        add_component_added_observer_with_id,
+        add_component_added_observer,
+        ComponentAdded,
+        "Observe the first addition of a component to an entity."
+    );
+    component_lifecycle_observer_methods!(
+        add_component_inserted_observer,
+        add_component_inserted_observer_with_id,
+        add_component_inserted_observer,
+        ComponentInserted,
+        "Observe every insertion of a component, including replacement."
+    );
+    component_lifecycle_observer_methods!(
+        add_component_discarded_observer,
+        add_component_discarded_observer_with_id,
+        add_component_discarded_observer,
+        ComponentDiscarded,
+        "Observe when a component is discarded, including replacement."
+    );
+    component_lifecycle_observer_methods!(
+        add_component_removed_observer,
+        add_component_removed_observer_with_id,
+        add_component_removed_observer,
+        ComponentRemoved,
+        "Observe when a component is removed from an entity."
+    );
+    component_lifecycle_observer_methods!(
+        add_component_despawned_observer,
+        add_component_despawned_observer_with_id,
+        add_component_despawned_observer,
+        ComponentDespawned,
+        "Observe when an entity carrying a component is despawned."
+    );
+
     /// Register a system for globally triggered event payloads of type `T`.
     /// The system takes `usf_ecs::On<T>` first, then any supported USF system
     /// parameters.

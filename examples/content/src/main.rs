@@ -23,6 +23,15 @@ struct TargetedImpact(f64);
 #[derive(Default)]
 struct ObserverEnabled(bool);
 
+#[derive(Debug, Default)]
+struct LifecycleLog {
+    added: usize,
+    inserted: usize,
+    discarded: usize,
+    removed: usize,
+    despawned: usize,
+}
+
 #[derive(Component)]
 #[relationship(relationship_target = Children)]
 struct ChildOf(#[entities] Entity);
@@ -125,6 +134,42 @@ fn observe_targeted_impact(
     }
 }
 
+fn observe_position_added(
+    added: OnComponentLifecycle<ComponentAdded<Position>>,
+    mut log: ResMut<LifecycleLog>,
+) {
+    let _entity = added.entity();
+    log.added += 1;
+}
+
+fn observe_position_inserted(
+    _: OnComponentLifecycle<ComponentInserted<Position>>,
+    mut log: ResMut<LifecycleLog>,
+) {
+    log.inserted += 1;
+}
+
+fn observe_position_discarded(
+    _: OnComponentLifecycle<ComponentDiscarded<Position>>,
+    mut log: ResMut<LifecycleLog>,
+) {
+    log.discarded += 1;
+}
+
+fn observe_position_removed(
+    _: OnComponentLifecycle<ComponentRemoved<Position>>,
+    mut log: ResMut<LifecycleLog>,
+) {
+    log.removed += 1;
+}
+
+fn observe_position_despawned(
+    _: OnComponentLifecycle<ComponentDespawned<Position>>,
+    mut log: ResMut<LifecycleLog>,
+) {
+    log.despawned += 1;
+}
+
 fn accept_impacts(enabled: Res<ObserverEnabled>) -> bool {
     enabled.0
 }
@@ -208,9 +253,27 @@ fn demonstrate_relationship_lifecycle_and_observers() {
     let mut app = App::new();
     app.init_resource::<TotalImpact>()
         .init_resource::<ObserverEnabled>()
+        .init_resource::<LifecycleLog>()
+        .add_component_added_observer(observe_position_added)
+        .add_component_inserted_observer(observe_position_inserted)
+        .add_component_discarded_observer(observe_position_discarded)
+        .add_component_removed_observer(observe_position_removed)
+        .add_component_despawned_observer(observe_position_despawned)
         .add_observer_system(observe_impact.run_if(accept_impacts))
         .add_entity_observer_system(observe_targeted_impact.run_if(accept_impacts));
     let impact_target = app.world_mut().spawn(Position(0.0)).id();
+    let lifecycle_target = app.world_mut().spawn(Position(0.5)).id();
+    app.world_mut().insert(lifecycle_target, Position(1.0));
+    app.world_mut()
+        .remove::<Position, TableStorage>(lifecycle_target);
+    let despawned_target = app.world_mut().spawn(Position(2.0)).id();
+    app.world_mut().despawn(despawned_target);
+    println!(
+        "component lifecycle observers: {:#?}",
+        app.world()
+            .get_resource::<LifecycleLog>()
+            .expect("lifecycle log is initialized"),
+    );
     // Both handlers are skipped until their read-only world condition is true.
     app.world_mut().trigger(Impact(0.25));
     app.world_mut()

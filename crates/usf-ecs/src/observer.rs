@@ -1,4 +1,104 @@
-use crate::{BackendCommandsExt, Commands, Entity, WorldMut};
+use core::marker::PhantomData;
+
+use crate::{BackendCommandsExt, Commands, Entity, Storage, TableStorage, WorldMut};
+
+/// A component lifecycle pattern that can be observed through the USF ECS.
+///
+/// The backend pattern remains an implementation detail of the registration
+/// bridge. Content names these USF pattern markers in observer signatures.
+pub trait ComponentLifecyclePattern: Send + Sync + 'static {
+    #[doc(hidden)]
+    type BackendPattern: bevy_ecs::event::EventPattern;
+}
+
+/// Match when a component is first added to an entity.
+pub struct ComponentAdded<T, S: Storage = TableStorage>(PhantomData<fn() -> (T, S)>);
+/// Match whenever a component is inserted, including replacement.
+pub struct ComponentInserted<T, S: Storage = TableStorage>(PhantomData<fn() -> (T, S)>);
+/// Match when an existing component is discarded, including replacement.
+pub struct ComponentDiscarded<T, S: Storage = TableStorage>(PhantomData<fn() -> (T, S)>);
+/// Match when a component is removed from an entity.
+pub struct ComponentRemoved<T, S: Storage = TableStorage>(PhantomData<fn() -> (T, S)>);
+/// Match when an entity carrying a component is despawned.
+pub struct ComponentDespawned<T, S: Storage = TableStorage>(PhantomData<fn() -> (T, S)>);
+
+macro_rules! lifecycle_pattern {
+    ($marker:ident, $backend:ident) => {
+        impl<T: crate::ComponentType, S: Storage> ComponentLifecyclePattern for $marker<T, S> {
+            type BackendPattern = bevy_ecs::lifecycle::$backend<crate::Component<T, S>>;
+        }
+    };
+}
+
+lifecycle_pattern!(ComponentAdded, Add);
+lifecycle_pattern!(ComponentInserted, Insert);
+lifecycle_pattern!(ComponentDiscarded, Discard);
+lifecycle_pattern!(ComponentRemoved, Remove);
+lifecycle_pattern!(ComponentDespawned, Despawn);
+
+/// Observer input for a USF component lifecycle pattern.
+pub type OnComponentLifecycle<'w, 't, P> =
+    bevy_ecs::observer::On<'w, 't, <P as ComponentLifecyclePattern>::BackendPattern>;
+
+/// Typed entity access for the built-in component lifecycle observer inputs.
+pub trait ComponentLifecycleObserverExt {
+    /// Entity whose component lifecycle caused this observer invocation.
+    fn entity(&self) -> Entity;
+}
+
+macro_rules! lifecycle_observer_ext {
+    ($backend:ident) => {
+        impl<'w, 't, T: crate::ComponentType, S: Storage> ComponentLifecycleObserverExt
+            for bevy_ecs::observer::On<
+                'w,
+                't,
+                bevy_ecs::lifecycle::$backend<crate::Component<T, S>>,
+            >
+        {
+            fn entity(&self) -> Entity {
+                Entity::from_backend(self.event().entity)
+            }
+        }
+    };
+}
+
+lifecycle_observer_ext!(Add);
+lifecycle_observer_ext!(Insert);
+lifecycle_observer_ext!(Discard);
+lifecycle_observer_ext!(Remove);
+lifecycle_observer_ext!(Despawn);
+
+/// USF-facing conversion for systems that observe component lifecycle patterns.
+pub trait IntoComponentLifecycleObserver<P: ComponentLifecyclePattern, Marker>:
+    crate::__private::IntoObserverSystem<P::BackendPattern, Marker>
+{
+}
+
+impl<P, Marker, S> IntoComponentLifecycleObserver<P, Marker> for S
+where
+    P: ComponentLifecyclePattern,
+    S: crate::__private::IntoObserverSystem<P::BackendPattern, Marker>,
+{
+}
+
+/// Internal registration conversion for lifecycle observer systems.
+#[doc(hidden)]
+pub trait IntoComponentLifecycleRegistration<P: ComponentLifecyclePattern, Marker> {
+    fn into_observer_registration(self) -> ObserverRegistration;
+}
+
+impl<P, Marker, S> IntoComponentLifecycleRegistration<P, Marker> for S
+where
+    P: ComponentLifecyclePattern,
+    S: IntoComponentLifecycleObserver<P, Marker>
+        + bevy_ecs::observer::IntoObserver<(P::BackendPattern, Marker)>,
+{
+    fn into_observer_registration(self) -> ObserverRegistration {
+        ObserverRegistration {
+            inner: bevy_ecs::observer::IntoObserver::into_observer(self),
+        }
+    }
+}
 
 /// Observer system input for a globally triggered USF [`crate::Event<T>`].
 ///
@@ -246,6 +346,86 @@ pub struct ObserverId {
 }
 
 impl WorldMut<'_> {
+    fn register_component_lifecycle_observer<P, Marker, S>(&mut self, observer: S) -> ObserverId
+    where
+        P: ComponentLifecyclePattern,
+        S: IntoComponentLifecycleRegistration<P, Marker>,
+    {
+        let entity = self
+            .inner
+            .spawn(observer.into_observer_registration().inner)
+            .id();
+        ObserverId {
+            world: self.inner.id(),
+            entity: Entity::from_backend(entity),
+        }
+    }
+
+    /// Observe the first addition of a component to an entity.
+    pub fn add_component_added_observer<T, S, Marker, Handler>(
+        &mut self,
+        observer: Handler,
+    ) -> ObserverId
+    where
+        T: crate::ComponentType,
+        S: Storage,
+        Handler: IntoComponentLifecycleRegistration<ComponentAdded<T, S>, Marker>,
+    {
+        self.register_component_lifecycle_observer::<ComponentAdded<T, S>, _, _>(observer)
+    }
+
+    /// Observe every insertion of a component, including replacement.
+    pub fn add_component_inserted_observer<T, S, Marker, Handler>(
+        &mut self,
+        observer: Handler,
+    ) -> ObserverId
+    where
+        T: crate::ComponentType,
+        S: Storage,
+        Handler: IntoComponentLifecycleRegistration<ComponentInserted<T, S>, Marker>,
+    {
+        self.register_component_lifecycle_observer::<ComponentInserted<T, S>, _, _>(observer)
+    }
+
+    /// Observe when a component is discarded, including replacement.
+    pub fn add_component_discarded_observer<T, S, Marker, Handler>(
+        &mut self,
+        observer: Handler,
+    ) -> ObserverId
+    where
+        T: crate::ComponentType,
+        S: Storage,
+        Handler: IntoComponentLifecycleRegistration<ComponentDiscarded<T, S>, Marker>,
+    {
+        self.register_component_lifecycle_observer::<ComponentDiscarded<T, S>, _, _>(observer)
+    }
+
+    /// Observe when a component is removed from an entity.
+    pub fn add_component_removed_observer<T, S, Marker, Handler>(
+        &mut self,
+        observer: Handler,
+    ) -> ObserverId
+    where
+        T: crate::ComponentType,
+        S: Storage,
+        Handler: IntoComponentLifecycleRegistration<ComponentRemoved<T, S>, Marker>,
+    {
+        self.register_component_lifecycle_observer::<ComponentRemoved<T, S>, _, _>(observer)
+    }
+
+    /// Observe when an entity carrying a component is despawned.
+    pub fn add_component_despawned_observer<T, S, Marker, Handler>(
+        &mut self,
+        observer: Handler,
+    ) -> ObserverId
+    where
+        T: crate::ComponentType,
+        S: Storage,
+        Handler: IntoComponentLifecycleRegistration<ComponentDespawned<T, S>, Marker>,
+    {
+        self.register_component_lifecycle_observer::<ComponentDespawned<T, S>, _, _>(observer)
+    }
+
     /// Register a system that observes every globally triggered event payload
     /// of type `T`.
     ///

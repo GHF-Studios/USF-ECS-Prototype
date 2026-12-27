@@ -37,9 +37,11 @@ pub use entity::{Entity, EntityMap, EntityMapper, EntitySpawnError, MapEntities,
 pub use event::{EntityEvent, Event};
 pub use message::{Message, MessageId, MessageReader, MessageWriter, PopulatedMessageReader};
 pub use observer::{
-    EntityObserverSystemExt, EntityObserverWithCondition, IntoEntityObserverSystem,
-    IntoObserverSystem, ObserverId, ObserverRunCondition, ObserverSystemExt, ObserverWithCondition,
-    On, OnEntity,
+    ComponentAdded, ComponentDespawned, ComponentDiscarded, ComponentInserted,
+    ComponentLifecycleObserverExt, ComponentLifecyclePattern, ComponentRemoved,
+    EntityObserverSystemExt, EntityObserverWithCondition, IntoComponentLifecycleObserver,
+    IntoEntityObserverSystem, IntoObserverSystem, ObserverId, ObserverRunCondition,
+    ObserverSystemExt, ObserverWithCondition, On, OnComponentLifecycle, OnEntity,
 };
 pub use query::{
     Added, AnyOf, BatchingStrategy, Changed, Has, MutableQueryData, Or, Query,
@@ -75,7 +77,10 @@ pub use usf_ecs_macros::{
 /// public USF names and does not need to name these backend items.
 #[doc(hidden)]
 pub mod __private {
-    pub use crate::observer::{IntoEntityObserverRegistration, IntoObserverRegistration};
+    pub use crate::observer::{
+        IntoComponentLifecycleRegistration, IntoEntityObserverRegistration,
+        IntoObserverRegistration,
+    };
     /// Opaque support bound for USF bundle conversions.
     pub trait BackendBundle: bevy_ecs::bundle::Bundle {}
 
@@ -141,17 +146,20 @@ pub mod prelude {
     pub use crate::ParallelCommands;
     pub use crate::{
         Added, AnyOf, BatchingStrategy, Bundle, ChangeTick, Changed, CheckChangeTicks, Command,
-        Commands, Component, ComponentHook, ComponentHookContext, ComponentLifecycleKind,
-        ComponentMut, ComponentType, Deferred, DeferredWorld, Disabled, Entity, EntityCommands,
-        EntityEvent, EntityMap, EntityMapper, EntityMut, EntityNotSpawned, EntityObserverSystemExt,
+        Commands, Component, ComponentAdded, ComponentDespawned, ComponentDiscarded, ComponentHook,
+        ComponentHookContext, ComponentInserted, ComponentLifecycleKind,
+        ComponentLifecycleObserverExt, ComponentLifecyclePattern, ComponentMut, ComponentRemoved,
+        ComponentType, Deferred, DeferredWorld, Disabled, Entity, EntityCommands, EntityEvent,
+        EntityMap, EntityMapper, EntityMut, EntityNotSpawned, EntityObserverSystemExt,
         EntityObserverWithCondition, EntityRef, EntitySpawnError, Event, FromInput, FromWorld, Has,
-        If, In, InMut, InRef, IntoEntityObserverSystem, IntoObserverSystem, IntoSystem, Local,
-        LocalResourceMut, LocalResourceRef, LocalState, LogLevel, MapEntities, Message, MessageId,
-        MessageReader, MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut, ObserverId,
-        ObserverRunCondition, ObserverSystemExt, ObserverWithCondition, On, OnEntity, Or,
-        ParamBuilder, ParamSet, PayloadCloneBehavior, Populated, PopulatedMessageReader, Query,
-        QueryBuilder, QueryCardinalityError, QueryCombinationsMut, QueryData, QueryEntityError,
-        QueryFilter, QueryLens, QueryManyMut, QueryParIter, QueryParIterMut, QueryParManyIter,
+        If, In, InMut, InRef, IntoComponentLifecycleObserver, IntoEntityObserverSystem,
+        IntoObserverSystem, IntoSystem, Local, LocalResourceMut, LocalResourceRef, LocalState,
+        LogLevel, MapEntities, Message, MessageId, MessageReader, MessageWriter, Mut,
+        MutableQueryData, NonSend, NonSendMut, ObserverId, ObserverRunCondition, ObserverSystemExt,
+        ObserverWithCondition, On, OnComponentLifecycle, OnEntity, Or, ParamBuilder, ParamSet,
+        PayloadCloneBehavior, Populated, PopulatedMessageReader, Query, QueryBuilder,
+        QueryCardinalityError, QueryCombinationsMut, QueryData, QueryEntityError, QueryFilter,
+        QueryLens, QueryManyMut, QueryParIter, QueryParIterMut, QueryParManyIter,
         QueryParManyUniqueIter, QueryParManyUniqueIterMut, QueryParamBuilder, QueryState,
         ReadOnlySystem, ReadOnlySystemParam, ReadQueryState, Ref, RegisteredSystemError,
         Relationship, RelationshipSources, RelationshipTarget, RemovedComponents, RemovedSystem,
