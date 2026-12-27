@@ -55,6 +55,6 @@ fn main() {
     }
 
     if let Some(schedule) = app.inspect_schedule(FixedUpdate) {
-        println!("FixedUpdate system order: {:?}", schedule.execution_order);
+        println!("FixedUpdate inspection: {schedule:?}");
     }
 }

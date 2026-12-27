@@ -23,19 +23,33 @@ pub enum ScheduleExecutorError {
 /// are disabled in the build.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScheduleInspection {
+    /// Number of systems registered in the schedule, initialized or not.
     pub system_count: usize,
+    /// Executable order when the schedule is initialized; otherwise absent.
     pub execution_order: Option<Vec<String>>,
+    /// Number of hierarchy edges between schedule systems and sets.
+    pub hierarchy_edge_count: usize,
+    /// Number of explicit dependency edges in the schedule graph.
+    pub dependency_edge_count: usize,
+    /// Count of detected conflicting system pairs once the schedule is built.
+    pub conflicting_system_pairs: Option<usize>,
 }
 
 impl ScheduleInspection {
     pub(crate) fn from_backend(schedule: &bevy_ecs::schedule::Schedule) -> Self {
+        let systems = schedule.systems().ok();
+        let initialized = systems.is_some();
         Self {
             system_count: schedule.systems_len(),
-            execution_order: schedule.systems().ok().map(|systems| {
+            execution_order: systems.map(|systems| {
                 systems
                     .map(|(_, system)| system.name().to_string())
                     .collect()
             }),
+            hierarchy_edge_count: schedule.graph().hierarchy().graph().edge_count(),
+            dependency_edge_count: schedule.graph().dependency().graph().edge_count(),
+            conflicting_system_pairs: initialized
+                .then(|| schedule.graph().conflicting_systems().len()),
         }
     }
 }

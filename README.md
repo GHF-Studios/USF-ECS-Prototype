@@ -52,7 +52,8 @@ This repository develops a USF-owned authoring surface over Bevy ECS/App
   conditions composed together. System tuples can be added with strict,
   deferred-command-ignoring, or weak chain ordering.
 - App and sub-app schedule inspection returns a USF-owned snapshot with system
-  count and initialized execution order, without exposing backend graph IDs.
+  count, initialized execution order, graph edge counts, and detected conflict
+  count, without exposing backend graph IDs.
 
 The example under `examples/content` exercises these surfaces without importing
 Bevy. It intentionally stays small so changes to the content-facing contract
