@@ -393,6 +393,15 @@ impl EntityCommands<'_, '_, '_> {
         self.commands.despawn(self.entity);
         self
     }
+    /// Queue a despawn that silently ignores an entity that is stale when
+    /// the command is applied.
+    pub fn try_despawn(&mut self) -> &mut Self {
+        self.commands
+            .inner
+            .entity(self.entity.backend())
+            .try_despawn();
+        self
+    }
     pub fn trigger<T: Send + Sync + 'static>(&mut self, value: T) -> &mut Self {
         self.commands.trigger_for(self.entity, value);
         self

@@ -20,7 +20,7 @@ The near-term target is a clean USF-import replacement for ordinary ECS/app auth
 - [x] Access thread-safe resources and thread-affine local resources from systems.
 - [x] Use optional `Option<P>` parameters, skipped-system `If<P>`, and system name/change-tick metadata through USF imports.
 - [x] Define custom deferred system buffers through `SystemBuffer` and `Deferred<T>`, initialized with the USF `FromWorld` contract and applied through USF `WorldMut` / `DeferredWorld`.
-- [x] Queue common entity/component/resource changes, custom commands, batch spawns, hierarchy changes, messages, and triggered events. `Commands::spawn(...).insert(...).id()` and checked `Commands::get_entity` are supported; deferred batch spawn still returns no per-entity handles.
+- [x] Queue common entity/component/resource changes, custom commands, batch spawns, hierarchy changes, messages, and triggered events. `Commands::spawn(...).insert(...).id()` and checked `Commands::get_entity` are supported; entity-scoped `try_insert`, `try_remove`, and `try_despawn` silently ignore stale entities; deferred batch spawn still returns no per-entity handles.
 - [x] Register typed buffered messages, global and entity-targeted triggered events, and app-level observer callbacks and systems. Observer systems receive `On<T>` or `OnEntity<T>` plus ordinary USF system parameters; readers expose unread length/emptiness and cursor clearing, and writers support batches.
 - [x] Track added/changed component and resource state, read component removals with independent per-system cursors, and explicitly mark values changed. System and world resource handles expose last-change ticks through USF `ChangeTick` values.
 - [x] Use the built-in parent/child hierarchy for attach, detach, and observation.
