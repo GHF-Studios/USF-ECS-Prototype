@@ -344,6 +344,12 @@ pub fn derive_system_input(input: TokenStream) -> TokenStream {
     system_input::derive(input)
 }
 
+/// Bridges a USF-authored input conversion into the substrate system contract.
+#[proc_macro_derive(FromInput, attributes(from_input))]
+pub fn derive_from_input(input: TokenStream) -> TokenStream {
+    system_input::derive_from_input(input)
+}
+
 /// Composes supported USF query fields into a named query-data shape.
 #[proc_macro_derive(QueryData, attributes(query_data))]
 pub fn derive_query_data(input: TokenStream) -> TokenStream {

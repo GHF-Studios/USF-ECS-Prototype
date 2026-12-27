@@ -9,7 +9,7 @@ mod registry;
 pub use from_world::FromWorld;
 /// A value accepted as a system parameter by the USF scheduling surface.
 /// Backend scheduling and access analysis are implemented by the ECS substrate.
-pub use input::{In, InMut, InRef, StaticSystemInput, SystemInput};
+pub use input::{FromInput, In, InMut, InRef, StaticSystemInput, SystemInput};
 pub use local::{Local, LocalState};
 pub use param::{
     ParamBuilder, ParamSet, ReadOnlySystemParam, StaticSystemParam, SystemParam,

@@ -56,7 +56,22 @@ fn report(bodies: Query<&'static Position>, tick: Res<Tick>) {
     println!("tick {}: positions {positions:?}", tick.0);
 }
 
-fn count_at_least(In(minimum): In<f64>, positions: Query<&'static Position>) -> usize {
+#[derive(SystemInput, FromInput)]
+#[from_input(In<usize>)]
+struct TypedPositionThreshold(f64);
+
+impl FromInput<In<usize>> for TypedPositionThreshold {
+    fn from_inner<'i>(
+        minimum: <In<usize> as SystemInput>::Inner<'i>,
+    ) -> <TypedPositionThreshold as SystemInput>::Inner<'i> {
+        minimum as f64
+    }
+}
+
+fn count_at_least(
+    TypedPositionThreshold(minimum): TypedPositionThreshold,
+    positions: Query<&'static Position>,
+) -> usize {
     positions
         .iter()
         .filter(|position| position.0 >= minimum)
@@ -95,7 +110,7 @@ fn main() {
 
     let count = app
         .world_mut()
-        .run_system_once_with(count_at_least, -100.0)
+        .run_system_once_with::<In<usize>, _, _, _>(count_at_least, 0)
         .expect("one-shot query system runs");
     println!("one-shot query result: {count}");
 

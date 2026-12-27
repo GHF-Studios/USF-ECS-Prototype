@@ -1,40 +1,95 @@
-use usf_ecs::{BackendCommandsExt, Commands};
+use usf_ecs::{Commands, Entity, ObserverId};
 
-use crate::App;
+use crate::{App, SubApp};
 
 impl App {
     /// Register a callback for a globally triggered event payload.
-    pub fn add_observer<T, F>(&mut self, mut observer: F) -> &mut Self
+    pub fn add_observer<T, F>(&mut self, observer: F) -> &mut Self
     where
         T: Send + Sync + 'static,
         F: FnMut(&mut T, Commands<'_, '_>) + Send + Sync + 'static,
     {
-        self.inner.add_observer(
-            move |mut event: bevy_ecs::observer::On<usf_ecs::Event<T>>,
-                  commands: bevy_ecs::system::Commands| {
-                observer(event.event_mut().as_inner_mut(), commands.usf_commands());
-            },
-        );
+        self.add_observer_with_id(observer);
         self
     }
 
+    /// Register a global observer and return its identity for later removal.
+    pub fn add_observer_with_id<T, F>(&mut self, observer: F) -> ObserverId
+    where
+        T: Send + Sync + 'static,
+        F: FnMut(&mut T, Commands<'_, '_>) + Send + Sync + 'static,
+    {
+        self.world_mut().add_observer(observer)
+    }
+
     /// Register a callback for an event targeted at a USF entity.
-    pub fn add_entity_observer<T, F>(&mut self, mut observer: F) -> &mut Self
+    pub fn add_entity_observer<T, F>(&mut self, observer: F) -> &mut Self
     where
         T: Send + Sync + 'static,
         F: FnMut(usf_ecs::Entity, &mut T, Commands<'_, '_>) + Send + Sync + 'static,
     {
-        self.inner.add_observer(
-            move |mut event: bevy_ecs::observer::On<usf_ecs::EntityEvent<T>>,
-                  commands: bevy_ecs::system::Commands| {
-                let target = event.event().target();
-                observer(
-                    target,
-                    event.event_mut().as_inner_mut(),
-                    commands.usf_commands(),
-                );
-            },
-        );
+        self.add_entity_observer_with_id(observer);
         self
+    }
+
+    /// Register a targeted observer and return its identity for later removal.
+    pub fn add_entity_observer_with_id<T, F>(&mut self, observer: F) -> ObserverId
+    where
+        T: Send + Sync + 'static,
+        F: FnMut(Entity, &mut T, Commands<'_, '_>) + Send + Sync + 'static,
+    {
+        self.world_mut().add_entity_observer(observer)
+    }
+
+    /// Remove an observer from this app's world. Returns false if its entity
+    /// has already been removed.
+    pub fn remove_observer(&mut self, observer: ObserverId) -> bool {
+        self.world_mut().remove_observer(observer)
+    }
+}
+
+impl SubApp {
+    /// Register a callback for a globally triggered event payload.
+    pub fn add_observer<T, F>(&mut self, observer: F) -> &mut Self
+    where
+        T: Send + Sync + 'static,
+        F: FnMut(&mut T, Commands<'_, '_>) + Send + Sync + 'static,
+    {
+        self.add_observer_with_id(observer);
+        self
+    }
+
+    /// Register a global observer and return its identity for later removal.
+    pub fn add_observer_with_id<T, F>(&mut self, observer: F) -> ObserverId
+    where
+        T: Send + Sync + 'static,
+        F: FnMut(&mut T, Commands<'_, '_>) + Send + Sync + 'static,
+    {
+        self.world_mut().add_observer(observer)
+    }
+
+    /// Register a callback for an event targeted at a USF entity.
+    pub fn add_entity_observer<T, F>(&mut self, observer: F) -> &mut Self
+    where
+        T: Send + Sync + 'static,
+        F: FnMut(Entity, &mut T, Commands<'_, '_>) + Send + Sync + 'static,
+    {
+        self.add_entity_observer_with_id(observer);
+        self
+    }
+
+    /// Register a targeted observer and return its identity for later removal.
+    pub fn add_entity_observer_with_id<T, F>(&mut self, observer: F) -> ObserverId
+    where
+        T: Send + Sync + 'static,
+        F: FnMut(Entity, &mut T, Commands<'_, '_>) + Send + Sync + 'static,
+    {
+        self.world_mut().add_entity_observer(observer)
+    }
+
+    /// Remove an observer from this sub-app's world. Returns false if its
+    /// entity has already been removed.
+    pub fn remove_observer(&mut self, observer: ObserverId) -> bool {
+        self.world_mut().remove_observer(observer)
     }
 }

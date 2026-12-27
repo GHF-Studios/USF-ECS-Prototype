@@ -112,6 +112,24 @@ pub trait SystemInput {
     fn wrap(this: Self::Inner<'_>) -> Self::Param<'_>;
 }
 
+/// Converts one caller-supplied system input into the input shape accepted by
+/// a system function. Implement this when a function's input wrapper differs
+/// from the type callers should provide.
+pub trait FromInput<Source: SystemInput>: SystemInput {
+    /// Convert the source input's inner value into this input's inner value.
+    fn from_inner<'i>(
+        inner: <Source as SystemInput>::Inner<'i>,
+    ) -> <Self as SystemInput>::Inner<'i>;
+}
+
+impl<Source: SystemInput> FromInput<Source> for Source {
+    fn from_inner<'i>(
+        inner: <Source as SystemInput>::Inner<'i>,
+    ) -> <Source as SystemInput>::Inner<'i> {
+        inner
+    }
+}
+
 impl SystemInput for () {
     type Param<'i> = ();
     type Inner<'i> = ();
@@ -143,6 +161,14 @@ impl<'a, I: SystemInput + crate::__private::SystemInput> SystemInput for StaticS
 
     fn wrap(this: Self::Inner<'_>) -> Self::Param<'_> {
         StaticSystemInput(this)
+    }
+}
+
+impl<'a, I: SystemInput + crate::__private::SystemInput> FromInput<I> for StaticSystemInput<'a, I> {
+    fn from_inner<'i>(
+        inner: <I as SystemInput>::Inner<'i>,
+    ) -> <StaticSystemInput<'a, I> as SystemInput>::Inner<'i> {
+        inner
     }
 }
 
