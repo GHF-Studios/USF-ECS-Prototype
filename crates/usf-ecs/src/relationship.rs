@@ -53,7 +53,7 @@ pub trait RelationshipTarget: ComponentType {
 /// It exposes only USF entity identities. The collection is maintained by
 /// lifecycle hooks and is read-only to content. Keep the payload field of a
 /// derived target private; arbitrary mutation can bypass those hooks.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct RelationshipSources {
     entities: Vec<bevy_ecs::entity::Entity>,
 }

@@ -538,12 +538,28 @@ impl<'w> WorldMut<'w> {
     /// entity. Payloads opt into `Clone` with component derive metadata;
     /// marked entity references are remapped from source to the new identity.
     pub fn clone_entity(&mut self, source: Entity) -> Result<Entity, EntityNotSpawned> {
+        self.clone_entity_with_linked_relationships(source, false)
+    }
+
+    /// Clone an entity and recursively clone entities connected through
+    /// relationships marked as linked-spawn. Component clone policy and
+    /// explicitly marked entity-reference remapping are preserved.
+    pub fn clone_linked_entity(&mut self, source: Entity) -> Result<Entity, EntityNotSpawned> {
+        self.clone_entity_with_linked_relationships(source, true)
+    }
+
+    fn clone_entity_with_linked_relationships(
+        &mut self,
+        source: Entity,
+        linked_relationships: bool,
+    ) -> Result<Entity, EntityNotSpawned> {
         if !self.contains_entity(source) {
             return Err(EntityNotSpawned::new(source));
         }
         let target = self.spawn_empty().id();
-        bevy_ecs::entity::EntityCloner::build_opt_out(self.inner)
-            .clone_entity(source.backend(), target.backend());
+        let mut cloner = bevy_ecs::entity::EntityCloner::build_opt_out(self.inner);
+        cloner.linked_cloning(linked_relationships);
+        cloner.clone_entity(source.backend(), target.backend());
         self.inner.flush();
         Ok(target)
     }

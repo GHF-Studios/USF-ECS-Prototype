@@ -32,11 +32,13 @@ struct LifecycleLog {
     despawned: usize,
 }
 
-#[derive(Component)]
+#[derive(Component, Clone)]
+#[component(clone_behavior = "clone")]
 #[relationship(relationship_target = Children)]
 struct ChildOf(#[entities] Entity);
 
-#[derive(Component)]
+#[derive(Component, Clone)]
+#[component(clone_behavior = "clone")]
 #[relationship_target(relationship = ChildOf, linked_spawn)]
 struct Children(RelationshipSources);
 
@@ -355,6 +357,21 @@ fn demonstrate_relationship_lifecycle_and_observers() {
     println!(
         "linked source exists after target despawn: {}",
         app.world().contains_entity(linked_source)
+    );
+
+    let linked_root = app.world_mut().spawn_empty().id();
+    let linked_child = app.world_mut().spawn_empty().id();
+    app.world_mut()
+        .add_related::<ChildOf>(linked_root, &[linked_child]);
+    let cloned_root = app
+        .world_mut()
+        .clone_linked_entity(linked_root)
+        .expect("linked root exists");
+    let cloned_children: Vec<_> = app.world().related::<ChildOf>(cloned_root).collect();
+    println!(
+        "linked clone: root distinct={}, cloned children={}",
+        cloned_root != linked_root,
+        cloned_children.len()
     );
 }
 
