@@ -419,6 +419,15 @@ impl<'w> WorldMut<'w> {
     pub fn despawn(&mut self, entity: Entity) -> bool {
         self.inner.despawn(entity.backend())
     }
+    /// Despawn every entity matching a USF query filter.
+    ///
+    /// `()` matches every entity in the underlying world. In an app-owned
+    /// world, the backend may also store its own internal entities there, so
+    /// use an authored-component filter when despawning content entities
+    /// (`With<MyComponent>`, for example).
+    pub fn despawn_all<F: crate::QueryFilter>(&mut self) {
+        self.inner.despawn_all::<F::Backend>();
+    }
     pub fn trigger<T: Send + Sync + 'static>(&mut self, value: T) {
         self.inner.trigger(Event::new(value));
     }
