@@ -48,14 +48,14 @@ pub use schedule::{BackendScheduleLabel, BackendSystemSet};
 pub use schedule::{LogLevel, ScheduleBuildSettings};
 pub use schedule::{ScheduleLabel, SystemSet};
 pub use system::{
-    In, InMut, InRef, IntoSystem, Local, LocalState, ParamBuilder, ParamSet, ReadOnlySystem,
-    ReadOnlySystemParam, RegisteredSystemError, RemovedSystem, StaticSystemInput,
+    FromWorld, In, InMut, InRef, IntoSystem, Local, LocalState, ParamBuilder, ParamSet,
+    ReadOnlySystem, ReadOnlySystemParam, RegisteredSystemError, RemovedSystem, StaticSystemInput,
     StaticSystemParam, System, SystemFlags, SystemId, SystemIn, SystemInput, SystemParam,
     SystemParamBuilder, SystemParamError, SystemRunError, SystemState, SystemStateFlags,
 };
 pub use usf_ecs_macros::SystemParam;
 pub use usf_ecs_macros::{
-    Bundle, Component, MapEntities, QueryData, ScheduleLabel, SystemInput, SystemSet,
+    Bundle, Component, FromWorld, MapEntities, QueryData, ScheduleLabel, SystemInput, SystemSet,
 };
 /// Implementation paths used by USF derives. Authored content should use the
 /// public USF names and does not need to name these backend items.
@@ -63,11 +63,28 @@ pub use usf_ecs_macros::{
 pub mod __private {
     pub use crate::query::{MutableQueryDataBackend, QueryDataBackend};
     pub use bevy_ecs;
+    /// Bounds satisfied by a USF `FromWorld` payload whose derive emitted the
+    /// backend bridge required by system initialization.
+    pub trait BackendFromWorld:
+        crate::FromWorld + bevy_ecs::world::FromWorld + Send + Sync + 'static
+    {
+    }
+    impl<T> BackendFromWorld for T where
+        T: crate::FromWorld + bevy_ecs::world::FromWorld + Send + Sync + 'static
+    {
+    }
     pub use bevy_ecs::system::{
         BoxedSystem, IntoAdapterSystem, IntoPipeSystem, IntoSystem, ParamBuilder, ReadOnlySystem,
         ReadOnlySystemParam, RegisteredSystemError, RunSystemError, System, SystemAccess, SystemId,
-        SystemInput, SystemParam, SystemParamBuilder, SystemStateFlags, WithInputWrapper,
+        SystemInput, SystemParam, SystemParamBuilder, SystemStateFlags, WithInputFromWrapper,
+        WithInputWrapper,
     };
+
+    /// Adapter used by USF derives to construct values from a backend world
+    /// without requiring authored code to name the backend world type.
+    pub fn world_mut_from_backend(world: &mut bevy_ecs::world::World) -> crate::WorldMut<'_> {
+        crate::WorldMut::from_backend(world)
+    }
 }
 #[doc(hidden)]
 pub use world::BackendWorldExt;
@@ -84,7 +101,7 @@ pub mod prelude {
         Added, AnyOf, Bundle, ChangeTick, Changed, CheckChangeTicks, Command, Commands, Component,
         ComponentHook, ComponentHookContext, ComponentMut, ComponentType, DeferredWorld, Disabled,
         Entity, EntityCommands, EntityEvent, EntityMap, EntityMapper, EntityMut, EntityNotSpawned,
-        EntityRef, EntitySpawnError, Event, Has, In, InMut, InRef, IntoSystem, Local,
+        EntityRef, EntitySpawnError, Event, FromWorld, Has, In, InMut, InRef, IntoSystem, Local,
         LocalResourceMut, LocalResourceRef, LocalState, LogLevel, MapEntities, Message, MessageId,
         MessageReader, MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut, Or, ParamBuilder,
         ParamSet, PayloadCloneBehavior, Populated, Query, QueryBuilder, QueryCardinalityError,

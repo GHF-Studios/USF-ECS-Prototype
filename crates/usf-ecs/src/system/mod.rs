@@ -1,10 +1,12 @@
 use crate::{WorldMut, WorldRef};
 
+mod from_world;
 mod input;
 mod local;
 mod param;
 mod registry;
 
+pub use from_world::FromWorld;
 /// A value accepted as a system parameter by the USF scheduling surface.
 /// Backend scheduling and access analysis are implemented by the ECS substrate.
 pub use input::{In, InMut, InRef, StaticSystemInput, SystemInput};
@@ -97,6 +99,23 @@ pub trait IntoSystem<In: SystemInput + crate::__private::SystemInput, Out, Marke
         T: Send + Sync + 'static,
     {
         crate::__private::IntoSystem::with_input(self, value)
+    }
+
+    /// Build a mutable system input from the world when the system
+    /// initializes, then reuse that value on each run.
+    fn with_input_from<T>(
+        self,
+    ) -> crate::__private::WithInputFromWrapper<
+        <Self as crate::__private::IntoSystem<In, Out, Marker>>::System,
+        T,
+    >
+    where
+        Self: Sized,
+        for<'i> In: SystemInput<Inner<'i> = &'i mut T>
+            + crate::__private::SystemInput<Inner<'i> = &'i mut T>,
+        T: crate::__private::BackendFromWorld,
+    {
+        crate::__private::IntoSystem::with_input_from(self)
     }
 
     fn system_type_id(&self) -> core::any::TypeId {

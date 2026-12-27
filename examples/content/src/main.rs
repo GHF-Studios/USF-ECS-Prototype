@@ -15,6 +15,21 @@ struct Body {
 #[derive(Default)]
 struct Tick(u32);
 
+#[derive(FromWorld)]
+struct PositionThreshold {
+    minimum: f64,
+}
+
+impl FromWorld for PositionThreshold {
+    fn from_world(world: &mut WorldMut<'_>) -> Self {
+        Self {
+            minimum: world
+                .get_resource::<Tick>()
+                .map_or(0.0, |tick| tick.0 as f64),
+        }
+    }
+}
+
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct MotionSet;
 
@@ -48,6 +63,16 @@ fn count_at_least(In(minimum): In<f64>, positions: Query<&'static Position>) -> 
         .count()
 }
 
+fn count_above_world_threshold(
+    InMut(threshold): InMut<PositionThreshold>,
+    positions: Query<&'static Position>,
+) -> usize {
+    positions
+        .iter()
+        .filter(|position| position.0 >= threshold.minimum)
+        .count()
+}
+
 fn main() {
     let mut app = App::new();
     app.insert_resource(Tick::default())
@@ -73,6 +98,12 @@ fn main() {
         .run_system_once_with(count_at_least, -100.0)
         .expect("one-shot query system runs");
     println!("one-shot query result: {count}");
+
+    let count = app
+        .world_mut()
+        .run_system_once(count_above_world_threshold.with_input_from::<PositionThreshold>())
+        .expect("world-initialized system input runs");
+    println!("world-initialized input result: {count}");
 
     let removed = app
         .remove_systems_in_set(

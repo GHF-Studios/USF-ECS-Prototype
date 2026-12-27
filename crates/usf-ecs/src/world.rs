@@ -206,10 +206,7 @@ impl<'w> WorldMut<'w> {
     /// Convert, initialize, and run a fresh system instance once. Its local
     /// system state is discarded after the call; use [`register_system`](Self::register_system)
     /// when state must persist across runs.
-    pub fn run_system_once<O, M, S>(
-        &mut self,
-        system: S,
-    ) -> Result<O, crate::SystemRunError>
+    pub fn run_system_once<O, M, S>(&mut self, system: S) -> Result<O, crate::SystemRunError>
     where
         S: crate::IntoSystem<(), O, M>,
     {
@@ -230,9 +227,7 @@ impl<'w> WorldMut<'w> {
     {
         let mut system = <S as crate::IntoSystem<I, O, M>>::into_system(system);
         system.initialize(self);
-        system
-            .run(input, self)
-            .map_err(crate::SystemRunError::new)
+        system.run(input, self).map_err(crate::SystemRunError::new)
     }
 
     /// Register a zero-sized system type once per world. Repeated registration

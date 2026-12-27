@@ -177,6 +177,29 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
     expanded.into()
 }
 
+/// Bridges a manually implemented USF `FromWorld` contract into the backend
+/// hook required by Bevy's `with_input_from` system adapter.
+#[proc_macro_derive(FromWorld)]
+pub fn derive_from_world(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    let name = &input.ident;
+    let (impl_generics, type_generics, where_clause) = input.generics.split_for_impl();
+    quote! {
+        impl #impl_generics ::usf_ecs::__private::bevy_ecs::world::FromWorld
+            for #name #type_generics #where_clause
+        {
+            fn from_world(
+                world: &mut ::usf_ecs::__private::bevy_ecs::world::World,
+            ) -> Self {
+                <Self as ::usf_ecs::FromWorld>::from_world(
+                    &mut ::usf_ecs::__private::world_mut_from_backend(world),
+                )
+            }
+        }
+    }
+    .into()
+}
+
 /// Recursively remaps every field in an authored entity-bearing data struct.
 #[proc_macro_derive(MapEntities)]
 pub fn derive_map_entities(input: TokenStream) -> TokenStream {
