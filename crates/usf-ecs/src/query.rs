@@ -419,10 +419,13 @@ any_of_query_data!(A: a, B: b, C: c, D: d, E: e, F: f, G: g, H: h);
 
 /// Query access using Bevy-shaped data parameters such as `&Position` and
 /// `&mut Velocity`. Storage and carrier translation remain internal.
-#[derive(bevy_ecs::system::SystemParam)]
-pub struct Query<'w, 's, D, F: QueryFilter = (), S: Storage = TableStorage>
+#[derive(usf_ecs::SystemParam)]
+#[system_param(builder)]
+pub struct Query<'w, 's, D, F = (), S = TableStorage>
 where
     D: QueryData<S>,
+    F: QueryFilter,
+    S: Storage,
 {
     inner: bevy_ecs::system::Query<
         'w,
@@ -433,6 +436,18 @@ where
 }
 
 impl<'w, 's, D: QueryData<S>, F: QueryFilter, S: Storage> Query<'w, 's, D, F, S> {
+    /// Create a system-parameter builder for this query from a builder of its
+    /// internal query field. Prefer [`QueryParamBuilder`](crate::QueryParamBuilder)
+    /// for content-authored filter configuration.
+    pub fn with_builder<B>(builder: B) -> impl crate::__private::SystemParamBuilder<Self>
+    where
+        B: crate::__private::SystemParamBuilder<
+                bevy_ecs::system::Query<'w, 's, D::Backend, F::Backend>,
+            >,
+    {
+        QueryBuilder { inner: builder }
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = D::Item<'_>> + '_ {
         self.inner.iter().map(D::map_read)
     }

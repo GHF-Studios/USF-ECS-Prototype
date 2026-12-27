@@ -77,20 +77,19 @@ struct ManualFinish;
 #[derive(SystemParam)]
 #[system_param(builder)]
 struct PrimaryPositions<'w, 's> {
-    positions: Query<'w, 's, &'static mut definitions::Position, With<definitions::Primary>>,
+    positions: Query<'w, 's, &'static mut definitions::Position>,
 }
 
 impl PrimaryPositions<'static, 'static> {
     fn builder() -> impl SystemParamBuilder<Self> {
         PrimaryPositionsBuilder {
-            positions: ParamBuilder::of::<
-                Query<
-                    'static,
-                    'static,
-                    &'static mut definitions::Position,
-                    With<definitions::Primary>,
-                >,
-            >(),
+            positions: Query::<&'static mut definitions::Position>::with_builder(
+                QueryParamBuilder::<&'static mut definitions::Position, TableStorage, (), _>::new(
+                    |query| {
+                        query.with::<definitions::Primary>();
+                    },
+                ),
+            ),
         }
     }
 }

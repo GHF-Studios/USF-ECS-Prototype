@@ -11,6 +11,7 @@ mod entity;
 mod event;
 mod message;
 mod query;
+mod query_builder;
 mod query_param;
 mod query_state;
 mod relationship;
@@ -35,6 +36,7 @@ pub use query::{
     Added, AnyOf, Changed, Has, MutableQueryData, Or, Query, QueryCardinalityError,
     QueryCombinationsMut, QueryData, QueryEntityError, QueryFilter, QueryManyMut, With, Without,
 };
+pub use query_builder::{QueryBuilder, QueryParamBuilder};
 pub use query_param::{Populated, Single};
 pub use query_state::{QueryState, ReadQueryState};
 pub use resource::{
@@ -84,13 +86,13 @@ pub mod prelude {
         EntityRef, Event, Has, In, InMut, InRef, IntoSystem, Local, LocalResourceMut,
         LocalResourceRef, LocalState, LogLevel, MapEntities, Message, MessageId, MessageReader,
         MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut, Or, ParamBuilder, ParamSet,
-        PayloadCloneBehavior, Populated, Query, QueryCardinalityError, QueryCombinationsMut,
-        QueryData, QueryEntityError, QueryFilter, QueryManyMut, QueryState, ReadOnlySystem,
-        ReadOnlySystemParam, ReadQueryState, Ref, RemovedComponents, Res, ResMut, Resource,
-        ResourceMut, ResourceRef, ScheduleBuildSettings, ScheduleLabel, Single, SparseStorage,
-        StaticSystemInput, StaticSystemParam, Storage, StorageKind, System, SystemFlags, SystemIn,
-        SystemInput, SystemParam, SystemParamBuilder, SystemParamError, SystemSet, SystemState,
-        SystemStateFlags, TableStorage, UniqueEntities, With, Without, WorldLocalResourceMut,
-        WorldMut, WorldRef, WorldResourceMut,
+        PayloadCloneBehavior, Populated, Query, QueryBuilder, QueryCardinalityError,
+        QueryCombinationsMut, QueryData, QueryEntityError, QueryFilter, QueryManyMut,
+        QueryParamBuilder, QueryState, ReadOnlySystem, ReadOnlySystemParam, ReadQueryState, Ref,
+        RemovedComponents, Res, ResMut, Resource, ResourceMut, ResourceRef, ScheduleBuildSettings,
+        ScheduleLabel, Single, SparseStorage, StaticSystemInput, StaticSystemParam, Storage,
+        StorageKind, System, SystemFlags, SystemIn, SystemInput, SystemParam, SystemParamBuilder,
+        SystemParamError, SystemSet, SystemState, SystemStateFlags, TableStorage, UniqueEntities,
+        With, Without, WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut,
     };
 }

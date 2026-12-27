@@ -31,7 +31,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [x] Give `Local<T>` a USF-owned `LocalState` initialization contract. `Default` is automatic and custom initialization receives `WorldMut`.
 - [x] Match Bevy's `SystemInput` associated types and wrapping contract, with USF forms of `In`, `InRef`, `InMut`, `StaticSystemInput`, optional/tuple inputs, and a derive for single-field custom input wrappers.
 - [x] Expose stateful system conversion, input/output piping, output mapping, pre-supplied mutable input, initialization, execution, and read-only execution through USF-facing traits and `WorldMut`/`WorldRef`.
-- [ ] Add `with_input_from`, `FromInput` conversion authoring, and configurable query-builder helpers for custom `SystemParam` fields.
+- [ ] Add `with_input_from` and `FromInput` conversion authoring for input-bearing systems. Runtime query filter builders for custom `SystemParam` fields are now available through a fixed, statically typed query data shape.
 - [x] Derive named query views by composing supported USF query fields. `#[derive(QueryData)]` emits the read mapping, and `#[query_data(mutable)]` also emits mutable item mapping; content does not name backend traits.
 - [x] Keep backend-associated types off the ordinary `QueryData`/`MutableQueryData` marker traits. The derive and built-in shapes implement explicitly hidden bridge traits; advanced custom fetch/access semantics still require that bridge and its substrate types.
 - [ ] Audit every public trait, generic bound, associated type, derive expansion, and rustdoc signature for backend types. Keep necessary backend bridges private or explicitly hidden and prove content can use the mechanism without a Bevy path.
@@ -55,7 +55,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [ ] Add sorted/contiguous query iteration where the backend offers it and the semantics can be represented without exposing backend iterator types.
 - [x] Add separate persistent read-only and mutable query states, with basic many-entity and individual access.
 - [ ] Complete `QueryState` manual-tick and access-introspection operations needed for queries outside ordinary system parameters. Read-only state now supports manual shared-borrow iteration and lookup after explicit archetype refresh; mutable state still uses auto-refreshing exclusive access.
-- [ ] Add an authored query builder for runtime-composed query shapes if it can remain typed enough to preserve access checking; otherwise record the specific dynamic use case that needs another contract.
+- [x] Add an authored query builder for runtime filter composition on a fixed statically typed query data shape. The builder only exposes USF component/filter types; it cannot change the query item's data shape or accept component IDs.
 - [x] Expose `Ref<T>` / `Mut<T>`-shaped component query items and USF-owned `ChangeTick` values; component, resource, and local-resource handles expose added/changed checks and last-changed ticks.
 - [x] Expose world-issued periodic change-tick maintenance tokens and pass them to manually managed systems without exposing backend tick internals. Query-state manual-tick behavior remains open.
 
