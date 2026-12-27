@@ -15,6 +15,71 @@ pub enum ScheduleExecutorError {
     MultiThreadedUnavailable,
 }
 
+/// How much schedule structure to remove with a system set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ScheduleCleanupPolicy {
+    /// Remove the set and its systems, preserving transitive ordering where
+    /// possible. Nested sets are retained.
+    #[default]
+    RemoveSetAndSystems,
+    /// Remove only the systems in the set and preserve the set itself.
+    RemoveSystemsOnly,
+    /// Remove the set and its systems without repairing transitive ordering.
+    RemoveSetAndSystemsAllowBreakages,
+    /// Remove only the systems without repairing transitive ordering.
+    RemoveSystemsOnlyAllowBreakages,
+}
+
+/// Failure while editing an app schedule.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ScheduleEditError {
+    /// The schedule graph must be initialized before this edit can be applied.
+    Uninitialized,
+    /// The requested set is not present in the schedule.
+    SetNotFound,
+    /// The requested schedule is not present in the app.
+    ScheduleNotFound,
+    /// The schedule failed to rebuild after the edit.
+    ScheduleBuildFailed,
+}
+
+impl ScheduleCleanupPolicy {
+    pub(crate) fn backend(self) -> bevy_ecs::schedule::ScheduleCleanupPolicy {
+        use bevy_ecs::schedule::ScheduleCleanupPolicy as Backend;
+        match self {
+            Self::RemoveSetAndSystems => Backend::RemoveSetAndSystems,
+            Self::RemoveSystemsOnly => Backend::RemoveSystemsOnly,
+            Self::RemoveSetAndSystemsAllowBreakages => Backend::RemoveSetAndSystemsAllowBreakages,
+            Self::RemoveSystemsOnlyAllowBreakages => Backend::RemoveSystemsOnlyAllowBreakages,
+        }
+    }
+}
+
+impl ScheduleEditError {
+    pub(crate) fn from_backend(error: bevy_ecs::schedule::ScheduleError) -> Self {
+        use bevy_ecs::schedule::ScheduleError as Backend;
+        match error {
+            Backend::Uninitialized => Self::Uninitialized,
+            Backend::SetNotFound => Self::SetNotFound,
+            Backend::ScheduleNotFound => Self::ScheduleNotFound,
+            Backend::ScheduleBuildError(_) => Self::ScheduleBuildFailed,
+        }
+    }
+}
+
+impl core::fmt::Display for ScheduleEditError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Uninitialized => f.write_str("schedule must be initialized before editing"),
+            Self::SetNotFound => f.write_str("system set was not found in the schedule"),
+            Self::ScheduleNotFound => f.write_str("schedule was not found in the app"),
+            Self::ScheduleBuildFailed => f.write_str("schedule failed to rebuild after editing"),
+        }
+    }
+}
+
+impl core::error::Error for ScheduleEditError {}
+
 /// A copy-out view of the executable systems in one schedule.
 ///
 /// `execution_order` is absent until the backend has initialized the schedule;

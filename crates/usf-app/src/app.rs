@@ -167,6 +167,18 @@ impl App {
         self
     }
 
+    /// Remove systems belonging to a configured set in the selected schedule.
+    /// The backend may rebuild the schedule immediately to preserve its graph
+    /// invariants; use an `AllowBreakages` policy only when that is intended.
+    pub fn remove_systems_in_set<L: ScheduleTarget, S: usf_ecs::SystemSet>(
+        &mut self,
+        schedule: L,
+        set: S,
+        policy: crate::ScheduleCleanupPolicy,
+    ) -> Result<usize, crate::ScheduleEditError> {
+        schedule.remove_systems_in_set(self, set, policy)
+    }
+
     pub fn add_message<T: Send + Sync + 'static>(&mut self) -> &mut Self {
         self.inner.add_message::<Message<T>>();
         self

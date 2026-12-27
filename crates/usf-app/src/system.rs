@@ -1,4 +1,7 @@
-use crate::{App, Schedule, ScheduleExecutor, ScheduleExecutorError, ScheduleInspection};
+use crate::{
+    App, Schedule, ScheduleCleanupPolicy, ScheduleEditError, ScheduleExecutor,
+    ScheduleExecutorError, ScheduleInspection,
+};
 use usf_ecs::{BackendScheduleLabel, BackendSystemSet, SystemSet};
 
 /// A system or system composition accepted by the application scheduler.
@@ -25,6 +28,18 @@ pub trait ScheduleTarget: Sized {
     fn add_to_sub_app<Marker, F: SystemFunction<Marker>>(self, app: &mut crate::SubApp, systems: F);
     fn configure_app(self, app: &mut App, sets: SystemSetConfigs);
     fn configure_sub_app(self, app: &mut crate::SubApp, sets: SystemSetConfigs);
+    fn remove_systems_in_set<S: SystemSet>(
+        self,
+        app: &mut App,
+        set: S,
+        policy: ScheduleCleanupPolicy,
+    ) -> Result<usize, ScheduleEditError>;
+    fn remove_systems_in_set_from_sub_app<S: SystemSet>(
+        self,
+        app: &mut crate::SubApp,
+        set: S,
+        policy: ScheduleCleanupPolicy,
+    ) -> Result<usize, ScheduleEditError>;
     fn init_app(self, app: &mut App);
     fn run_app(self, app: &mut App);
     fn run_sub_app(self, app: &mut crate::SubApp);
@@ -63,6 +78,36 @@ impl ScheduleTarget for Schedule {
 
     fn configure_sub_app(self, app: &mut crate::SubApp, sets: SystemSetConfigs) {
         app.inner.configure_sets(self.backend_label(), sets.inner);
+    }
+
+    fn remove_systems_in_set<S: SystemSet>(
+        self,
+        app: &mut App,
+        set: S,
+        policy: ScheduleCleanupPolicy,
+    ) -> Result<usize, ScheduleEditError> {
+        app.inner
+            .remove_systems_in_set(
+                self.backend_label(),
+                BackendSystemSet(set),
+                policy.backend(),
+            )
+            .map_err(ScheduleEditError::from_backend)
+    }
+
+    fn remove_systems_in_set_from_sub_app<S: SystemSet>(
+        self,
+        app: &mut crate::SubApp,
+        set: S,
+        policy: ScheduleCleanupPolicy,
+    ) -> Result<usize, ScheduleEditError> {
+        app.inner
+            .remove_systems_in_set(
+                self.backend_label(),
+                BackendSystemSet(set),
+                policy.backend(),
+            )
+            .map_err(ScheduleEditError::from_backend)
     }
 
     fn init_app(self, app: &mut App) {
@@ -133,6 +178,36 @@ impl<L: usf_ecs::ScheduleLabel> ScheduleTarget for L {
     fn configure_sub_app(self, app: &mut crate::SubApp, sets: SystemSetConfigs) {
         app.inner
             .configure_sets(BackendScheduleLabel(self), sets.inner);
+    }
+
+    fn remove_systems_in_set<S: SystemSet>(
+        self,
+        app: &mut App,
+        set: S,
+        policy: ScheduleCleanupPolicy,
+    ) -> Result<usize, ScheduleEditError> {
+        app.inner
+            .remove_systems_in_set(
+                BackendScheduleLabel(self),
+                BackendSystemSet(set),
+                policy.backend(),
+            )
+            .map_err(ScheduleEditError::from_backend)
+    }
+
+    fn remove_systems_in_set_from_sub_app<S: SystemSet>(
+        self,
+        app: &mut crate::SubApp,
+        set: S,
+        policy: ScheduleCleanupPolicy,
+    ) -> Result<usize, ScheduleEditError> {
+        app.inner
+            .remove_systems_in_set(
+                BackendScheduleLabel(self),
+                BackendSystemSet(set),
+                policy.backend(),
+            )
+            .map_err(ScheduleEditError::from_backend)
     }
 
     fn init_app(self, app: &mut App) {

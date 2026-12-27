@@ -15,6 +15,9 @@ struct Body {
 #[derive(Default)]
 struct Tick(u32);
 
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct MotionSet;
+
 fn spawn_bodies(mut commands: Commands) {
     commands.spawn(Body {
         position: Position(-2.0),
@@ -49,7 +52,7 @@ fn main() {
     let mut app = App::new();
     app.insert_resource(Tick::default())
         .add_systems(Startup, spawn_bodies)
-        .add_systems(FixedUpdate, advance)
+        .add_systems(FixedUpdate, advance.in_set(MotionSet))
         .add_systems(Update, report);
 
     // Direct schedule calls are useful for a deterministic content example.
@@ -70,4 +73,13 @@ fn main() {
         .run_system_once_with(count_at_least, -100.0)
         .expect("one-shot query system runs");
     println!("one-shot query result: {count}");
+
+    let removed = app
+        .remove_systems_in_set(
+            FixedUpdate,
+            MotionSet,
+            ScheduleCleanupPolicy::RemoveSystemsOnly,
+        )
+        .expect("initialized schedule set can be edited");
+    println!("removed systems: {removed}");
 }
