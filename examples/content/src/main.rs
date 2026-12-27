@@ -38,6 +38,13 @@ fn report(bodies: Query<&'static Position>, tick: Res<Tick>) {
     println!("tick {}: positions {positions:?}", tick.0);
 }
 
+fn count_at_least(In(minimum): In<f64>, positions: Query<&'static Position>) -> usize {
+    positions
+        .iter()
+        .filter(|position| position.0 >= minimum)
+        .count()
+}
+
 fn main() {
     let mut app = App::new();
     app.insert_resource(Tick::default())
@@ -57,4 +64,10 @@ fn main() {
     if let Some(schedule) = app.inspect_schedule(FixedUpdate) {
         println!("FixedUpdate inspection: {schedule:?}");
     }
+
+    let count = app
+        .world_mut()
+        .run_system_once_with(count_at_least, -100.0)
+        .expect("one-shot query system runs");
+    println!("one-shot query result: {count}");
 }

@@ -1,6 +1,7 @@
 use crate::{
     BackendCommandsExt, Bundle, Commands, Component, ComponentMut, ComponentType, Entity,
-    EntityEvent, Event, Resource, Storage, TableStorage, WorldLocalResourceMut, WorldResourceMut,
+    EntityEvent, Event, Resource, Storage, System, TableStorage, WorldLocalResourceMut,
+    WorldResourceMut,
 };
 
 /// Restricted world access available during component lifecycle callbacks.
@@ -200,6 +201,38 @@ impl<'w> WorldMut<'w> {
     {
         let id = self.inner.register_system(system);
         crate::SystemId::new(Entity::from_backend(id.entity()))
+    }
+
+    /// Convert, initialize, and run a fresh system instance once. Its local
+    /// system state is discarded after the call; use [`register_system`](Self::register_system)
+    /// when state must persist across runs.
+    pub fn run_system_once<O, M, S>(
+        &mut self,
+        system: S,
+    ) -> Result<O, crate::SystemRunError>
+    where
+        S: crate::IntoSystem<(), O, M>,
+    {
+        self.run_system_once_with(system, ())
+    }
+
+    /// Convert, initialize, and run a fresh system instance once with caller
+    /// input. Its local system state is discarded after the call.
+    pub fn run_system_once_with<I, O, M, S>(
+        &mut self,
+        system: S,
+        input: <I as crate::SystemInput>::Inner<'_>,
+    ) -> Result<O, crate::SystemRunError>
+    where
+        I: crate::SystemInput + crate::__private::SystemInput + 'static,
+        for<'i> I: crate::__private::SystemInput<Inner<'i> = <I as crate::SystemInput>::Inner<'i>>,
+        S: crate::IntoSystem<I, O, M>,
+    {
+        let mut system = <S as crate::IntoSystem<I, O, M>>::into_system(system);
+        system.initialize(self);
+        system
+            .run(input, self)
+            .map_err(crate::SystemRunError::new)
     }
 
     /// Register a zero-sized system type once per world. Repeated registration

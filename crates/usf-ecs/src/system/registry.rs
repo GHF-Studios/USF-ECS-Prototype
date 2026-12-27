@@ -145,7 +145,7 @@ pub struct SystemRunError {
 }
 
 impl SystemRunError {
-    fn new(inner: crate::__private::RunSystemError) -> Self {
+    pub(crate) fn new(inner: crate::__private::RunSystemError) -> Self {
         Self { inner }
     }
 }
