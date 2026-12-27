@@ -22,6 +22,23 @@ An item is complete only when its meaning is explicit, the relevant current code
 - [x] Record a content-ownership question in Loo Cast: the public `loo-cast-game` crate installs game plugins, while a large `spacetime-engine::game` module currently contains game systems and domains. Decide whether this is intended Engine-owned reusable gameplay machinery, misplaced Game content, or a staged structure before assigning USF content to either artifact.
 - [ ] Reconcile the current facts and APIs with the dated Living Map / Stage 1 documents, marking stale descriptions without erasing their research history.
 
+### Coverage map to the Proposed Changeset
+
+| Changeset area | Candidate TODO coverage |
+| --- | --- |
+| Core boundaries / ECS foundation | 1, 6, 9, 13 |
+| Phenomena | 2, 4 |
+| Fields | 3 |
+| Kernels | 6 |
+| Classifiers | 5 |
+| Semantic State | 1, 5 |
+| Authority and ownership | 2, 6, 9 |
+| Scale | 8 |
+| Composition and execution | 6, 7, 9 |
+| Progressive POC validation | 10 |
+
+This map is a completeness check, not a claim that the Proposed Changeset captures every research question. The long-range map and cross-repository questions add work beyond those ten headings.
+
 ## 1. USF meaning and invariants
 
 *Priority: Critical — discuss before designing a broad authoring API.*
@@ -47,6 +64,7 @@ An item is complete only when its meaning is explicit, the relevant current code
 - [ ] Define authored relation identity, direction, cardinality, ownership, lifecycle, replacement/removal, stale endpoints, cycles, and whether a relation is state, law, an event, or some combination.
 - [ ] Separate relations from causal influence. A stored association must not imply physical interaction, information propagation, authority, or execution ordering unless the content contract says so.
 - [ ] Define participant communication forms and timing: request, response, event, message, observation, command, and direct read/write. Clarify which are durable, buffered, immediate, retryable, or lossy.
+- [ ] Define their meanings independently of Bevy transport names. Test candidate distinctions such as event-as-occurrence, request-as-possible-action, response-as-resolution, message-as-delivery mechanism, and command-as-authorized state-change request; keep or revise each distinction only if it helps the content contract.
 - [ ] Define how participants can request or influence a transition without being granted authority to publish it. Decide how arbitration, rejection, conflict, and failure are represented.
 - [ ] Define whether accepted relation changes participate in the same coherent transition as Phenomena, Fields, Semantic State, and mechanism memory.
 - [ ] Establish a minimal authored example where independently authored participants communicate through the agreed contracts without knowing each other’s internals.
@@ -67,6 +85,8 @@ An item is complete only when its meaning is explicit, the relevant current code
 - [ ] Give Field domains, units, coordinate/frame interpretation, scale applicability, temporal evaluation, and precision/approximation explicit content-facing meaning where the example needs them.
 - [ ] Rebuild the POC Mass and Gravity Field example from the agreed contract: physical Phenomena are not stored inside a Field; the mass distribution is derived from their authored properties; gravity is a computed Field with inspectable procedures.
 - [ ] Separate the Field authoring/model contract from display methods. A visualization can request samples at its chosen resolution without turning that sample layout into Field ontology.
+- [ ] Research a USF-facing mathematical/value layer: vectors and coordinate values, units/dimensions, numeric precision, conversions, and reusable mathematical procedures. Decide what should be a Core contract, POC content, an ECS substrate utility, or a wrapped external dependency; do not make `Vec3`/glam/Bevy the default meaning by accident.
+- [ ] Test whether one authored procedure can be reused across Field evaluation, Field contribution transfer, Phenomenon behavior, and classification without forcing those domains into one universal “function node” abstraction.
 
 ## 4. Phenomena and physical properties
 
@@ -117,6 +137,8 @@ An item is complete only when its meaning is explicit, the relevant current code
 - [ ] Make one registration/reference of a Universe composition transitively identify its included content while avoiding a second hand-maintained inventory that can disagree.
 - [ ] Preserve the focused-file authoring goal (`Name.phenomenon.rs`, `Name.field.rs`, `Name.semantic_state.rs`, `Name.classifier.rs`, `Name.kernel.rs`) with regular Rust tooling, diagnostics, navigation, and completion. Validate the build approach against LSP and readable compiler errors.
 - [ ] Define how authored modules enter a Universe: explicit nested references, a typed collection, derive metadata, or another reviewed mechanism. Avoid runtime magic registration and hidden `build.rs` discovery unless the authoring benefit outweighs tooling costs.
+- [ ] Settle the intended content-pack shape: ordinary integrated crate code under `src/`, focused authored concept modules under `usf-content/`, and one Universe composition that nests/references homogeneous collections. Confirm the layout works with ordinary Rust module compilation, LSP navigation, diagnostics, and autocomplete without a separate content crate.
+- [ ] Prototype the least opaque Rust inclusion mechanism for files outside `src/` and inspect actual IDE/compiler diagnostics before choosing it. Reject code generation or procedural macros if they make common errors point away from the authored file or hide ordinary Rust semantics.
 - [ ] Define the minimal authoring interface for pure data definitions and for behavior/stateful closures or objects. Do not force all concepts into one function signature or one trait shape.
 - [ ] Ensure concepts can be added in focused source files and included by composition without editing unrelated runtime/host code or recreating a parallel inventory.
 - [ ] Define how authored content is versioned, selected, seeded, and instantiated, keeping content identity separate from an instance’s mutable Universe State.
@@ -171,6 +193,7 @@ An item is complete only when its meaning is explicit, the relevant current code
 *Priority: Research now; integration only after semantic mappings and runtime compatibility are clear.*
 
 - [ ] Map the distinct graphs: Rust crate dependencies, Vapor artifact dependencies/roles, USF Universe composition, and in-Universe relationships. Specify which layer owns each edge and identity.
+- [ ] Keep source-authored Vapor manifests, provider candidate catalogs, exact resolved artifact graphs, and host acquisition/installation separate from compiled USF content definitions and instantiated Universe state. Define only the bridges each layer actually needs.
 - [ ] Define whether USF content is an Engine/Game/Mod crate, another Vapor artifact role, a nested content pack, or simply Rust content within an artifact. Do not add a Vapor content kind before an actual packaging need is established.
 - [ ] Define how a Vapor `ContentVersionId`/`VaporId` maps, if at all, to a USF Universe Definition identity and how exact dependency versions select executable simulation content.
 - [ ] Audit whether `spacetime-engine::game` owns reusable engine services or Loo Cast-specific content currently located under the Engine crate; use the answer to place any future USF-authored game concepts.
@@ -191,7 +214,19 @@ An item is complete only when its meaning is explicit, the relevant current code
 - [ ] Separate inspection of definitions/content from inspection of current runtime state and history; show their provenance and authority clearly.
 - [ ] Revisit the runtime workbench only after the stable observation/command contracts exist; remove app-specific gravity knowledge from generic UI paths.
 
-## 13. Research discipline and completion record
+## 13. Code organization and quality
+
+*Priority: High; architecture must be readable in the actual tree.*
+
+- [ ] Map each Core, POC, ECS/host, and UI module to one responsibility, one owner, and one authority. Find files and folders that describe overlapping perspectives (for example `runtime/`, `orbit/`, and `gravity_runtime`) and decide a single ownership axis for each.
+- [ ] Keep USF Core small and intentional; put USF-specific definitions and behavior in POC content; keep Bevy hosting and UI downstream. Do not solve unclear ownership by adding a generic framework layer.
+- [ ] Audit every POC type/function for duplicated definition inventories, state projections, hidden side effects, plumbing ceremony, and domain code stranded in integration modules.
+- [ ] Make the copyable authored-content example readable end to end. Use the user’s rough “under about 2,500 lines of core POC content” as a bloat signal, not a LOC optimization target; explain any code that remains large by an actual responsibility.
+- [ ] Review long/complex functions and module-level dependency direction after the end-to-end content path is concrete. Shorten only where responsibilities become clearer, not by fragmenting code into meaningless files.
+- [ ] Preserve the test constraint: remove/avoid tests without clear authored invariants. Put important invariants beside the API contract and add only focused checks that protect a named invariant or compiler-facing authoring promise.
+- [ ] Keep changes reviewable and reversible. Commit only scoped, described changes; preserve unrelated local artifacts and report when network policy prevents pushing.
+
+## 14. Research discipline and completion record
 
 - [ ] Keep the Living Research Map as the source for open questions, evidence, and rejected alternatives; cross-link decisions rather than copying the entire map into this checklist.
 - [ ] Keep the Proposed Changeset as requirements intent and this TODO as a candidate work/evidence inventory. Do not convert every hypothesis into an implementation task.
