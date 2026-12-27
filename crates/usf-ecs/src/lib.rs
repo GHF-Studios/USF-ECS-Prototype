@@ -29,7 +29,7 @@ pub use component::{
     Component, ComponentHook, ComponentMut, ComponentType, PayloadCloneBehavior,
     RequiredComponentsBuilder, SparseStorage, Storage, StorageKind, TableStorage,
 };
-pub use entity::{Entity, EntityMap, EntityMapper, MapEntities, UniqueEntities};
+pub use entity::{Entity, EntityMap, EntityMapper, EntitySpawnError, MapEntities, UniqueEntities};
 pub use event::{EntityEvent, Event};
 pub use message::{Message, MessageId, MessageReader, MessageWriter};
 pub use query::{
@@ -84,10 +84,10 @@ pub mod prelude {
         Added, AnyOf, Bundle, ChangeTick, Changed, CheckChangeTicks, Command, Commands, Component,
         ComponentHook, ComponentHookContext, ComponentMut, ComponentType, DeferredWorld, Entity,
         EntityCommands, EntityEvent, EntityMap, EntityMapper, EntityMut, EntityNotSpawned,
-        EntityRef, Event, Has, In, InMut, InRef, IntoSystem, Local, LocalResourceMut,
-        LocalResourceRef, LocalState, LogLevel, MapEntities, Message, MessageId, MessageReader,
-        MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut, Or, ParamBuilder, ParamSet,
-        PayloadCloneBehavior, Populated, Query, QueryBuilder, QueryCardinalityError,
+        EntityRef, EntitySpawnError, Event, Has, In, InMut, InRef, IntoSystem, Local,
+        LocalResourceMut, LocalResourceRef, LocalState, LogLevel, MapEntities, Message, MessageId,
+        MessageReader, MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut, Or, ParamBuilder,
+        ParamSet, PayloadCloneBehavior, Populated, Query, QueryBuilder, QueryCardinalityError,
         QueryCombinationsMut, QueryData, QueryEntityError, QueryFilter, QueryManyMut,
         QueryParamBuilder, QueryState, ReadOnlySystem, ReadOnlySystemParam, ReadQueryState, Ref,
         RegisteredSystemError, RemovedComponents, Res, ResMut, Resource, ResourceMut, ResourceRef,

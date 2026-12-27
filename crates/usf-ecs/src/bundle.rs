@@ -3,6 +3,26 @@ use crate::{Commands, Component, ComponentType, Entity, Storage, WorldMut};
 /// A group of USF component carriers that can be spawned or inserted together.
 /// Implementations are provided for a single carrier and tuples of carriers.
 pub trait Bundle {
+    /// Materialize a reserved entity with this bundle.
+    ///
+    /// The default path first creates the empty entity and then inserts the
+    /// bundle through its ordinary USF insertion contract. Backends may
+    /// override this when they can construct the complete entity directly.
+    fn spawn_at_into<'w>(
+        self,
+        world: &'w mut WorldMut<'_>,
+        entity: Entity,
+    ) -> Result<crate::EntityMut<'w>, crate::EntitySpawnError>
+    where
+        Self: Sized,
+    {
+        drop(world.spawn_empty_at(entity)?);
+        if !self.insert_into(world, entity) {
+            return Err(crate::EntitySpawnError::Disappeared(entity));
+        }
+        Ok(world.entity_mut(entity))
+    }
+
     /// Spawn a sequence through this bundle's internal backend conversion.
     /// Implementations may use a native batch path without exposing its type.
     fn spawn_many_into<I>(bundles: I, world: &mut WorldMut<'_>) -> Vec<Entity>

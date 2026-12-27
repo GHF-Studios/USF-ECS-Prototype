@@ -147,3 +147,43 @@ impl Entity {
         self.0.index_u32()
     }
 }
+
+/// A failure while materializing a reserved entity identity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EntitySpawnError {
+    /// The identity was not allocated by this world's entity allocator.
+    Invalid(Entity),
+    /// The identity already has a live entity.
+    AlreadySpawned,
+    /// The entity was removed while its bundle was being inserted.
+    Disappeared(Entity),
+}
+
+impl From<bevy_ecs::entity::SpawnError> for EntitySpawnError {
+    fn from(error: bevy_ecs::entity::SpawnError) -> Self {
+        match error {
+            bevy_ecs::entity::SpawnError::Invalid(error) => {
+                Self::Invalid(Entity::from_backend(error.entity))
+            }
+            bevy_ecs::entity::SpawnError::AlreadySpawned => Self::AlreadySpawned,
+        }
+    }
+}
+
+impl core::fmt::Display for EntitySpawnError {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::Invalid(entity) => write!(
+                formatter,
+                "entity {entity:?} was not allocated by this world"
+            ),
+            Self::AlreadySpawned => formatter.write_str("entity is already spawned"),
+            Self::Disappeared(entity) => write!(
+                formatter,
+                "entity {entity:?} disappeared while being materialized"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for EntitySpawnError {}

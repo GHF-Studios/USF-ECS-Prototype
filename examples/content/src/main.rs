@@ -428,6 +428,18 @@ fn main() {
         .world_mut()
         .spawn((definitions::Position(0.0), definitions::Velocity(0.5)))
         .id();
+    let reserved = app.world_mut().reserve_entity();
+    assert!(!app.world().contains_entity(reserved));
+    let materialized = app
+        .world_mut()
+        .spawn_at(reserved, definitions::Position(-2.0))
+        .unwrap()
+        .id();
+    assert_eq!(materialized, reserved);
+    assert!(matches!(
+        app.world_mut().spawn_empty_at(reserved),
+        Err(EntitySpawnError::AlreadySpawned)
+    ));
     let direct_observer_calls = Arc::new(AtomicUsize::new(0));
     let direct_target = app.world_mut().spawn_empty().id();
     let direct_calls = Arc::clone(&direct_observer_calls);
@@ -511,7 +523,7 @@ fn main() {
     drop(world);
     let read_world = app.world();
     let position_count = read_positions.len(&read_world);
-    assert_eq!(position_count, 8);
+    assert_eq!(position_count, 9);
     read_positions.update_archetypes(&read_world);
     let first_read = read_positions.iter_manual(&read_world);
     let second_read = read_positions.iter_manual(&read_world);
@@ -520,7 +532,7 @@ fn main() {
             .zip(second_read)
             .filter(|(left, right)| left.0 == right.0)
             .count(),
-        8
+        9
     );
     assert_eq!(
         read_positions.get_manual(&read_world, entity).unwrap().0,
@@ -566,7 +578,7 @@ fn main() {
     ));
     assert!(selected.fetch_next().is_none());
     let position_count = positions.iter_mut(&mut world).count();
-    assert_eq!(position_count, 8);
+    assert_eq!(position_count, 9);
     drop(world);
     assert_eq!(
         app.sub_app_world("observer")
@@ -599,7 +611,7 @@ fn main() {
     primary_state.apply(&mut world_mut);
     drop(world_mut);
     let world = app.world();
-    assert_eq!(world.get_resource::<definitions::HookAdds>().unwrap().0, 8);
+    assert_eq!(world.get_resource::<definitions::HookAdds>().unwrap().0, 9);
     let position = world
         .get::<definitions::Position, TableStorage>(entity)
         .unwrap();

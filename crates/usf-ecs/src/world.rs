@@ -241,6 +241,42 @@ impl<'w> WorldMut<'w> {
             inner: self.inner.spawn_empty(),
         }
     }
+
+    /// Allocate an identity that can be materialized later with [`WorldMut::spawn_at`].
+    ///
+    /// The returned identity is not yet a live entity: lookups and queries do
+    /// not see it until it is spawned.
+    pub fn reserve_entity(&mut self) -> Entity {
+        Entity::from_backend(self.inner.entity_allocator().alloc())
+    }
+
+    /// Allocate several identities for later materialization.
+    pub fn reserve_entities(&self, count: u32) -> impl Iterator<Item = Entity> + '_ {
+        self.inner
+            .entity_allocator()
+            .alloc_many(count)
+            .map(Entity::from_backend)
+    }
+
+    /// Materialize a previously allocated identity with a component bundle.
+    pub fn spawn_at<B: Bundle>(
+        &mut self,
+        entity: Entity,
+        bundle: B,
+    ) -> Result<EntityMut<'_>, crate::EntitySpawnError> {
+        bundle.spawn_at_into(self, entity)
+    }
+
+    /// Materialize a previously allocated identity without components.
+    pub fn spawn_empty_at(
+        &mut self,
+        entity: Entity,
+    ) -> Result<EntityMut<'_>, crate::EntitySpawnError> {
+        self.inner
+            .spawn_empty_at(entity.backend())
+            .map(|inner| EntityMut { inner })
+            .map_err(Into::into)
+    }
     /// Clone the source entity's cloneable components into a newly spawned
     /// entity. Payloads opt into `Clone` with component derive metadata;
     /// marked entity references are remapped from source to the new identity.
