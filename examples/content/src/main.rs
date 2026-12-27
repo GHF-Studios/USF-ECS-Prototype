@@ -13,6 +13,9 @@ struct Impact(f64);
 
 struct TargetedImpact(f64);
 
+#[derive(Default)]
+struct ObserverEnabled(bool);
+
 #[derive(Component)]
 #[relationship(relationship_target = Children)]
 struct ChildOf(#[entities] Entity);
@@ -115,6 +118,10 @@ fn observe_targeted_impact(
     }
 }
 
+fn accept_impacts(enabled: Res<ObserverEnabled>) -> bool {
+    enabled.0
+}
+
 fn report(
     mut bodies: Query<(&'static Position, &'static Velocity)>,
     tick: Res<Tick>,
@@ -190,15 +197,35 @@ fn count_above_world_threshold(
         .count()
 }
 
-fn verify_relationship_lifecycle() {
+fn demonstrate_relationship_lifecycle_and_observers() {
     let mut app = App::new();
     app.init_resource::<TotalImpact>()
-        .add_observer_system(observe_impact)
-        .add_entity_observer_system(observe_targeted_impact);
+        .init_resource::<ObserverEnabled>()
+        .add_observer_system(observe_impact.run_if(accept_impacts))
+        .add_entity_observer_system(observe_targeted_impact.run_if(accept_impacts));
     let impact_target = app.world_mut().spawn(Position(0.0)).id();
+    // Both handlers are skipped until their read-only world condition is true.
     app.world_mut().trigger(Impact(0.25));
     app.world_mut()
         .trigger_for(impact_target, TargetedImpact(0.5));
+    app.world_mut()
+        .get_resource_mut::<ObserverEnabled>()
+        .expect("observer condition is initialized")
+        .0 = true;
+    app.world_mut().trigger(Impact(0.25));
+    app.world_mut()
+        .trigger_for(impact_target, TargetedImpact(0.5));
+    println!(
+        "observer results: global total={}, targeted position={}",
+        app.world()
+            .get_resource::<TotalImpact>()
+            .expect("observer resource is initialized")
+            .0,
+        app.world()
+            .get::<Position, TableStorage>(impact_target)
+            .expect("observer target remains alive")
+            .0,
+    );
     let first_target = app.world_mut().spawn_empty().id();
     let second_target = app.world_mut().spawn_empty().id();
     let source = app.world_mut().spawn_empty().id();
@@ -281,7 +308,7 @@ plugin_group! {
 }
 
 fn main() {
-    verify_relationship_lifecycle();
+    demonstrate_relationship_lifecycle_and_observers();
     let mut app = App::new();
     demonstrate_entity_component_access(&mut app);
     app.insert_sub_app(RenderApp, SubApp::new())

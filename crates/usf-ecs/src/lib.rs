@@ -34,7 +34,11 @@ pub use component::{
 pub use entity::{Entity, EntityMap, EntityMapper, EntitySpawnError, MapEntities, UniqueEntities};
 pub use event::{EntityEvent, Event};
 pub use message::{Message, MessageId, MessageReader, MessageWriter, PopulatedMessageReader};
-pub use observer::{IntoEntityObserverSystem, IntoObserverSystem, ObserverId, On, OnEntity};
+pub use observer::{
+    EntityObserverSystemExt, EntityObserverWithCondition, IntoEntityObserverSystem,
+    IntoObserverSystem, ObserverId, ObserverRunCondition, ObserverSystemExt, ObserverWithCondition,
+    On, OnEntity,
+};
 pub use query::{
     Added, AnyOf, BatchingStrategy, Changed, Has, MutableQueryData, Or, Query,
     QueryCardinalityError, QueryCombinationsMut, QueryData, QueryEntityError, QueryFilter,
@@ -69,6 +73,7 @@ pub use usf_ecs_macros::{
 /// public USF names and does not need to name these backend items.
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::observer::{IntoEntityObserverRegistration, IntoObserverRegistration};
     /// Opaque support bound for USF bundle conversions.
     pub trait BackendBundle: bevy_ecs::bundle::Bundle {}
 
@@ -134,11 +139,12 @@ pub mod prelude {
         Added, AnyOf, BatchingStrategy, Bundle, ChangeTick, Changed, CheckChangeTicks, Command,
         Commands, Component, ComponentHook, ComponentHookContext, ComponentLifecycleKind,
         ComponentMut, ComponentType, Deferred, DeferredWorld, Disabled, Entity, EntityCommands,
-        EntityEvent, EntityMap, EntityMapper, EntityMut, EntityNotSpawned, EntityRef,
-        EntitySpawnError, Event, FromInput, FromWorld, Has, If, In, InMut, InRef,
-        IntoEntityObserverSystem, IntoObserverSystem, IntoSystem, Local, LocalResourceMut,
-        LocalResourceRef, LocalState, LogLevel, MapEntities, Message, MessageId, MessageReader,
-        MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut, ObserverId, On, OnEntity, Or,
+        EntityEvent, EntityMap, EntityMapper, EntityMut, EntityNotSpawned, EntityObserverSystemExt,
+        EntityObserverWithCondition, EntityRef, EntitySpawnError, Event, FromInput, FromWorld, Has,
+        If, In, InMut, InRef, IntoEntityObserverSystem, IntoObserverSystem, IntoSystem, Local,
+        LocalResourceMut, LocalResourceRef, LocalState, LogLevel, MapEntities, Message, MessageId,
+        MessageReader, MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut, ObserverId,
+        ObserverRunCondition, ObserverSystemExt, ObserverWithCondition, On, OnEntity, Or,
         ParallelCommands, ParamBuilder, ParamSet, PayloadCloneBehavior, Populated,
         PopulatedMessageReader, Query, QueryBuilder, QueryCardinalityError, QueryCombinationsMut,
         QueryData, QueryEntityError, QueryFilter, QueryLens, QueryManyMut, QueryParIter,

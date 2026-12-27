@@ -1,4 +1,5 @@
-use usf_ecs::{Commands, Entity, IntoEntityObserverSystem, IntoObserverSystem, ObserverId};
+use usf_ecs::__private::{IntoEntityObserverRegistration, IntoObserverRegistration};
+use usf_ecs::{Commands, Entity, ObserverId};
 
 use crate::{App, SubApp};
 
@@ -9,7 +10,7 @@ impl App {
     pub fn add_observer_system<T, Marker, S>(&mut self, observer: S) -> &mut Self
     where
         T: Send + Sync + 'static,
-        S: IntoObserverSystem<T, Marker> + 'static,
+        S: IntoObserverRegistration<T, Marker> + 'static,
     {
         self.add_observer_system_with_id(observer);
         self
@@ -19,7 +20,7 @@ impl App {
     pub fn add_observer_system_with_id<T, Marker, S>(&mut self, observer: S) -> ObserverId
     where
         T: Send + Sync + 'static,
-        S: IntoObserverSystem<T, Marker> + 'static,
+        S: IntoObserverRegistration<T, Marker> + 'static,
     {
         self.world_mut().add_observer_system(observer)
     }
@@ -30,7 +31,7 @@ impl App {
     pub fn add_entity_observer_system<T, Marker, S>(&mut self, observer: S) -> &mut Self
     where
         T: Send + Sync + 'static,
-        S: IntoEntityObserverSystem<T, Marker> + 'static,
+        S: IntoEntityObserverRegistration<T, Marker> + 'static,
     {
         self.add_entity_observer_system_with_id(observer);
         self
@@ -41,7 +42,7 @@ impl App {
     pub fn add_entity_observer_system_with_id<T, Marker, S>(&mut self, observer: S) -> ObserverId
     where
         T: Send + Sync + 'static,
-        S: IntoEntityObserverSystem<T, Marker> + 'static,
+        S: IntoEntityObserverRegistration<T, Marker> + 'static,
     {
         self.world_mut().add_entity_observer_system(observer)
     }
@@ -148,7 +149,7 @@ impl SubApp {
     pub fn add_observer_system<T, Marker, S>(&mut self, observer: S) -> &mut Self
     where
         T: Send + Sync + 'static,
-        S: IntoObserverSystem<T, Marker> + 'static,
+        S: IntoObserverRegistration<T, Marker> + 'static,
     {
         self.add_observer_system_with_id(observer);
         self
@@ -158,7 +159,7 @@ impl SubApp {
     pub fn add_observer_system_with_id<T, Marker, S>(&mut self, observer: S) -> ObserverId
     where
         T: Send + Sync + 'static,
-        S: IntoObserverSystem<T, Marker> + 'static,
+        S: IntoObserverRegistration<T, Marker> + 'static,
     {
         self.world_mut().add_observer_system(observer)
     }
@@ -169,7 +170,7 @@ impl SubApp {
     pub fn add_entity_observer_system<T, Marker, S>(&mut self, observer: S) -> &mut Self
     where
         T: Send + Sync + 'static,
-        S: IntoEntityObserverSystem<T, Marker> + 'static,
+        S: IntoEntityObserverRegistration<T, Marker> + 'static,
     {
         self.add_entity_observer_system_with_id(observer);
         self
@@ -180,7 +181,7 @@ impl SubApp {
     pub fn add_entity_observer_system_with_id<T, Marker, S>(&mut self, observer: S) -> ObserverId
     where
         T: Send + Sync + 'static,
-        S: IntoEntityObserverSystem<T, Marker> + 'static,
+        S: IntoEntityObserverRegistration<T, Marker> + 'static,
     {
         self.world_mut().add_entity_observer_system(observer)
     }

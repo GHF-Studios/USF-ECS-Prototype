@@ -36,6 +36,201 @@ pub trait IntoEntityObserverSystem<T: Send + Sync + 'static, Marker>:
 {
 }
 
+/// A read-only Boolean system that gates an observer invocation.
+///
+/// Conditions use the same USF system parameters as scheduled systems. They
+/// are checked for every matching trigger and may keep local system state.
+pub trait ObserverRunCondition<Marker>: crate::IntoSystem<(), bool, Marker>
+where
+    <Self as crate::__private::IntoSystem<(), bool, Marker>>::System:
+        crate::__private::ReadOnlySystem,
+{
+}
+
+impl<C, Marker> ObserverRunCondition<Marker> for C
+where
+    C: crate::IntoSystem<(), bool, Marker>,
+    <C as crate::__private::IntoSystem<(), bool, Marker>>::System: crate::__private::ReadOnlySystem,
+{
+}
+
+/// A global observer system with a run condition.
+#[must_use]
+pub struct ObserverWithCondition<T: Send + Sync + 'static, Marker, S: IntoObserverSystem<T, Marker>>
+{
+    inner: bevy_ecs::observer::ObserverWithCondition<crate::Event<T>, Marker, S>,
+}
+
+impl<T, Marker, S> ObserverWithCondition<T, Marker, S>
+where
+    T: Send + Sync + 'static,
+    S: IntoObserverSystem<T, Marker>,
+{
+    /// Add another condition. All conditions must return `true` for the
+    /// observer to run.
+    pub fn run_if<C, ConditionMarker>(self, condition: C) -> Self
+    where
+        C: ObserverRunCondition<ConditionMarker>,
+        <C as crate::__private::IntoSystem<(), bool, ConditionMarker>>::System:
+            crate::__private::ReadOnlySystem,
+    {
+        Self {
+            inner: bevy_ecs::observer::ObserverWithCondition::run_if(self.inner, condition),
+        }
+    }
+}
+
+/// An entity-event observer system with a run condition.
+#[must_use]
+pub struct EntityObserverWithCondition<
+    T: Send + Sync + 'static,
+    Marker,
+    S: IntoEntityObserverSystem<T, Marker>,
+> {
+    inner: bevy_ecs::observer::ObserverWithCondition<crate::EntityEvent<T>, Marker, S>,
+}
+
+impl<T, Marker, S> EntityObserverWithCondition<T, Marker, S>
+where
+    T: Send + Sync + 'static,
+    S: IntoEntityObserverSystem<T, Marker>,
+{
+    /// Add another condition. All conditions must return `true` for the
+    /// observer to run.
+    pub fn run_if<C, ConditionMarker>(self, condition: C) -> Self
+    where
+        C: ObserverRunCondition<ConditionMarker>,
+        <C as crate::__private::IntoSystem<(), bool, ConditionMarker>>::System:
+            crate::__private::ReadOnlySystem,
+    {
+        Self {
+            inner: bevy_ecs::observer::ObserverWithCondition::run_if(self.inner, condition),
+        }
+    }
+}
+
+/// Adds run conditions to a global-event observer system.
+pub trait ObserverSystemExt<T: Send + Sync + 'static, Marker>:
+    IntoObserverSystem<T, Marker> + Sized
+{
+    /// Run this observer only when the condition returns `true`.
+    fn run_if<C, ConditionMarker>(self, condition: C) -> ObserverWithCondition<T, Marker, Self>
+    where
+        C: ObserverRunCondition<ConditionMarker>,
+        <C as crate::__private::IntoSystem<(), bool, ConditionMarker>>::System:
+            crate::__private::ReadOnlySystem,
+    {
+        ObserverWithCondition {
+            inner: bevy_ecs::observer::ObserverSystemExt::run_if(self, condition),
+        }
+    }
+}
+
+impl<T, Marker, S> ObserverSystemExt<T, Marker> for S
+where
+    T: Send + Sync + 'static,
+    S: IntoObserverSystem<T, Marker>,
+{
+}
+
+/// Adds run conditions to an entity-event observer system.
+pub trait EntityObserverSystemExt<T: Send + Sync + 'static, Marker>:
+    IntoEntityObserverSystem<T, Marker> + Sized
+{
+    /// Run this observer only when the condition returns `true`.
+    fn run_if<C, ConditionMarker>(
+        self,
+        condition: C,
+    ) -> EntityObserverWithCondition<T, Marker, Self>
+    where
+        C: ObserverRunCondition<ConditionMarker>,
+        <C as crate::__private::IntoSystem<(), bool, ConditionMarker>>::System:
+            crate::__private::ReadOnlySystem,
+    {
+        EntityObserverWithCondition {
+            inner: bevy_ecs::observer::ObserverSystemExt::run_if(self, condition),
+        }
+    }
+}
+
+impl<T, Marker, S> EntityObserverSystemExt<T, Marker> for S
+where
+    T: Send + Sync + 'static,
+    S: IntoEntityObserverSystem<T, Marker>,
+{
+}
+
+/// Internal registration conversion shared by raw and conditioned handlers.
+#[doc(hidden)]
+pub struct ObserverRegistration {
+    inner: bevy_ecs::observer::Observer,
+}
+
+/// Internal conversion accepted by observer registration methods.
+#[doc(hidden)]
+pub trait IntoObserverRegistration<T: Send + Sync + 'static, Marker> {
+    fn into_observer_registration(self) -> ObserverRegistration;
+}
+
+impl<T, Marker, S> IntoObserverRegistration<T, Marker> for S
+where
+    T: Send + Sync + 'static,
+    S: IntoObserverSystem<T, Marker> + bevy_ecs::observer::IntoObserver<(crate::Event<T>, Marker)>,
+{
+    fn into_observer_registration(self) -> ObserverRegistration {
+        ObserverRegistration {
+            inner: bevy_ecs::observer::IntoObserver::into_observer(self),
+        }
+    }
+}
+
+impl<T, HandlerMarker, S> IntoObserverRegistration<T, ()>
+    for ObserverWithCondition<T, HandlerMarker, S>
+where
+    T: Send + Sync + 'static,
+    S: IntoObserverSystem<T, HandlerMarker>,
+    bevy_ecs::observer::ObserverWithCondition<crate::Event<T>, HandlerMarker, S>:
+        bevy_ecs::observer::IntoObserver<bevy_ecs::observer::ObserverWithConditionMarker>,
+{
+    fn into_observer_registration(self) -> ObserverRegistration {
+        ObserverRegistration {
+            inner: bevy_ecs::observer::IntoObserver::into_observer(self.inner),
+        }
+    }
+}
+
+pub trait IntoEntityObserverRegistration<T: Send + Sync + 'static, Marker> {
+    fn into_observer_registration(self) -> ObserverRegistration;
+}
+
+impl<T, Marker, S> IntoEntityObserverRegistration<T, Marker> for S
+where
+    T: Send + Sync + 'static,
+    S: IntoEntityObserverSystem<T, Marker>
+        + bevy_ecs::observer::IntoObserver<(crate::EntityEvent<T>, Marker)>,
+{
+    fn into_observer_registration(self) -> ObserverRegistration {
+        ObserverRegistration {
+            inner: bevy_ecs::observer::IntoObserver::into_observer(self),
+        }
+    }
+}
+
+impl<T, HandlerMarker, S> IntoEntityObserverRegistration<T, ()>
+    for EntityObserverWithCondition<T, HandlerMarker, S>
+where
+    T: Send + Sync + 'static,
+    S: IntoEntityObserverSystem<T, HandlerMarker>,
+    bevy_ecs::observer::ObserverWithCondition<crate::EntityEvent<T>, HandlerMarker, S>:
+        bevy_ecs::observer::IntoObserver<bevy_ecs::observer::ObserverWithConditionMarker>,
+{
+    fn into_observer_registration(self) -> ObserverRegistration {
+        ObserverRegistration {
+            inner: bevy_ecs::observer::IntoObserver::into_observer(self.inner),
+        }
+    }
+}
+
 impl<T: Send + Sync + 'static, Marker, S> IntoEntityObserverSystem<T, Marker> for S where
     S: crate::__private::IntoObserverSystem<crate::EntityEvent<T>, Marker>
 {
@@ -60,9 +255,12 @@ impl WorldMut<'_> {
     pub fn add_observer_system<T, Marker, S>(&mut self, observer: S) -> ObserverId
     where
         T: Send + Sync + 'static,
-        S: IntoObserverSystem<T, Marker> + 'static,
+        S: IntoObserverRegistration<T, Marker>,
     {
-        let entity = self.inner.add_observer(observer).id();
+        let entity = self
+            .inner
+            .spawn(observer.into_observer_registration().inner)
+            .id();
         ObserverId {
             world: self.inner.id(),
             entity: Entity::from_backend(entity),
@@ -78,9 +276,12 @@ impl WorldMut<'_> {
     pub fn add_entity_observer_system<T, Marker, S>(&mut self, observer: S) -> ObserverId
     where
         T: Send + Sync + 'static,
-        S: IntoEntityObserverSystem<T, Marker> + 'static,
+        S: IntoEntityObserverRegistration<T, Marker>,
     {
-        let entity = self.inner.add_observer(observer).id();
+        let entity = self
+            .inner
+            .spawn(observer.into_observer_registration().inner)
+            .id();
         ObserverId {
             world: self.inner.id(),
             entity: Entity::from_backend(entity),
