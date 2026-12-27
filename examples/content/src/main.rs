@@ -137,6 +137,7 @@ fn count_above_world_threshold(
 
 fn main() {
     let mut app = App::new();
+    app.add_plugin(TaskPoolPlugin::default());
     app.insert_resource(Tick::default())
         .add_systems(Startup, spawn_bodies)
         .add_systems(FixedUpdate, advance.in_set(MotionSet))

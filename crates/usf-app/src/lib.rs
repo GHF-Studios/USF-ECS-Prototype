@@ -11,6 +11,7 @@ mod plugin;
 mod schedule;
 mod sub_app;
 mod system;
+mod task_pool;
 
 pub use app::{App, AppLifecycleState};
 pub use condition::SystemCondition;
@@ -27,6 +28,7 @@ pub use sub_app::SubApp;
 #[doc(hidden)]
 pub use system::ScheduleTarget;
 pub use system::{IntoSystemConfigs, IntoSystemSetConfigs, SystemConfigs, SystemFunction};
+pub use task_pool::{TaskPoolOptions, TaskPoolPlugin, TaskPoolThreadAssignmentPolicy};
 
 pub const SUBSTRATE_VERSION: &str = "0.20.1";
 
@@ -43,7 +45,8 @@ pub mod prelude {
         Last, Plugin, PluginGroup, PluginGroupBuilder, PostStartup, PostUpdate, PreStartup,
         PreUpdate, RunFixedMainLoop, Schedule, ScheduleCleanupPolicy, ScheduleEditError,
         ScheduleExecutor, ScheduleExecutorError, ScheduleInspection, SpawnScene, Startup, SubApp,
-        SystemCondition, SystemConfigs, SystemFunction, Update,
+        SystemCondition, SystemConfigs, SystemFunction, TaskPoolOptions, TaskPoolPlugin,
+        TaskPoolThreadAssignmentPolicy, Update,
     };
     pub use usf_ecs::prelude::*;
 }
