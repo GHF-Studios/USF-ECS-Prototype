@@ -106,6 +106,38 @@ impl<'w, 's> Commands<'w, 's> {
     pub fn trigger_for<T: Send + Sync + 'static>(&mut self, target: Entity, value: T) {
         self.inner.trigger(EntityEvent::new(target, value));
     }
+
+    /// Register a system once this command queue is applied and return its typed ID.
+    pub fn register_system<I, O, M>(
+        &mut self,
+        system: impl crate::IntoSystem<I, O, M> + 'static,
+    ) -> crate::SystemId<I, O>
+    where
+        I: crate::SystemInput + crate::__private::SystemInput + Send + 'static,
+        for<'i> I: crate::__private::SystemInput<Inner<'i> = <I as crate::SystemInput>::Inner<'i>>,
+        O: Send + 'static,
+    {
+        let id = self.inner.register_system(system);
+        crate::SystemId::new(Entity::from_backend(id.entity()))
+    }
+
+    /// Queue a previously registered no-input, unit-output system for execution.
+    pub fn run_system(&mut self, id: impl Into<crate::SystemId<(), ()>> + Send) {
+        self.inner.run_system(id.into().backend());
+    }
+
+    /// Queue a previously registered unit-output system with its caller input.
+    pub fn run_system_with<I>(
+        &mut self,
+        id: impl Into<crate::SystemId<I, ()>> + Send,
+        input: <I as crate::SystemInput>::Inner<'static>,
+    ) where
+        I: crate::SystemInput + crate::__private::SystemInput + Send + 'static,
+        for<'i> I: crate::__private::SystemInput<Inner<'i> = <I as crate::SystemInput>::Inner<'i>>,
+        <I as crate::SystemInput>::Inner<'static>: Send,
+    {
+        self.inner.run_system_with(id.into().backend(), input);
+    }
     pub fn write_message<T: Send + Sync + 'static>(&mut self, value: T) {
         self.inner.write_message(crate::Message::new(value));
     }

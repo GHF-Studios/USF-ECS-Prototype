@@ -49,6 +49,7 @@ mod definitions {
     pub(super) struct Pulse(pub(super) u32);
     pub(super) struct Contact(pub(super) u32);
     pub(super) struct ContactObservations(pub(super) Arc<AtomicUsize>);
+    pub(super) struct SystemCommandCount(pub(super) u32);
     pub(super) struct PulseSeen(pub(super) u32);
     pub(super) struct ManualCount(pub(super) u32);
     pub(super) struct SubTicks(pub(super) u32);
@@ -194,6 +195,12 @@ fn setup(mut commands: Commands, mut spawned: ResMut<definitions::Spawned>) {
             definitions::SparseMarker,
         ),
     );
+    let registered = commands.register_system(
+        |In(amount): In<u32>, mut count: ResMut<definitions::SystemCommandCount>| {
+            count.0 += amount;
+        },
+    );
+    commands.run_system_with(registered, 2);
 }
 
 fn advance(
@@ -276,6 +283,7 @@ impl Plugin for Content {
         world.insert_resource(definitions::ContactObservations(Arc::new(
             AtomicUsize::new(0),
         )));
+        world.insert_resource(definitions::SystemCommandCount(0));
         world.insert_resource(definitions::PulseSeen(0));
         world.insert_resource(definitions::ManualCount(0));
         world.insert_local_resource(Rc::new(Cell::new(0u32)));
@@ -509,6 +517,13 @@ fn main() {
     assert_eq!(app.world().children_of(parent).collect::<Vec<_>>(), [child]);
     app.update();
     app.update();
+    assert_eq!(
+        app.world()
+            .get_resource::<definitions::SystemCommandCount>()
+            .unwrap()
+            .0,
+        2
+    );
     assert_eq!(
         app.world()
             .get_resource::<definitions::ContactObservations>()
