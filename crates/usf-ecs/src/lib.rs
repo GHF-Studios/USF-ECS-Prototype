@@ -38,7 +38,8 @@ pub use event::{EntityEvent, Event};
 pub use message::{Message, MessageId, MessageReader, MessageWriter, PopulatedMessageReader};
 pub use observer::{
     ComponentAdded, ComponentDespawned, ComponentDiscarded, ComponentInserted,
-    ComponentLifecycleObserverExt, ComponentLifecyclePattern, ComponentRemoved,
+    ComponentLifecycleObserverExt, ComponentLifecycleObserverSystemExt,
+    ComponentLifecycleObserverWithCondition, ComponentLifecyclePattern, ComponentRemoved,
     EntityObserverSystemExt, EntityObserverWithCondition, IntoComponentLifecycleObserver,
     IntoEntityObserverSystem, IntoObserverSystem, ObserverId, ObserverRunCondition,
     ObserverSystemExt, ObserverWithCondition, On, OnComponentLifecycle, OnEntity,
@@ -92,6 +93,7 @@ pub mod __private {
     ) -> &'a mut bevy_ecs::world::World {
         world.inner
     }
+    pub use crate::observer::IntoConditionedComponentLifecycleRegistration;
     pub use crate::query::{
         EntityQueryDataBackend, MutableEntityQueryDataBackend, MutableQueryDataBackend,
         QueryDataBackend,
@@ -148,9 +150,10 @@ pub mod prelude {
         Added, AnyOf, BatchingStrategy, Bundle, ChangeTick, Changed, CheckChangeTicks, Command,
         Commands, Component, ComponentAdded, ComponentDespawned, ComponentDiscarded, ComponentHook,
         ComponentHookContext, ComponentInserted, ComponentLifecycleKind,
-        ComponentLifecycleObserverExt, ComponentLifecyclePattern, ComponentMut, ComponentRemoved,
-        ComponentType, Deferred, DeferredWorld, Disabled, Entity, EntityCommands, EntityEvent,
-        EntityMap, EntityMapper, EntityMut, EntityNotSpawned, EntityObserverSystemExt,
+        ComponentLifecycleObserverExt, ComponentLifecycleObserverSystemExt,
+        ComponentLifecycleObserverWithCondition, ComponentLifecyclePattern, ComponentMut,
+        ComponentRemoved, ComponentType, Deferred, DeferredWorld, Disabled, Entity, EntityCommands,
+        EntityEvent, EntityMap, EntityMapper, EntityMut, EntityNotSpawned, EntityObserverSystemExt,
         EntityObserverWithCondition, EntityRef, EntitySpawnError, Event, FromInput, FromWorld, Has,
         If, In, InMut, InRef, IntoComponentLifecycleObserver, IntoEntityObserverSystem,
         IntoObserverSystem, IntoSystem, Local, LocalResourceMut, LocalResourceRef, LocalState,

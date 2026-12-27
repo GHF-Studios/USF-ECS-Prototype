@@ -1,6 +1,6 @@
 use crate::{
-    Entity, MutableQueryData, QueryData, QueryEntityError, QueryFilter, QueryManyMut,
-    UniqueEntities, WorldMut, WorldRef,
+    Entity, MutableQueryData, QueryData, QueryEntityError, QueryFilter, QueryManyMut, QueryParIter,
+    QueryParIterMut, UniqueEntities, WorldMut, WorldRef,
 };
 use core::cmp::Ordering;
 use core::marker::PhantomData;
@@ -40,6 +40,16 @@ impl<D: QueryData<S>, S: crate::Storage, F: QueryFilter> ReadQueryState<D, S, F>
         'w: 's,
     {
         self.inner.iter(world.inner).map(D::map_read)
+    }
+
+    /// Begin a parallel visit over every matching entity. Archetype matches
+    /// are refreshed before the visit; result order and worker assignment are
+    /// unspecified.
+    pub fn par_iter<'w, 's>(
+        &'s mut self,
+        world: &'w WorldRef<'_>,
+    ) -> QueryParIter<'w, 's, D, S, F> {
+        QueryParIter::from_backend(self.inner.par_iter(world.inner))
     }
 
     /// Visit read-only query results sorted by their authored USF values.
@@ -240,6 +250,16 @@ impl<D: MutableQueryData<S>, S: crate::Storage, F: QueryFilter> QueryState<D, S,
         'w: 's,
     {
         self.inner.iter_mut(world.inner).map(D::map_mut)
+    }
+
+    /// Begin a parallel mutable visit over every matching entity. The query
+    /// state refreshes archetype matches before the visit; result order and
+    /// worker assignment are unspecified.
+    pub fn par_iter_mut<'w, 's>(
+        &'s mut self,
+        world: &'w mut WorldMut<'_>,
+    ) -> QueryParIterMut<'w, 's, D, S, F> {
+        QueryParIterMut::from_backend(self.inner.par_iter_mut(world.inner))
     }
 
     /// Iterate over this query's values without mutating the world.

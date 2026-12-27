@@ -253,21 +253,34 @@ fn demonstrate_relationship_lifecycle_and_observers() {
     let mut app = App::new();
     app.init_resource::<TotalImpact>()
         .init_resource::<ObserverEnabled>()
-        .init_resource::<LifecycleLog>()
-        .add_component_added_observer(observe_position_added)
-        .add_component_inserted_observer(observe_position_inserted)
+        .init_resource::<LifecycleLog>();
+    app.add_component_lifecycle_observer_with_condition(ComponentLifecycleObserverSystemExt::<
+        ComponentAdded<Position>,
+        _,
+    >::run_if_lifecycle(
+        observe_position_added, accept_impacts
+    ));
+    app.add_component_inserted_observer(observe_position_inserted)
         .add_component_discarded_observer(observe_position_discarded)
         .add_component_removed_observer(observe_position_removed)
         .add_component_despawned_observer(observe_position_despawned)
         .add_observer_system(observe_impact.run_if(accept_impacts))
         .add_entity_observer_system(observe_targeted_impact.run_if(accept_impacts));
     let impact_target = app.world_mut().spawn(Position(0.0)).id();
+    app.world_mut()
+        .get_resource_mut::<ObserverEnabled>()
+        .expect("observer condition is initialized")
+        .0 = true;
     let lifecycle_target = app.world_mut().spawn(Position(0.5)).id();
     app.world_mut().insert(lifecycle_target, Position(1.0));
     app.world_mut()
         .remove::<Position, TableStorage>(lifecycle_target);
     let despawned_target = app.world_mut().spawn(Position(2.0)).id();
     app.world_mut().despawn(despawned_target);
+    app.world_mut()
+        .get_resource_mut::<ObserverEnabled>()
+        .expect("observer condition is initialized")
+        .0 = false;
     println!(
         "component lifecycle observers: {:#?}",
         app.world()
@@ -457,6 +470,19 @@ fn main() {
     let mut positions = app.world_mut().query::<&Position>();
     println!(
         "manual query positions: {:?}",
+        positions
+            .iter(&app.world())
+            .map(|position| position.0)
+            .collect::<Vec<_>>()
+    );
+
+    let mut positions = app.world_mut().query::<&mut Position>();
+    positions
+        .par_iter_mut(&mut app.world_mut())
+        .batching_strategy(BatchingStrategy::fixed(1))
+        .for_each(|mut position| position.0 += 0.25);
+    println!(
+        "persistent query state parallel update: {:?}",
         positions
             .iter(&app.world())
             .map(|position| position.0)

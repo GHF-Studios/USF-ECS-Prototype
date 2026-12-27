@@ -82,6 +82,20 @@ where
 }
 
 impl<'w, 's, D: QueryData<S>, S: Storage, F: QueryFilter> QueryParIter<'w, 's, D, S, F> {
+    pub(crate) fn from_backend(
+        inner: bevy_ecs::query::QueryParIter<
+            'w,
+            's,
+            <<D as QueryDataBackend<S>>::Backend as bevy_ecs::query::QueryData>::ReadOnly,
+            F::Backend,
+        >,
+    ) -> Self {
+        Self {
+            inner,
+            marker: PhantomData,
+        }
+    }
+
     /// Configure work distribution for this visit.
     pub fn batching_strategy(mut self, strategy: BatchingStrategy) -> Self {
         self.inner = self.inner.batching_strategy(strategy.backend());
@@ -117,6 +131,15 @@ where
 }
 
 impl<'w, 's, D: MutableQueryData<S>, S: Storage, F: QueryFilter> QueryParIterMut<'w, 's, D, S, F> {
+    pub(crate) fn from_backend(
+        inner: bevy_ecs::query::QueryParIter<'w, 's, D::Backend, F::Backend>,
+    ) -> Self {
+        Self {
+            inner,
+            marker: PhantomData,
+        }
+    }
+
     /// Configure work distribution for this visit.
     pub fn batching_strategy(mut self, strategy: BatchingStrategy) -> Self {
         self.inner = self.inner.batching_strategy(strategy.backend());

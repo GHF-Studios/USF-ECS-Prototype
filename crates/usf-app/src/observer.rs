@@ -33,6 +33,28 @@ macro_rules! component_lifecycle_observer_methods {
     };
 }
 
+macro_rules! conditioned_component_lifecycle_observer_method {
+    ($app:ty) => {
+        impl $app {
+            /// Register a component lifecycle observer with read-only world
+            /// conditions. Chain `.run_if(...)` calls before registration.
+            pub fn add_component_lifecycle_observer_with_condition<P, Marker, S>(
+                &mut self,
+                observer: usf_ecs::ComponentLifecycleObserverWithCondition<P, Marker, S>,
+            ) -> ObserverId
+            where
+                P: usf_ecs::ComponentLifecyclePattern,
+                S: usf_ecs::IntoComponentLifecycleObserver<P, Marker>,
+                usf_ecs::ComponentLifecycleObserverWithCondition<P, Marker, S>:
+                    usf_ecs::__private::IntoConditionedComponentLifecycleRegistration<P>,
+            {
+                self.world_mut()
+                    .add_component_lifecycle_observer_with_condition(observer)
+            }
+        }
+    };
+}
+
 impl App {
     component_lifecycle_observer_methods!(
         add_component_added_observer,
@@ -208,6 +230,8 @@ impl App {
     }
 }
 
+conditioned_component_lifecycle_observer_method!(App);
+
 impl SubApp {
     component_lifecycle_observer_methods!(
         add_component_added_observer,
@@ -382,3 +406,5 @@ impl SubApp {
         self.world_mut().remove_observer(observer)
     }
 }
+
+conditioned_component_lifecycle_observer_method!(SubApp);

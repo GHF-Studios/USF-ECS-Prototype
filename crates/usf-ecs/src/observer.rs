@@ -100,6 +100,88 @@ where
     }
 }
 
+/// A component lifecycle observer with one or more read-only run conditions.
+#[must_use]
+pub struct ComponentLifecycleObserverWithCondition<
+    P: ComponentLifecyclePattern,
+    Marker,
+    S: IntoComponentLifecycleObserver<P, Marker>,
+> {
+    inner: bevy_ecs::observer::ObserverWithCondition<P::BackendPattern, Marker, S>,
+    pattern: PhantomData<fn() -> P>,
+}
+
+impl<P, Marker, S> ComponentLifecycleObserverWithCondition<P, Marker, S>
+where
+    P: ComponentLifecyclePattern,
+    S: IntoComponentLifecycleObserver<P, Marker>,
+{
+    /// Add another condition. All conditions must return `true` for the
+    /// observer to run.
+    pub fn run_if<C, ConditionMarker>(self, condition: C) -> Self
+    where
+        C: ObserverRunCondition<ConditionMarker>,
+        <C as crate::__private::IntoSystem<(), bool, ConditionMarker>>::System:
+            crate::__private::ReadOnlySystem,
+    {
+        Self {
+            inner: self.inner.run_if(condition),
+            pattern: PhantomData,
+        }
+    }
+}
+
+/// Adds read-only run conditions to a component lifecycle observer system.
+pub trait ComponentLifecycleObserverSystemExt<P, Marker>:
+    IntoComponentLifecycleObserver<P, Marker> + Sized
+where
+    P: ComponentLifecyclePattern,
+{
+    /// Run this observer only when the condition returns `true`.
+    fn run_if_lifecycle<C, ConditionMarker>(
+        self,
+        condition: C,
+    ) -> ComponentLifecycleObserverWithCondition<P, Marker, Self>
+    where
+        C: ObserverRunCondition<ConditionMarker>,
+        <C as crate::__private::IntoSystem<(), bool, ConditionMarker>>::System:
+            crate::__private::ReadOnlySystem,
+    {
+        ComponentLifecycleObserverWithCondition {
+            inner: bevy_ecs::observer::ObserverSystemExt::run_if(self, condition),
+            pattern: PhantomData,
+        }
+    }
+}
+
+impl<P, Marker, S> ComponentLifecycleObserverSystemExt<P, Marker> for S
+where
+    P: ComponentLifecyclePattern,
+    S: IntoComponentLifecycleObserver<P, Marker>,
+{
+}
+
+/// Internal registration conversion for a condition-bearing lifecycle observer.
+#[doc(hidden)]
+pub trait IntoConditionedComponentLifecycleRegistration<P: ComponentLifecyclePattern> {
+    fn into_observer_registration(self) -> ObserverRegistration;
+}
+
+impl<P, HandlerMarker, S> IntoConditionedComponentLifecycleRegistration<P>
+    for ComponentLifecycleObserverWithCondition<P, HandlerMarker, S>
+where
+    P: ComponentLifecyclePattern,
+    S: IntoComponentLifecycleObserver<P, HandlerMarker>,
+    bevy_ecs::observer::ObserverWithCondition<P::BackendPattern, HandlerMarker, S>:
+        bevy_ecs::observer::IntoObserver<bevy_ecs::observer::ObserverWithConditionMarker>,
+{
+    fn into_observer_registration(self) -> ObserverRegistration {
+        ObserverRegistration {
+            inner: bevy_ecs::observer::IntoObserver::into_observer(self.inner),
+        }
+    }
+}
+
 /// Observer system input for a globally triggered USF [`crate::Event<T>`].
 ///
 /// This keeps the event payload in the normal USF system parameter list, so
@@ -350,6 +432,25 @@ impl WorldMut<'_> {
     where
         P: ComponentLifecyclePattern,
         S: IntoComponentLifecycleRegistration<P, Marker>,
+    {
+        let entity = self
+            .inner
+            .spawn(observer.into_observer_registration().inner)
+            .id();
+        ObserverId {
+            world: self.inner.id(),
+            entity: Entity::from_backend(entity),
+        }
+    }
+
+    /// Register a component lifecycle observer with read-only world conditions.
+    /// Chain `.run_if(...)` calls on the observer before passing it here.
+    pub fn add_component_lifecycle_observer_with_condition<P>(
+        &mut self,
+        observer: impl IntoConditionedComponentLifecycleRegistration<P>,
+    ) -> ObserverId
+    where
+        P: ComponentLifecyclePattern,
     {
         let entity = self
             .inner
