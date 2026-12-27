@@ -52,7 +52,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 
 - [x] Add structured per-entity query errors and fixed-size read/write many-fetches; read many-iteration preserves request order and reports each missing or non-matching entity.
 - [x] Add ordered read/write many-entity access and fixed-size many-fetches. Mutable many-entity access is available through a safe borrow-shrinking cursor, not a standard iterator.
-- [ ] Add unique-many access, parallel many-entity visits, and batching controls when they can be expressed without unsafe uniqueness promises or leaking backend iterator types. Read and mutable unique-many visits now accept `UniqueEntities`, which deduplicates identities and iterates in entity order; parallel many-entity visits and batching controls remain open.
+- [ ] Add unique-many access, parallel many-entity visits, and batching controls when they can be expressed without unsafe uniqueness promises or leaking backend iterator types. System queries and persistent read/mutable query states now accept `UniqueEntities`, which deduplicates identities and iterates in entity order; parallel targeted visits and batching controls remain open.
 - [ ] Add sorted/contiguous query iteration where the backend offers it and the semantics can be represented without exposing backend iterator types.
 - [x] Add separate persistent read-only and mutable query states, with basic many-entity and individual access.
 - [ ] Complete `QueryState` manual-tick and access-introspection operations needed for queries outside ordinary system parameters. Read-only state now supports manual shared-borrow iteration and lookup after explicit archetype refresh; mutable state still uses auto-refreshing exclusive access.

@@ -1,6 +1,6 @@
 use crate::{
-    Entity, MutableQueryData, QueryData, QueryEntityError, QueryFilter, QueryManyMut, WorldMut,
-    WorldRef,
+    Entity, MutableQueryData, QueryData, QueryEntityError, QueryFilter, QueryManyMut,
+    UniqueEntities, WorldMut, WorldRef,
 };
 use core::marker::PhantomData;
 
@@ -99,6 +99,45 @@ impl<D: QueryData<S>, S: crate::Storage, F: QueryFilter> ReadQueryState<D, S, F>
             })
     }
 
+    /// Visit each requested entity at most once in entity order, refreshing
+    /// cached archetypes before access.
+    pub fn iter_many_unique<'w, 's>(
+        &'s mut self,
+        world: &'w WorldRef<'_>,
+        entities: &'s UniqueEntities,
+    ) -> impl Iterator<Item = Result<D::Item<'w>, QueryEntityError>> + 's
+    where
+        'w: 's,
+    {
+        self.inner
+            .iter_many_unique(world.inner, entities.backend())
+            .map(|result| {
+                result
+                    .map(D::map_read)
+                    .map_err(QueryEntityError::from_backend)
+            })
+    }
+
+    /// Visit each requested entity at most once without refreshing cached
+    /// archetypes. Call [`update_archetypes`](Self::update_archetypes) after
+    /// structural world changes and before using this method.
+    pub fn iter_many_unique_manual<'w, 's>(
+        &'s self,
+        world: &'w WorldRef<'_>,
+        entities: &'s UniqueEntities,
+    ) -> impl Iterator<Item = Result<D::Item<'w>, QueryEntityError>> + 's
+    where
+        'w: 's,
+    {
+        self.inner
+            .iter_many_unique_manual(world.inner, entities.backend())
+            .map(|result| {
+                result
+                    .map(D::map_read)
+                    .map_err(QueryEntityError::from_backend)
+            })
+    }
+
     pub fn contains(&mut self, world: &WorldRef<'_>, entity: Entity) -> bool {
         self.inner.get(world.inner, entity.backend()).is_ok()
     }
@@ -183,6 +222,25 @@ impl<D: MutableQueryData<S>, S: crate::Storage, F: QueryFilter> QueryState<D, S,
             ),
             marker: PhantomData,
         }
+    }
+
+    /// Mutably visit each requested entity at most once in entity order,
+    /// refreshing cached archetypes before access.
+    pub fn iter_many_unique_mut<'w, 's>(
+        &'s mut self,
+        world: &'w mut WorldMut<'_>,
+        entities: &'s UniqueEntities,
+    ) -> impl Iterator<Item = Result<D::MutItem<'w>, QueryEntityError>> + 's
+    where
+        'w: 's,
+    {
+        self.inner
+            .iter_many_unique_mut(world.inner, entities.backend())
+            .map(|result| {
+                result
+                    .map(D::map_mut)
+                    .map_err(QueryEntityError::from_backend)
+            })
     }
 
     pub fn contains(&mut self, world: &mut WorldMut<'_>, entity: Entity) -> bool {
