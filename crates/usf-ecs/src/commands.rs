@@ -243,6 +243,11 @@ impl EntityCommands<'_, '_, '_> {
             .remove::<Component<T, S>>();
         self
     }
+    /// Queue removal of every component while keeping the entity alive.
+    pub fn clear(&mut self) -> &mut Self {
+        self.commands.inner.entity(self.entity.backend()).clear();
+        self
+    }
     pub fn despawn(&mut self) -> &mut Self {
         self.commands.despawn(self.entity);
         self
