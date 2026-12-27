@@ -28,6 +28,13 @@ pub trait ScheduleTarget: Sized {
     fn add_to_sub_app<Marker, F: SystemFunction<Marker>>(self, app: &mut crate::SubApp, systems: F);
     fn configure_app(self, app: &mut App, sets: SystemSetConfigs);
     fn configure_sub_app(self, app: &mut crate::SubApp, sets: SystemSetConfigs);
+    fn ignore_ambiguity_in_app<A: SystemSet, B: SystemSet>(self, app: &mut App, a: A, b: B);
+    fn ignore_ambiguity_in_sub_app<A: SystemSet, B: SystemSet>(
+        self,
+        app: &mut crate::SubApp,
+        a: A,
+        b: B,
+    );
     fn remove_systems_in_set<S: SystemSet>(
         self,
         app: &mut App,
@@ -78,6 +85,27 @@ impl ScheduleTarget for Schedule {
 
     fn configure_sub_app(self, app: &mut crate::SubApp, sets: SystemSetConfigs) {
         app.inner.configure_sets(self.backend_label(), sets.inner);
+    }
+
+    fn ignore_ambiguity_in_app<A: SystemSet, B: SystemSet>(self, app: &mut App, a: A, b: B) {
+        app.inner.ignore_ambiguity(
+            self.backend_label(),
+            BackendSystemSet(a),
+            BackendSystemSet(b),
+        );
+    }
+
+    fn ignore_ambiguity_in_sub_app<A: SystemSet, B: SystemSet>(
+        self,
+        app: &mut crate::SubApp,
+        a: A,
+        b: B,
+    ) {
+        app.inner.ignore_ambiguity(
+            self.backend_label(),
+            BackendSystemSet(a),
+            BackendSystemSet(b),
+        );
     }
 
     fn remove_systems_in_set<S: SystemSet>(
@@ -178,6 +206,27 @@ impl<L: usf_ecs::ScheduleLabel> ScheduleTarget for L {
     fn configure_sub_app(self, app: &mut crate::SubApp, sets: SystemSetConfigs) {
         app.inner
             .configure_sets(BackendScheduleLabel(self), sets.inner);
+    }
+
+    fn ignore_ambiguity_in_app<A: SystemSet, B: SystemSet>(self, app: &mut App, a: A, b: B) {
+        app.inner.ignore_ambiguity(
+            BackendScheduleLabel(self),
+            BackendSystemSet(a),
+            BackendSystemSet(b),
+        );
+    }
+
+    fn ignore_ambiguity_in_sub_app<A: SystemSet, B: SystemSet>(
+        self,
+        app: &mut crate::SubApp,
+        a: A,
+        b: B,
+    ) {
+        app.inner.ignore_ambiguity(
+            BackendScheduleLabel(self),
+            BackendSystemSet(a),
+            BackendSystemSet(b),
+        );
     }
 
     fn remove_systems_in_set<S: SystemSet>(

@@ -1,6 +1,6 @@
 use crate::{
-    BackendCommandsExt, Bundle, Commands, Component, ComponentMut, ComponentType, Entity,
-    EntityEvent, Event, Resource, Storage, System, TableStorage, WorldLocalResourceMut,
+    BackendCommandsExt, Bundle, Commands, Component, ComponentMut, ComponentRef, ComponentType,
+    Entity, EntityEvent, Event, Resource, Storage, System, TableStorage, WorldLocalResourceMut,
     WorldResourceMut,
 };
 
@@ -168,6 +168,41 @@ impl<'w> WorldMut<'w> {
     /// value to any entity. Table and sparse storage are distinct registrations.
     pub fn register_component<T: ComponentType, S: Storage>(&mut self) {
         self.inner.register_component::<Component<T, S>>();
+    }
+    /// Require one component payload whenever another is inserted. Register
+    /// this before the requiring component is used in the world.
+    pub fn register_required_components<T, R>(&mut self)
+    where
+        T: ComponentType,
+        R: ComponentType + Default,
+    {
+        self.register_required_components_with::<T, R>(R::default);
+    }
+    /// Register a required payload with a content-authored constructor.
+    /// Registration must happen before the requiring component is first used.
+    pub fn register_required_components_with<T, R>(&mut self, constructor: impl Fn() -> R + 'static)
+    where
+        T: ComponentType,
+        R: ComponentType,
+    {
+        self.register_required_components_with_storage::<T, TableStorage, R, TableStorage>(
+            constructor,
+        );
+    }
+    /// Storage-explicit form of required-component registration.
+    pub fn register_required_components_with_storage<T, TS, R, RS>(
+        &mut self,
+        constructor: impl Fn() -> R + 'static,
+    ) where
+        T: ComponentType,
+        TS: Storage,
+        R: ComponentType,
+        RS: Storage,
+    {
+        self.inner
+            .register_required_components_with::<Component<T, TS>, Component<R, RS>>(move || {
+                Component::with_storage(constructor())
+            });
     }
     /// Register a resource type without inserting a value.
     pub fn register_resource<T: Send + Sync + 'static>(&mut self) {
@@ -613,13 +648,19 @@ impl EntityRef<'_> {
     pub fn get<T: ComponentType, S: Storage>(&self) -> Option<&T> {
         self.inner.get::<Component<T, S>>().map(Component::as_inner)
     }
+    /// Fetch a shared payload reference together with its change-detection state.
+    pub fn get_ref<T: ComponentType, S: Storage>(&self) -> Option<ComponentRef<'_, T>> {
+        self.inner
+            .get_ref::<Component<T, S>>()
+            .map(|component| ComponentRef::new(component.map(Component::as_inner)))
+    }
 }
 
 /// A checked mutable view of one entity.
 pub struct EntityMut<'w> {
     pub(crate) inner: bevy_ecs::world::EntityWorldMut<'w>,
 }
-impl EntityMut<'_> {
+impl<'w> EntityMut<'w> {
     pub fn id(&self) -> Entity {
         Entity::from_backend(self.inner.id())
     }
@@ -629,6 +670,12 @@ impl EntityMut<'_> {
     pub fn get<T: ComponentType, S: Storage>(&self) -> Option<&T> {
         self.inner.get::<Component<T, S>>().map(Component::as_inner)
     }
+    /// Fetch a shared payload reference together with its change-detection state.
+    pub fn get_ref<T: ComponentType, S: Storage>(&self) -> Option<ComponentRef<'_, T>> {
+        self.inner
+            .get_ref::<Component<T, S>>()
+            .map(|component| ComponentRef::new(component.map(Component::as_inner)))
+    }
     pub fn get_mut<T: ComponentType, S: Storage>(&mut self) -> Option<ComponentMut<'_, T, S>> {
         self.inner
             .get_mut::<Component<T, S>>()
@@ -636,6 +683,12 @@ impl EntityMut<'_> {
     }
     pub fn insert<T: ComponentType>(&mut self, value: T) -> &mut Self {
         self.insert_component(Component::<T, TableStorage>::new(value))
+    }
+    /// Insert a payload only if that storage-specific component is absent.
+    pub fn insert_if_new<T: ComponentType, S: Storage>(&mut self, value: T) -> &mut Self {
+        self.inner
+            .insert_if_new(Component::<T, S>::with_storage(value));
+        self
     }
     /// Insert a component carrier with an explicit storage strategy.
     pub fn insert_component<T: ComponentType, S: Storage>(
@@ -657,6 +710,25 @@ impl EntityMut<'_> {
     }
     pub fn despawn(self) {
         self.inner.despawn();
+    }
+
+    /// Run a closure with temporary mutable access while retaining this handle.
+    pub fn reborrow_scope<R>(&mut self, f: impl FnOnce(EntityMut<'_>) -> R) -> R {
+        self.inner.reborrow_scope(|inner| f(EntityMut { inner }))
+    }
+
+    /// Borrow the entity read-only without consuming this mutable handle.
+    pub fn as_readonly(&self) -> EntityRef<'_> {
+        EntityRef {
+            inner: self.inner.as_readonly(),
+        }
+    }
+
+    /// Convert this mutable handle into a read-only handle.
+    pub fn into_readonly(self) -> EntityRef<'w> {
+        EntityRef {
+            inner: self.inner.into_readonly(),
+        }
     }
 
     /// Attach a callback for an event targeted at this entity.

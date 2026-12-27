@@ -137,6 +137,33 @@ impl App {
         self
     }
 
+    /// Exclude an authored component payload from schedule ambiguity reports.
+    pub fn allow_ambiguous_component<T: usf_ecs::ComponentType, S: usf_ecs::Storage>(
+        &mut self,
+    ) -> &mut Self {
+        self.inner
+            .allow_ambiguous_component::<usf_ecs::Component<T, S>>();
+        self
+    }
+
+    /// Exclude an authored resource payload from schedule ambiguity reports.
+    pub fn allow_ambiguous_resource<T: Send + Sync + 'static>(&mut self) -> &mut Self {
+        self.inner
+            .allow_ambiguous_resource::<usf_ecs::Resource<T>>();
+        self
+    }
+
+    /// Declare two system sets intentionally ambiguous in the selected schedule.
+    pub fn ignore_ambiguity<L: ScheduleTarget, A: usf_ecs::SystemSet, B: usf_ecs::SystemSet>(
+        &mut self,
+        schedule: L,
+        a: A,
+        b: B,
+    ) -> &mut Self {
+        schedule.ignore_ambiguity_in_app(self, a, b);
+        self
+    }
+
     pub fn init_schedule<L: ScheduleTarget>(&mut self, label: L) -> &mut Self {
         label.init_app(self);
         self
@@ -196,6 +223,47 @@ impl App {
 
     pub fn add_message<T: Send + Sync + 'static>(&mut self) -> &mut Self {
         self.inner.add_message::<Message<T>>();
+        self
+    }
+
+    /// Register a component payload that is inserted whenever another payload
+    /// is added. Do this before the requiring component is used in the world.
+    pub fn register_required_components<T, R>(&mut self) -> &mut Self
+    where
+        T: usf_ecs::ComponentType,
+        R: usf_ecs::ComponentType + Default,
+    {
+        self.world_mut().register_required_components::<T, R>();
+        self
+    }
+
+    /// Register a required payload using a content-authored constructor.
+    pub fn register_required_components_with<T, R>(
+        &mut self,
+        constructor: impl Fn() -> R + 'static,
+    ) -> &mut Self
+    where
+        T: usf_ecs::ComponentType,
+        R: usf_ecs::ComponentType,
+    {
+        self.world_mut()
+            .register_required_components_with::<T, R>(constructor);
+        self
+    }
+
+    /// Register a required payload with explicit storage choices for both types.
+    pub fn register_required_components_with_storage<T, TS, R, RS>(
+        &mut self,
+        constructor: impl Fn() -> R + 'static,
+    ) -> &mut Self
+    where
+        T: usf_ecs::ComponentType,
+        TS: usf_ecs::Storage,
+        R: usf_ecs::ComponentType,
+        RS: usf_ecs::Storage,
+    {
+        self.world_mut()
+            .register_required_components_with_storage::<T, TS, R, RS>(constructor);
         self
     }
 

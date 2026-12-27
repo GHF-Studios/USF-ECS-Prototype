@@ -65,6 +65,31 @@ impl SubApp {
         self
     }
 
+    /// Register a component payload that is inserted whenever another payload
+    /// is added. Do this before the requiring component is used in the world.
+    pub fn register_required_components<T, R>(&mut self) -> &mut Self
+    where
+        T: usf_ecs::ComponentType,
+        R: usf_ecs::ComponentType + Default,
+    {
+        self.world_mut().register_required_components::<T, R>();
+        self
+    }
+
+    /// Register a required payload using a content-authored constructor.
+    pub fn register_required_components_with<T, R>(
+        &mut self,
+        constructor: impl Fn() -> R + 'static,
+    ) -> &mut Self
+    where
+        T: usf_ecs::ComponentType,
+        R: usf_ecs::ComponentType,
+    {
+        self.world_mut()
+            .register_required_components_with::<T, R>(constructor);
+        self
+    }
+
     /// Choose the schedule run by this sub-app during its parent's update.
     pub fn set_update_schedule<L: ScheduleLabel>(&mut self, label: L) {
         self.inner.update_schedule = Some(BackendScheduleLabel(label).intern());
@@ -89,6 +114,49 @@ impl SubApp {
     pub fn configure_schedules(&mut self, settings: usf_ecs::ScheduleBuildSettings) -> &mut Self {
         self.inner
             .configure_schedules(crate::schedule::backend_build_settings(settings));
+        self
+    }
+
+    /// Exclude an authored component payload from schedule ambiguity reports.
+    pub fn allow_ambiguous_component<T: usf_ecs::ComponentType, S: usf_ecs::Storage>(
+        &mut self,
+    ) -> &mut Self {
+        self.inner
+            .allow_ambiguous_component::<usf_ecs::Component<T, S>>();
+        self
+    }
+
+    /// Exclude an authored resource payload from schedule ambiguity reports.
+    pub fn allow_ambiguous_resource<T: Send + Sync + 'static>(&mut self) -> &mut Self {
+        self.inner
+            .allow_ambiguous_resource::<usf_ecs::Resource<T>>();
+        self
+    }
+
+    /// Declare two system sets intentionally ambiguous in the selected schedule.
+    pub fn ignore_ambiguity<L: ScheduleTarget, A: usf_ecs::SystemSet, B: usf_ecs::SystemSet>(
+        &mut self,
+        schedule: L,
+        a: A,
+        b: B,
+    ) -> &mut Self {
+        schedule.ignore_ambiguity_in_sub_app(self, a, b);
+        self
+    }
+
+    /// Register a required payload with explicit storage choices for both types.
+    pub fn register_required_components_with_storage<T, TS, R, RS>(
+        &mut self,
+        constructor: impl Fn() -> R + 'static,
+    ) -> &mut Self
+    where
+        T: usf_ecs::ComponentType,
+        TS: usf_ecs::Storage,
+        R: usf_ecs::ComponentType,
+        RS: usf_ecs::Storage,
+    {
+        self.world_mut()
+            .register_required_components_with_storage::<T, TS, R, RS>(constructor);
         self
     }
 
