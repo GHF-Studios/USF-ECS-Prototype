@@ -3,6 +3,7 @@ use crate::{WorldMut, WorldRef};
 mod from_world;
 mod input;
 mod local;
+mod metadata;
 mod param;
 mod registry;
 
@@ -11,8 +12,9 @@ pub use from_world::FromWorld;
 /// Backend scheduling and access analysis are implemented by the ECS substrate.
 pub use input::{FromInput, In, InMut, InRef, StaticSystemInput, SystemInput};
 pub use local::{Local, LocalState};
+pub use metadata::{SystemChangeTick, SystemName};
 pub use param::{
-    ParamBuilder, ParamSet, ReadOnlySystemParam, StaticSystemParam, SystemParam,
+    If, ParamBuilder, ParamSet, ReadOnlySystemParam, StaticSystemParam, SystemParam,
     SystemParamBuilder, SystemParamError, SystemState,
 };
 pub use registry::{RegisteredSystemError, RemovedSystem, SystemId, SystemRunError};

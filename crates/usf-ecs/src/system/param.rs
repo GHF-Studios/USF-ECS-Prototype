@@ -39,6 +39,96 @@ unsafe impl<P: crate::__private::SystemParam> crate::__private::SystemParamBuild
 pub trait ReadOnlySystemParam: SystemParam + crate::__private::ReadOnlySystemParam {}
 impl<P: SystemParam + crate::__private::ReadOnlySystemParam> ReadOnlySystemParam for P {}
 
+/// A system parameter that skips the system when its inner parameter cannot
+/// be fetched. This is useful for optional resources or cardinality-checked
+/// queries where absence should skip work without failing the schedule.
+pub struct If<P>(bevy_ecs::system::If<P>);
+
+impl<P> Deref for If<P> {
+    type Target = P;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl<P> DerefMut for If<P> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+impl<P> If<P> {
+    /// Return the fetched inner parameter.
+    pub fn into_inner(self) -> P {
+        self.0.into_inner()
+    }
+}
+
+#[allow(unsafe_code)]
+// SAFETY: every state, access declaration, fetch, and deferred operation is
+// delegated unchanged to the substrate's `If<P>` implementation. That
+// implementation converts validation failures into skipped system runs.
+unsafe impl<P: crate::__private::SystemParam> crate::__private::SystemParam for If<P> {
+    type State = P::State;
+    type Item<'world, 'state> = If<P::Item<'world, 'state>>;
+
+    fn init_state(world: &mut bevy_ecs::world::World) -> Self::State {
+        P::init_state(world)
+    }
+
+    fn init_access(
+        state: &Self::State,
+        system_meta: &mut bevy_ecs::system::SystemMeta,
+        system_access: &mut bevy_ecs::system::SystemAccess,
+        world: &mut bevy_ecs::world::World,
+    ) {
+        P::init_access(state, system_meta, system_access, world);
+    }
+
+    fn apply(
+        state: &mut Self::State,
+        system_meta: &bevy_ecs::system::SystemMeta,
+        world: &mut bevy_ecs::world::World,
+    ) {
+        P::apply(state, system_meta, world);
+    }
+
+    fn queue(
+        state: &mut Self::State,
+        system_meta: &bevy_ecs::system::SystemMeta,
+        world: bevy_ecs::world::DeferredWorld<'_>,
+    ) {
+        P::queue(state, system_meta, world);
+    }
+
+    unsafe fn get_param<'world, 'state>(
+        state: &'state mut Self::State,
+        system_meta: &bevy_ecs::system::SystemMeta,
+        world: bevy_ecs::world::unsafe_world_cell::UnsafeWorldCell<'world>,
+        change_tick: bevy_ecs::change_detection::Tick,
+    ) -> Result<Self::Item<'world, 'state>, bevy_ecs::system::SystemParamValidationError> {
+        // SAFETY: the USF `SystemParam` contract is the backend contract and
+        // the caller upholds its access registration requirements.
+        unsafe {
+            <bevy_ecs::system::If<P> as crate::__private::SystemParam>::get_param(
+                state,
+                system_meta,
+                world,
+                change_tick,
+            )
+        }
+        .map(If)
+    }
+}
+
+#[allow(unsafe_code)]
+// SAFETY: `If<P>` only delegates to `P`, so read-only access remains read-only.
+unsafe impl<P: crate::__private::ReadOnlySystemParam> crate::__private::ReadOnlySystemParam
+    for If<P>
+{
+}
+
 /// Explicit opt-in to a parameter whose access is scoped independently from
 /// the surrounding system's world borrow.
 #[derive(bevy_ecs::system::SystemParam)]

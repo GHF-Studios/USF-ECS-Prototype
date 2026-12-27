@@ -15,6 +15,8 @@ struct Body {
 #[derive(Default)]
 struct Tick(u32);
 
+struct OptionalReport;
+
 #[derive(FromWorld)]
 struct PositionThreshold {
     minimum: f64,
@@ -51,12 +53,33 @@ fn advance(mut bodies: Query<(&'static mut Position, &'static Velocity)>, mut ti
     tick.0 += 1;
 }
 
-fn report(bodies: Query<&'static Position>, tick: Res<Tick>) {
+fn report(
+    bodies: Query<&'static Position>,
+    tick: Res<Tick>,
+    optional_report: Option<Res<OptionalReport>>,
+    run: SystemChangeTick,
+    name: SystemName,
+) {
     let positions: Vec<_> = bodies
         .iter_sorted_by(|left, right| left.0.total_cmp(&right.0))
         .map(|position| position.0)
         .collect();
-    println!("tick {}: positions {positions:?}", tick.0);
+    println!(
+        "{} at {:?} (previous {:?}): tick {} positions {positions:?}",
+        name,
+        run.this_run(),
+        run.last_run(),
+        tick.0,
+    );
+    if optional_report.is_some() {
+        println!("optional report is enabled");
+    }
+}
+
+// `If` preserves Bevy's skipped-system behavior using only USF imports.
+fn report_when_configured(report: If<Res<OptionalReport>>) {
+    let _ = report;
+    println!("optional report is enabled");
 }
 
 #[derive(SystemInput, FromInput)]
@@ -96,7 +119,8 @@ fn main() {
     app.insert_resource(Tick::default())
         .add_systems(Startup, spawn_bodies)
         .add_systems(FixedUpdate, advance.in_set(MotionSet))
-        .add_systems(Update, report);
+        .add_systems(Update, report)
+        .add_systems(Update, report_when_configured);
 
     // Direct schedule calls are useful for a deterministic content example.
     // A real host normally calls app.update(), which runs the main schedule
