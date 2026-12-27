@@ -97,15 +97,17 @@ impl core::error::Error for ScheduleEditError {}
 
 /// A copy-out view of the executable systems in one schedule.
 ///
-/// `execution_order` is absent until the backend has initialized the schedule;
-/// inspecting a schedule never initializes or rebuilds it. System names use
-/// Bevy's normal debug-name behavior and may be placeholders when debug names
-/// are disabled in the build.
+/// `execution_order` is absent until the backend has initialized the schedule,
+/// and while the graph is dirty after an edit. Inspection never initializes or
+/// rebuilds the schedule. Graph node names come from the current graph; names
+/// may be placeholders when debug names are disabled in the build.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScheduleInspection {
     /// Number of systems registered in the schedule, initialized or not.
     pub system_count: usize,
-    /// Executable order when the schedule is initialized; otherwise absent.
+    /// Whether the graph has changed since its last build.
+    pub schedule_is_dirty: bool,
+    /// Executable order when initialized and current; otherwise absent.
     pub execution_order: Option<Vec<String>>,
     /// Number of hierarchy edges between schedule systems and sets.
     pub hierarchy_edge_count: usize,
@@ -113,6 +115,39 @@ pub struct ScheduleInspection {
     pub dependency_edge_count: usize,
     /// Count of detected conflicting system pairs once the schedule is built.
     pub conflicting_system_pairs: Option<usize>,
+    /// Schedule systems and sets, assigned IDs that are stable only within
+    /// this copied inspection value.
+    pub nodes: Vec<ScheduleNode>,
+    /// Parent/child edges between systems and sets.
+    pub hierarchy_edges: Vec<ScheduleEdge>,
+    /// Explicit ordering edges between systems and sets.
+    pub dependency_edges: Vec<ScheduleEdge>,
+    /// Executable order as inspection-local node IDs. Absent before build or
+    /// while the graph is dirty.
+    pub execution_order_nodes: Option<Vec<usize>>,
+}
+
+/// A system or set in a copied [`ScheduleInspection`]. Its numeric ID is local
+/// to that inspection value and carries no backend identity.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScheduleNode {
+    pub id: usize,
+    pub name: String,
+    pub kind: ScheduleNodeKind,
+}
+
+/// Kind of a schedule graph node.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScheduleNodeKind {
+    System,
+    Set,
+}
+
+/// A directed edge in a copied [`ScheduleInspection`] graph.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScheduleEdge {
+    pub from: usize,
+    pub to: usize,
 }
 
 /// Opaque identity for a schedule accepted by [`App`](crate::App).
@@ -135,19 +170,93 @@ impl ScheduleIdentity {
 
 impl ScheduleInspection {
     pub(crate) fn from_backend(schedule: &bevy_ecs::schedule::Schedule) -> Self {
-        let systems = schedule.systems().ok();
+        use bevy_ecs::schedule::NodeId;
+
+        let schedule_is_dirty = schedule.is_changed();
+        let hierarchy = schedule.graph().hierarchy().graph();
+        let dependency = schedule.graph().dependency().graph();
+        let mut backend_nodes: Vec<_> = hierarchy.nodes().chain(dependency.nodes()).collect();
+        backend_nodes.sort_unstable();
+        backend_nodes.dedup();
+        let systems = (!schedule_is_dirty)
+            .then(|| {
+                schedule.systems().ok().map(|systems| {
+                    systems
+                        .map(|(key, system)| (key, system.name().to_string()))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .flatten();
+        let local_id = |node: NodeId| backend_nodes.binary_search(&node).ok();
+        let nodes = backend_nodes
+            .iter()
+            .enumerate()
+            .map(|(id, node)| ScheduleNode {
+                id,
+                name: match node {
+                    NodeId::System(key) => systems
+                        .as_ref()
+                        .and_then(|systems| {
+                            systems
+                                .iter()
+                                .find(|(system_key, _)| system_key == key)
+                                .map(|(_, name)| name.clone())
+                        })
+                        .or_else(|| {
+                            schedule
+                                .graph()
+                                .systems
+                                .get(*key)
+                                .map(|_| schedule.graph().get_node_name(node))
+                        })
+                        .unwrap_or_else(|| format!("Removed system {id}")),
+                    NodeId::Set(key) if schedule.graph().system_sets.get(*key).is_some() => {
+                        schedule.graph().get_node_name(node)
+                    }
+                    NodeId::Set(_) => format!("Removed set {id}"),
+                },
+                kind: if node.is_system() {
+                    ScheduleNodeKind::System
+                } else {
+                    ScheduleNodeKind::Set
+                },
+            })
+            .collect();
+        let edges = |graph: &bevy_ecs::schedule::graph::DiGraph<NodeId>| {
+            graph
+                .all_edges()
+                .filter_map(|(from, to)| {
+                    Some(ScheduleEdge {
+                        from: local_id(from)?,
+                        to: local_id(to)?,
+                    })
+                })
+                .collect()
+        };
         let initialized = systems.is_some();
+        let execution_order_nodes = systems.as_ref().and_then(|systems| {
+            systems
+                .iter()
+                .map(|(key, _)| local_id(NodeId::System(*key)))
+                .collect::<Option<Vec<_>>>()
+        });
+        let execution_order = systems.as_ref().and_then(|systems| {
+            execution_order_nodes
+                .as_ref()
+                .map(|_| systems.iter().map(|(_, name)| name.clone()).collect())
+        });
         Self {
-            system_count: schedule.systems_len(),
-            execution_order: systems.map(|systems| {
-                systems
-                    .map(|(_, system)| system.name().to_string())
-                    .collect()
-            }),
+            system_count: schedule.graph().systems.len(),
+            schedule_is_dirty,
+            execution_order,
             hierarchy_edge_count: schedule.graph().hierarchy().graph().edge_count(),
             dependency_edge_count: schedule.graph().dependency().graph().edge_count(),
-            conflicting_system_pairs: initialized
+            conflicting_system_pairs: (initialized && !schedule_is_dirty)
                 .then(|| schedule.graph().conflicting_systems().len()),
+            nodes,
+            hierarchy_edges: edges(hierarchy),
+            dependency_edges: edges(dependency),
+            execution_order_nodes,
         }
     }
 }

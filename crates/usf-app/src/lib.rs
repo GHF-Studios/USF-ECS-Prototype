@@ -24,8 +24,9 @@ pub use plugin::{Plugin, PluginGroup, PluginGroupBuilder, Plugins};
 pub use schedule::{
     BuiltInSchedule, First, FixedFirst, FixedLast, FixedPostUpdate, FixedPreUpdate, FixedUpdate,
     Last, PostStartup, PostUpdate, PreStartup, PreUpdate, RunFixedMainLoop, Schedule,
-    ScheduleCleanupPolicy, ScheduleEditError, ScheduleExecutor, ScheduleExecutorError,
-    ScheduleIdentity, ScheduleInspection, SpawnScene, Startup, Update,
+    ScheduleCleanupPolicy, ScheduleEdge, ScheduleEditError, ScheduleExecutor,
+    ScheduleExecutorError, ScheduleIdentity, ScheduleInspection, ScheduleNode, ScheduleNodeKind,
+    SpawnScene, Startup, Update,
 };
 pub use stepping::Stepping;
 pub use sub_app::{AppLabel, SubApp, SubAppMut};
@@ -55,9 +56,10 @@ pub mod prelude {
         FixedFirst, FixedLast, FixedPostUpdate, FixedPreUpdate, FixedUpdate, IntoSystemConfigs,
         IntoSystemSetConfigs, Last, Plugin, PluginGroup, PluginGroupBuilder, Plugins, PostStartup,
         PostUpdate, PreStartup, PreUpdate, RunFixedMainLoop, Schedule, ScheduleCleanupPolicy,
-        ScheduleEditError, ScheduleExecutor, ScheduleExecutorError, ScheduleInspection, SpawnScene,
-        Startup, Stepping, SubApp, SubAppMut, SystemCondition, SystemConfigs, SystemFunction,
-        TaskPoolOptions, TaskPoolPlugin, TaskPoolThreadAssignmentPolicy, Update,
+        ScheduleEdge, ScheduleEditError, ScheduleExecutor, ScheduleExecutorError,
+        ScheduleInspection, ScheduleNode, ScheduleNodeKind, SpawnScene, Startup, Stepping, SubApp,
+        SubAppMut, SystemCondition, SystemConfigs, SystemFunction, TaskPoolOptions, TaskPoolPlugin,
+        TaskPoolThreadAssignmentPolicy, Update,
     };
     pub use usf_ecs::prelude::*;
 }
