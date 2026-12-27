@@ -116,6 +116,20 @@ impl SubApp {
         label.add_to_sub_app(self, systems);
     }
 
+    /// Register a system in the sub-app's world for later push-driven execution.
+    pub fn register_system<I, O, M>(
+        &mut self,
+        system: impl usf_ecs::IntoSystem<I, O, M> + 'static,
+    ) -> usf_ecs::SystemId<I, O>
+    where
+        I: usf_ecs::SystemInput + usf_ecs::__private::SystemInput + 'static,
+        for<'i> I:
+            usf_ecs::__private::SystemInput<Inner<'i> = <I as usf_ecs::SystemInput>::Inner<'i>>,
+        O: 'static,
+    {
+        self.world_mut().register_system(system)
+    }
+
     pub fn configure_sets<L: ScheduleTarget>(
         &mut self,
         schedule: L,

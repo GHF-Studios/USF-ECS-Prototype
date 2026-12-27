@@ -178,6 +178,48 @@ impl<'w> WorldMut<'w> {
     pub fn flush(&mut self) {
         self.inner.flush();
     }
+
+    /// Register a system in this world for later push-driven execution.
+    ///
+    /// Each call stores an independent system instance. Its local state
+    /// persists between calls to [`WorldMut::run_system`] or
+    /// [`WorldMut::run_system_with`].
+    pub fn register_system<I, O, M, S>(&mut self, system: S) -> crate::SystemId<I, O>
+    where
+        I: crate::SystemInput + crate::__private::SystemInput + 'static,
+        for<'i> I: crate::__private::SystemInput<Inner<'i> = <I as crate::SystemInput>::Inner<'i>>,
+        O: 'static,
+        S: crate::IntoSystem<I, O, M> + 'static,
+    {
+        let id = self.inner.register_system(system);
+        crate::SystemId::new(Entity::from_backend(id.entity()))
+    }
+
+    /// Run a registered system that takes no caller-supplied input.
+    pub fn run_system<O: 'static>(
+        &mut self,
+        id: impl Into<crate::SystemId<(), O>>,
+    ) -> Result<O, crate::RegisteredSystemError<(), O>> {
+        self.run_system_with(id.into(), ())
+    }
+
+    /// Run a registered system with a caller-supplied value.
+    pub fn run_system_with<I, O>(
+        &mut self,
+        id: impl Into<crate::SystemId<I, O>>,
+        input: <I as crate::SystemInput>::Inner<'_>,
+    ) -> Result<O, crate::RegisteredSystemError<I, O>>
+    where
+        I: crate::SystemInput + crate::__private::SystemInput + 'static,
+        for<'i> I: crate::__private::SystemInput<Inner<'i> = <I as crate::SystemInput>::Inner<'i>>,
+        O: 'static,
+    {
+        let id = id.into();
+        let backend_id = bevy_ecs::system::SystemId::from_entity(id.entity().backend());
+        self.inner
+            .run_system_with(backend_id, input)
+            .map_err(crate::RegisteredSystemError::new)
+    }
     pub fn contains_entity(&self, entity: Entity) -> bool {
         self.inner.get_entity(entity.backend()).is_ok()
     }

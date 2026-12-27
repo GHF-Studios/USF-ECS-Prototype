@@ -3,6 +3,7 @@ use crate::{WorldMut, WorldRef};
 mod input;
 mod local;
 mod param;
+mod registry;
 
 /// A value accepted as a system parameter by the USF scheduling surface.
 /// Backend scheduling and access analysis are implemented by the ECS substrate.
@@ -12,6 +13,7 @@ pub use param::{
     ParamBuilder, ParamSet, ReadOnlySystemParam, StaticSystemParam, SystemParam,
     SystemParamBuilder, SystemParamError, SystemState,
 };
+pub use registry::{RegisteredSystemError, SystemId};
 
 /// Flags describing a system's runtime requirements and deferred state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]

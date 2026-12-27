@@ -598,6 +598,24 @@ fn main() {
             .0,
         9
     );
+    let registered = lifecycle_app.register_system(|In(step): In<u32>, mut local: Local<u32>| {
+        *local += step;
+        *local
+    });
+    assert_eq!(
+        lifecycle_app
+            .world_mut()
+            .run_system_with(registered, 3)
+            .unwrap(),
+        3
+    );
+    assert_eq!(
+        lifecycle_app
+            .world_mut()
+            .run_system_with(registered, 5)
+            .unwrap(),
+        8
+    );
     lifecycle_app
         .add_plugin(CleanupProbe(Arc::clone(&cleanup_count)))
         .set_error_policy(ErrorPolicy::MatchSeverity)

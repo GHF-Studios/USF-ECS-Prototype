@@ -95,6 +95,20 @@ impl App {
         self
     }
 
+    /// Register a system in the app's world for later push-driven execution.
+    pub fn register_system<I, O, M>(
+        &mut self,
+        system: impl usf_ecs::IntoSystem<I, O, M> + 'static,
+    ) -> usf_ecs::SystemId<I, O>
+    where
+        I: usf_ecs::SystemInput + usf_ecs::__private::SystemInput + 'static,
+        for<'i> I:
+            usf_ecs::__private::SystemInput<Inner<'i> = <I as usf_ecs::SystemInput>::Inner<'i>>,
+        O: 'static,
+    {
+        self.world_mut().register_system(system)
+    }
+
     /// Configure build diagnostics and deferred synchronization for schedules
     /// currently present in this app. Schedules created later use their own
     /// defaults.

@@ -1,0 +1,96 @@
+use core::{fmt, hash::Hash, marker::PhantomData};
+
+use crate::{Entity, SystemInput};
+
+/// A typed identity for a system registered in one world.
+///
+/// The identifier is only meaningful in the world that created it. Its input
+/// and output parameters keep calls type-checked; the system itself remains
+/// owned by that world.
+pub struct SystemId<I: SystemInput = (), O = ()> {
+    entity: Entity,
+    marker: PhantomData<fn(I) -> O>,
+}
+
+impl<I: SystemInput, O> SystemId<I, O> {
+    pub(crate) fn new(entity: Entity) -> Self {
+        Self {
+            entity,
+            marker: PhantomData,
+        }
+    }
+
+    /// The world entity that stores this registered system.
+    pub fn entity(self) -> Entity {
+        self.entity
+    }
+
+    /// Construct a typed system identity from its world entity.
+    ///
+    /// The world checks that the entity is a registered system with matching
+    /// input and output types when the identity is run.
+    pub fn from_entity(entity: Entity) -> Self {
+        Self::new(entity)
+    }
+}
+
+impl<I: SystemInput, O> Copy for SystemId<I, O> {}
+
+impl<I: SystemInput, O> Clone for SystemId<I, O> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<I: SystemInput, O> PartialEq for SystemId<I, O> {
+    fn eq(&self, other: &Self) -> bool {
+        self.entity == other.entity
+    }
+}
+
+impl<I: SystemInput, O> Eq for SystemId<I, O> {}
+
+impl<I: SystemInput, O> Hash for SystemId<I, O> {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.entity.hash(state);
+    }
+}
+
+impl<I: SystemInput, O> fmt::Debug for SystemId<I, O> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("SystemId").field(&self.entity).finish()
+    }
+}
+
+/// A failure while running a registered system.
+///
+/// The concrete diagnostic is retained from the backend, while the error
+/// type itself remains a USF type so callers do not depend on Bevy paths.
+pub struct RegisteredSystemError<I: SystemInput + crate::__private::SystemInput, O> {
+    inner: crate::__private::RegisteredSystemError<I, O>,
+}
+
+impl<I: SystemInput + crate::__private::SystemInput, O> RegisteredSystemError<I, O> {
+    pub(crate) fn new(inner: crate::__private::RegisteredSystemError<I, O>) -> Self {
+        Self { inner }
+    }
+}
+
+impl<I: SystemInput + crate::__private::SystemInput, O> fmt::Debug for RegisteredSystemError<I, O> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(&self.inner, f)
+    }
+}
+
+impl<I: SystemInput + crate::__private::SystemInput, O> fmt::Display
+    for RegisteredSystemError<I, O>
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.inner, f)
+    }
+}
+
+impl<I: SystemInput + crate::__private::SystemInput, O> core::error::Error
+    for RegisteredSystemError<I, O>
+{
+}

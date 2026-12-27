@@ -72,7 +72,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 
 ### Systems and schedules
 
-- [ ] Cover authored system adapters/combinators beyond fluent scheduling, exclusive-world systems, reusable system registration/handles, and explicit system execution with USF inputs/results.
+- [ ] Cover authored system adapters/combinators beyond fluent scheduling, exclusive-world systems, reusable system registration/handles, and explicit system execution with USF inputs/results. Worlds, apps, and sub-apps can register typed systems; worlds can run them repeatedly with typed USF inputs/results and persistent local state. Explicit unregister/removed-system handles and cached/tracked registration remain open.
 - [ ] Complete system-parameter families and conflict control without putting every mechanism into one `system/param.rs` owner.
 - [x] Add schedule build settings for ambiguity/hierarchy reporting, deferred insertion policy, short names, and set reporting. Apps and sub-apps apply them only to schedules present at configuration time.
 - [ ] Add equivalent retained/default controls for schedules created later, if a concrete content use case needs that behavior.

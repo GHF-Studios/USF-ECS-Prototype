@@ -49,8 +49,9 @@ pub use schedule::{LogLevel, ScheduleBuildSettings};
 pub use schedule::{ScheduleLabel, SystemSet};
 pub use system::{
     In, InMut, InRef, IntoSystem, Local, LocalState, ParamBuilder, ParamSet, ReadOnlySystem,
-    ReadOnlySystemParam, StaticSystemInput, StaticSystemParam, System, SystemFlags, SystemIn,
-    SystemInput, SystemParam, SystemParamBuilder, SystemParamError, SystemState, SystemStateFlags,
+    ReadOnlySystemParam, RegisteredSystemError, StaticSystemInput, StaticSystemParam, System,
+    SystemFlags, SystemId, SystemIn, SystemInput, SystemParam, SystemParamBuilder,
+    SystemParamError, SystemState, SystemStateFlags,
 };
 pub use usf_ecs_macros::SystemParam;
 pub use usf_ecs_macros::{
@@ -64,8 +65,8 @@ pub mod __private {
     pub use bevy_ecs;
     pub use bevy_ecs::system::{
         IntoAdapterSystem, IntoPipeSystem, IntoSystem, ParamBuilder, ReadOnlySystem,
-        ReadOnlySystemParam, RunSystemError, System, SystemAccess, SystemInput, SystemParam,
-        SystemParamBuilder, SystemStateFlags, WithInputWrapper,
+        ReadOnlySystemParam, RegisteredSystemError, RunSystemError, System, SystemAccess, SystemId,
+        SystemInput, SystemParam, SystemParamBuilder, SystemStateFlags, WithInputWrapper,
     };
 }
 #[doc(hidden)]
@@ -89,10 +90,11 @@ pub mod prelude {
         PayloadCloneBehavior, Populated, Query, QueryBuilder, QueryCardinalityError,
         QueryCombinationsMut, QueryData, QueryEntityError, QueryFilter, QueryManyMut,
         QueryParamBuilder, QueryState, ReadOnlySystem, ReadOnlySystemParam, ReadQueryState, Ref,
-        RemovedComponents, Res, ResMut, Resource, ResourceMut, ResourceRef, ScheduleBuildSettings,
-        ScheduleLabel, Single, SparseStorage, StaticSystemInput, StaticSystemParam, Storage,
-        StorageKind, System, SystemFlags, SystemIn, SystemInput, SystemParam, SystemParamBuilder,
-        SystemParamError, SystemSet, SystemState, SystemStateFlags, TableStorage, UniqueEntities,
-        With, Without, WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut,
+        RegisteredSystemError, RemovedComponents, Res, ResMut, Resource, ResourceMut, ResourceRef,
+        ScheduleBuildSettings, ScheduleLabel, Single, SparseStorage, StaticSystemInput,
+        StaticSystemParam, Storage, StorageKind, System, SystemFlags, SystemId, SystemIn,
+        SystemInput, SystemParam, SystemParamBuilder, SystemParamError, SystemSet, SystemState,
+        SystemStateFlags, TableStorage, UniqueEntities, With, Without, WorldLocalResourceMut,
+        WorldMut, WorldRef, WorldResourceMut,
     };
 }
