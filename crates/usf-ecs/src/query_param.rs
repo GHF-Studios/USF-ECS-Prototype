@@ -62,6 +62,23 @@ impl<'w, 's, D: QueryData<S>, S: crate::Storage, F: QueryFilter> Populated<'w, '
     pub fn len(&self) -> usize {
         self.inner.iter().count()
     }
+
+    /// Fetch the only matching item when this query has exactly one match.
+    /// Since `Populated` already guarantees at least one match, the only
+    /// possible cardinality failure is `Multiple`.
+    pub fn single(&self) -> Result<D::Item<'_>, crate::QueryCardinalityError> {
+        self.inner
+            .single()
+            .map(D::map_read)
+            .map_err(|error| match error {
+                bevy_ecs::query::QuerySingleError::NoEntities(_) => {
+                    crate::QueryCardinalityError::Empty
+                }
+                bevy_ecs::query::QuerySingleError::MultipleEntities(_) => {
+                    crate::QueryCardinalityError::Multiple
+                }
+            })
+    }
 }
 
 impl<'w, 's, D: MutableQueryData<S>, S: crate::Storage, F: QueryFilter> Populated<'w, 's, D, S, F> {
@@ -71,5 +88,22 @@ impl<'w, 's, D: MutableQueryData<S>, S: crate::Storage, F: QueryFilter> Populate
 
     pub fn get_mut(&mut self, entity: crate::Entity) -> Option<D::MutItem<'_>> {
         self.inner.get_mut(entity.backend()).ok().map(D::map_mut)
+    }
+
+    /// Fetch the only matching item mutably when this query has exactly one
+    /// match. Since `Populated` already guarantees at least one match, the
+    /// only possible cardinality failure is `Multiple`.
+    pub fn single_mut(&mut self) -> Result<D::MutItem<'_>, crate::QueryCardinalityError> {
+        self.inner
+            .single_mut()
+            .map(D::map_mut)
+            .map_err(|error| match error {
+                bevy_ecs::query::QuerySingleError::NoEntities(_) => {
+                    crate::QueryCardinalityError::Empty
+                }
+                bevy_ecs::query::QuerySingleError::MultipleEntities(_) => {
+                    crate::QueryCardinalityError::Multiple
+                }
+            })
     }
 }

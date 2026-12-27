@@ -192,7 +192,48 @@ pub fn derive(input: DeriveInput) -> TokenStream {
             }
         }
     } else {
-        quote!()
+        // A read-only authored query shape is also valid behind the mutable
+        // query APIs: the mutable API grants no additional authority when its
+        // data shape only contains read access. Require the generated backend
+        // itself to be read-only so `map_read` can safely produce the same
+        // item for both query modes.
+        let mut read_only_generics = query_generics.clone();
+        for field_type in &field_types {
+            let field_backend = quote!(
+                <#field_type as ::usf_ecs::__private::QueryDataBackend<#storage_ident>>::Backend
+            );
+            read_only_generics
+                .make_where_clause()
+                .predicates
+                .push(parse_quote!(
+                    #field_backend: ::usf_ecs::__private::BackendQueryData<ReadOnly = #field_backend>
+                ));
+        }
+        let (read_only_impl_generics, _, read_only_where_clause) =
+            read_only_generics.split_for_impl();
+        let read_only_fields = field_names
+            .iter()
+            .zip(&field_types)
+            .zip(&backend_locals)
+            .map(|((field, field_type), local)| {
+                quote!(#field: <#field_type as ::usf_ecs::__private::QueryDataBackend<#storage_ident>>::map_read(#local))
+            });
+        quote! {
+            impl #read_only_impl_generics ::usf_ecs::__private::MutableQueryDataBackend<#storage_ident>
+                for #descriptor_type
+                #read_only_where_clause
+            {
+                type MutItem<#item_lifetime> = #query_item_type;
+
+                fn map_mut<'__world, '__state>(
+                    item: <Self::Backend as ::usf_ecs::__private::BackendQueryData>::Item<'__world, '__state>,
+                ) -> Self::MutItem<'__world>
+                where Self::Backend: '__world + '__state {
+                    let (#(#backend_locals,)*) = item;
+                    #query_item { #(#read_only_fields,)* }
+                }
+            }
+        }
     };
 
     quote! {

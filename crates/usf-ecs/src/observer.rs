@@ -1,5 +1,46 @@
 use crate::{BackendCommandsExt, Commands, Entity, WorldMut};
 
+/// Observer system input for a globally triggered USF [`crate::Event<T>`].
+///
+/// This keeps the event payload in the normal USF system parameter list, so
+/// observer functions can also request queries, resources, local state, and
+/// other supported parameters.
+pub type On<'w, 't, T> = bevy_ecs::observer::On<'w, 't, crate::Event<T>>;
+
+/// Observer system input for a USF [`crate::EntityEvent<T>`].
+///
+/// The event payload exposes its target through [`crate::EntityEvent::target`]
+/// and participates in the same USF system parameter list as [`On`].
+pub type OnEntity<'w, 't, T> = bevy_ecs::observer::On<'w, 't, crate::EntityEvent<T>>;
+
+/// Conversion accepted by [`WorldMut::add_observer_system`].
+///
+/// Observer functions use [`On<T>`] as their first parameter and may request
+/// any other USF system parameters after it.
+pub trait IntoObserverSystem<T, Marker>:
+    crate::__private::IntoObserverSystem<crate::Event<T>, Marker>
+{
+}
+
+impl<T, Marker, S> IntoObserverSystem<T, Marker> for S where
+    S: crate::__private::IntoObserverSystem<crate::Event<T>, Marker>
+{
+}
+
+/// Conversion accepted by [`WorldMut::add_entity_observer_system`].
+///
+/// Entity-event observer functions use [`OnEntity<T>`] as their first
+/// parameter and may request any other USF system parameters after it.
+pub trait IntoEntityObserverSystem<T, Marker>:
+    crate::__private::IntoEntityObserver<crate::EntityEvent<T>, Marker>
+{
+}
+
+impl<T, Marker, S> IntoEntityObserverSystem<T, Marker> for S where
+    S: crate::__private::IntoEntityObserver<crate::EntityEvent<T>, Marker>
+{
+}
+
 /// Identity of a world-registered observer. It is valid only in the world
 /// that created it and becomes stale when the observer is removed or its
 /// world is dropped.
@@ -10,18 +51,69 @@ pub struct ObserverId {
 }
 
 impl WorldMut<'_> {
+    /// Register a system that observes every globally triggered event payload
+    /// of type `T`.
+    ///
+    /// The observer system takes [`On<T>`] first, followed by any supported
+    /// USF system parameters. Use [`WorldMut::add_observer`] for the smaller
+    /// callback form that only needs the payload and deferred commands.
+    pub fn add_observer_system<T, Marker, S>(&mut self, observer: S) -> ObserverId
+    where
+        S: IntoObserverSystem<T, Marker> + 'static,
+    {
+        let entity = self.inner.add_observer(observer).id();
+        ObserverId {
+            world: self.inner.id(),
+            entity: Entity::from_backend(entity),
+        }
+    }
+
+    /// Register a system that observes every entity-targeted event payload of
+    /// type `T`.
+    ///
+    /// The observer system takes [`OnEntity<T>`] first, followed by any
+    /// supported USF system parameters. `OnEntity<T>` exposes the event's
+    /// target through its event payload.
+    pub fn add_entity_observer_system<T, Marker, S>(&mut self, observer: S) -> ObserverId
+    where
+        S: IntoEntityObserverSystem<T, Marker> + 'static,
+    {
+        let entity = self.inner.add_observer(observer).id();
+        ObserverId {
+            world: self.inner.id(),
+            entity: Entity::from_backend(entity),
+        }
+    }
+
     /// Register a callback for a globally triggered event payload.
-    pub fn add_observer<T, F>(&mut self, mut observer: F) -> ObserverId
+    pub fn add_observer<T, F>(&mut self, observer: F) -> ObserverId
     where
         T: Send + Sync + 'static,
         F: FnMut(&mut T, Commands<'_, '_>) + Send + Sync + 'static,
+    {
+        self.add_observer_if(|_| true, observer)
+    }
+
+    /// Register a callback for a global event only when its payload matches a
+    /// content-authored predicate.
+    ///
+    /// The predicate runs for each trigger before the callback. It is useful
+    /// for event-local filtering; conditions that depend on world state belong
+    /// in an authored observer system instead.
+    pub fn add_observer_if<T, F, C>(&mut self, mut condition: C, mut observer: F) -> ObserverId
+    where
+        T: Send + Sync + 'static,
+        F: FnMut(&mut T, Commands<'_, '_>) + Send + Sync + 'static,
+        C: FnMut(&T) -> bool + Send + Sync + 'static,
     {
         let entity = self
             .inner
             .add_observer(
                 move |mut event: bevy_ecs::observer::On<crate::Event<T>>,
                       commands: bevy_ecs::system::Commands| {
-                    observer(event.event_mut().as_inner_mut(), commands.usf_commands());
+                    if condition(event.event().as_inner()) {
+                        observer(event.event_mut().as_inner_mut(), commands.usf_commands());
+                    }
                 },
             )
             .id();
@@ -32,10 +124,29 @@ impl WorldMut<'_> {
     }
 
     /// Register a callback for an event targeted at a USF entity.
-    pub fn add_entity_observer<T, F>(&mut self, mut observer: F) -> ObserverId
+    pub fn add_entity_observer<T, F>(&mut self, observer: F) -> ObserverId
     where
         T: Send + Sync + 'static,
         F: FnMut(Entity, &mut T, Commands<'_, '_>) + Send + Sync + 'static,
+    {
+        self.add_entity_observer_if(|_, _| true, observer)
+    }
+
+    /// Register a callback for an entity-targeted event only when its target
+    /// and payload match a content-authored predicate.
+    ///
+    /// The predicate runs for each trigger before the callback. It is useful
+    /// for event-local filtering; conditions that depend on world state belong
+    /// in an authored observer system instead.
+    pub fn add_entity_observer_if<T, F, C>(
+        &mut self,
+        mut condition: C,
+        mut observer: F,
+    ) -> ObserverId
+    where
+        T: Send + Sync + 'static,
+        F: FnMut(Entity, &mut T, Commands<'_, '_>) + Send + Sync + 'static,
+        C: FnMut(Entity, &T) -> bool + Send + Sync + 'static,
     {
         let entity = self
             .inner
@@ -43,11 +154,13 @@ impl WorldMut<'_> {
                 move |mut event: bevy_ecs::observer::On<crate::EntityEvent<T>>,
                       commands: bevy_ecs::system::Commands| {
                     let target = event.event().target();
-                    observer(
-                        target,
-                        event.event_mut().as_inner_mut(),
-                        commands.usf_commands(),
-                    );
+                    if condition(target, event.event().as_inner()) {
+                        observer(
+                            target,
+                            event.event_mut().as_inner_mut(),
+                            commands.usf_commands(),
+                        );
+                    }
                 },
             )
             .id();
