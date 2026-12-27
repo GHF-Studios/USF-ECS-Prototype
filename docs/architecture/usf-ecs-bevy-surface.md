@@ -18,7 +18,7 @@ The goal is mechanism coverage, not copying backend implementation types whose p
 | USF module | Owns |
 | --- | --- |
 | `component` | Partial: explicit payload marker, storage selection, typed carrier, lifecycle hooks, Bevy-style required-component registration with default or authored constructors, and typed registration-state inspection; hook/configuration inspection and reflection remain open |
-| `resource` | Implemented: shared resources, local resources and typed system access |
+| `resource` | Partial: shared and local resources, typed system access, direct insertion, and default initialization that preserves existing values; world-dependent authored initialization remains open |
 | `entity` | Implemented: opaque identity, round-trip bits and index, plus a unique entity collection for safe targeted query visits |
 | `bundle` | Partial: direct component payloads and tuples, explicit carrier tuples, plus `#[derive(Bundle)]` for authored structs |
 | `query` | Partial: Bevy-shaped reference data and filters, `AnyOf`, optional/presence data, exact-one/nonempty parameters, derived named query views over supported fields, combinations, structured entity errors, fixed-size many-fetches, duplicate-safe many cursors and unique-many visits through `UniqueEntities`, read-only/mutable persistent query state with explicit archetype refresh, shared-borrow manual iteration and lookup for read-only state, and parallel whole-query visitation; custom fetch/access authoring, builders, contiguous/sorted and parallel targeted scheduling controls remain open |
@@ -33,7 +33,7 @@ The goal is mechanism coverage, not copying backend implementation types whose p
 | `system` | Partial: value/reference/custom inputs, `IntoSystem` conversion and adapters, manual lifecycle/run, USF-initialized local state, custom composed parameters and delegated builders through USF derives, sequenced conflicting parameters and manually fetched system state; configurable query builders and advanced system control remain open |
 | `reflection` | Open: backend feature forwarding exists, but no USF reflection contract is implemented |
 | `template` | Open: no USF-owned reusable template contract yet |
-| `app` (`usf-app`) | Partial: lifecycle state, plugins/groups, runners with post-run cleanup callbacks, exit requests, named sub-apps, typed extraction callbacks, and built-in error policies; task pools, custom error callbacks, extraction ownership, and broader app services remain open |
+| `app` (`usf-app`) | Partial: lifecycle state, plugins/groups, runners with post-run cleanup callbacks, exit requests, named sub-apps, typed extraction callbacks, resource insertion/default initialization, and built-in error policies; task pools, custom error callbacks, extraction ownership, and broader app services remain open |
 
 These are API ownership boundaries, not claims that each backend feature maps one-to-one to a new USF abstraction. System-parameter injection is an implementation mechanism: `Query`, `Commands`, message access, removal tracking, and other public parameter types are defined beside their concepts and privately implement the backend parameter contract.
 

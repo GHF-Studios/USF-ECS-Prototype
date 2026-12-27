@@ -128,6 +128,30 @@ impl App {
         self
     }
 
+    /// Insert or replace a thread-safe resource value.
+    pub fn insert_resource<T: Send + Sync + 'static>(&mut self, resource: T) -> &mut Self {
+        self.world_mut().insert_resource(resource);
+        self
+    }
+
+    /// Initialize a default resource only when it is absent.
+    pub fn init_resource<T: Default + Send + Sync + 'static>(&mut self) -> &mut Self {
+        self.world_mut().init_resource::<T>();
+        self
+    }
+
+    /// Insert or replace a thread-affine local resource value.
+    pub fn insert_local_resource<T: 'static>(&mut self, resource: T) -> &mut Self {
+        self.world_mut().insert_local_resource(resource);
+        self
+    }
+
+    /// Initialize a default thread-affine local resource only when absent.
+    pub fn init_local_resource<T: Default + 'static>(&mut self) -> &mut Self {
+        self.world_mut().init_local_resource::<T>();
+        self
+    }
+
     pub fn world(&self) -> usf_ecs::WorldRef<'_> {
         self.inner.world().usf_view()
     }

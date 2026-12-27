@@ -21,6 +21,26 @@ impl SubApp {
         self.inner.world_mut().usf_view_mut()
     }
 
+    pub fn insert_resource<T: Send + Sync + 'static>(&mut self, resource: T) -> &mut Self {
+        self.world_mut().insert_resource(resource);
+        self
+    }
+
+    pub fn init_resource<T: Default + Send + Sync + 'static>(&mut self) -> &mut Self {
+        self.world_mut().init_resource::<T>();
+        self
+    }
+
+    pub fn insert_local_resource<T: 'static>(&mut self, resource: T) -> &mut Self {
+        self.world_mut().insert_local_resource(resource);
+        self
+    }
+
+    pub fn init_local_resource<T: Default + 'static>(&mut self) -> &mut Self {
+        self.world_mut().init_local_resource::<T>();
+        self
+    }
+
     /// Choose the schedule run by this sub-app during its parent's update.
     pub fn set_update_schedule<L: ScheduleLabel>(&mut self, label: L) {
         self.inner.update_schedule = Some(BackendScheduleLabel(label).intern());

@@ -265,6 +265,11 @@ impl<'w> WorldMut<'w> {
     pub fn insert_resource<T: Send + Sync + 'static>(&mut self, resource: T) {
         self.inner.insert_resource(Resource::new(resource));
     }
+    /// Insert a default resource only when no value of this type is present.
+    pub fn init_resource<T: Default + Send + Sync + 'static>(&mut self) {
+        self.inner
+            .get_resource_or_insert_with(|| Resource::new(T::default()));
+    }
     pub fn get_resource<T: Send + Sync + 'static>(&self) -> Option<&T> {
         self.inner
             .get_resource::<Resource<T>>()
@@ -299,6 +304,12 @@ impl<'w> WorldMut<'w> {
     }
     pub fn insert_local_resource<T: 'static>(&mut self, value: T) {
         self.inner.insert_non_send(value);
+    }
+    /// Insert a default local resource only when no value of this type is present.
+    pub fn init_local_resource<T: Default + 'static>(&mut self) {
+        if !self.contains_local_resource::<T>() {
+            self.inner.insert_non_send(T::default());
+        }
     }
     pub fn get_local_resource<T: 'static>(&self) -> Option<&T> {
         self.inner.get_non_send::<T>()

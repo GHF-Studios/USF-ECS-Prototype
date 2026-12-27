@@ -34,7 +34,7 @@ mod definitions {
         pub(super) position: Position,
         pub(super) velocity: Velocity,
     }
-    #[derive(PartialEq)]
+    #[derive(Default, PartialEq)]
     pub(super) struct TickCount(pub(super) u32);
     pub(super) struct HookAdds(pub(super) u32);
     pub(super) struct Observed(pub(super) u32);
@@ -244,7 +244,8 @@ impl Plugin for Content {
         assert!(!world.is_component_registered::<definitions::BatchMarker, TableStorage>());
         world.register_component::<definitions::BatchMarker, TableStorage>();
         assert!(world.is_component_registered::<definitions::BatchMarker, TableStorage>());
-        world.insert_resource(definitions::TickCount(0));
+        world.init_resource::<definitions::TickCount>();
+        world.init_resource::<definitions::TickCount>();
         assert!(world.is_resource_registered::<definitions::TickCount>());
         world.insert_resource(definitions::HookAdds(0));
         world.insert_resource(definitions::Observed(0));
@@ -378,9 +379,7 @@ fn main() {
         ..Default::default()
     });
     let mut observer = SubApp::new();
-    observer
-        .world_mut()
-        .insert_resource(definitions::SubTicks(0));
+    observer.insert_resource(definitions::SubTicks(0));
     observer.set_extract(|source, target| {
         let ticks = source
             .get_resource::<definitions::TickCount>()
