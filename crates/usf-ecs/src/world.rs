@@ -867,6 +867,11 @@ impl<'w> EntityMut<'w> {
         self.inner.insert(bundle.into_backend());
         self
     }
+    /// Remove every component represented by a bundle from this entity.
+    pub fn remove_bundle<B: Bundle>(&mut self) -> &mut Self {
+        self.inner.remove::<B::Backend>();
+        self
+    }
     pub fn remove<T: ComponentType, S: Storage>(&mut self) -> Option<T> {
         self.inner
             .take::<Component<T, S>>()

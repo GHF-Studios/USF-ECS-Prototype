@@ -12,7 +12,7 @@ The near-term target is a clean USF-import replacement for ordinary ECS/app auth
 - [x] Keep Bevy types out of public re-export lists; wrap core component, resource, entity, world, query, command, event, message, app, and plugin concepts.
 - [x] Register a USF `Disabled` marker as the default query exclusion in `App` and `SubApp` worlds; explicitly mentioning it in a query makes disabled entities inspectable, and content can register another disabling marker on a world.
 - [x] Mark payloads with `#[derive(Component)]`, choose table or sparse storage through a USF component carrier, and register add/insert/discard/remove/despawn hooks.
-- [x] Compose tuple and struct bundles with `#[derive(Bundle)]`, insert them through `WorldMut` or an existing `EntityMut`, and return mutable entity handles from immediate spawn; deferred spawn returns a chainable entity command handle.
+- [x] Compose tuple and struct bundles with `#[derive(Bundle)]`, insert them through `WorldMut` or an existing `EntityMut`, and remove them through immediate or deferred entity handles; immediate spawn returns a mutable entity handle and deferred spawn returns a chainable entity command handle.
 - [x] Read and mutate typed components and resources through systems, world access, checked entity views, and scoped resource access.
 - [x] Use opaque entity identities with bits and index access; spawn, batch-spawn, insert, remove, and despawn entities.
 - [x] Use Bevy-shaped query syntax (`Query<&T>` / `Query<&mut T>`) for one or several component types, mixed tuples, optional/presence data, `AnyOf`, and `With`, `Without`, `Added`, `Changed`, and `Or` filters.

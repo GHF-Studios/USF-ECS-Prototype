@@ -382,6 +382,14 @@ impl EntityCommands<'_, '_, '_> {
             .remove::<Component<T, S>>();
         self
     }
+    /// Queue removal of every component represented by a bundle.
+    pub fn remove_bundle<B: Bundle>(&mut self) -> &mut Self {
+        self.commands
+            .inner
+            .entity(self.entity.backend())
+            .remove::<B::Backend>();
+        self
+    }
     /// Queue removal that silently does nothing if the entity has been
     /// despawned before this command is applied.
     pub fn try_remove<T: ComponentType, S: Storage>(&mut self) -> &mut Self {

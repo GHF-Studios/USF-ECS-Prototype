@@ -295,6 +295,12 @@ fn demonstrate_entity_component_access(app: &mut App) {
     drop((position, velocity));
 
     entity.insert_bundle(updated);
+    entity.remove_bundle::<Body>();
+    println!(
+        "entity bundle removed: position={}, velocity={}",
+        entity.contains::<Position, TableStorage>(),
+        entity.contains::<Velocity, TableStorage>()
+    );
 }
 
 fn initialize_tick(app: &mut App) {
