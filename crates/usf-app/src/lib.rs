@@ -28,7 +28,7 @@ pub use schedule::{
     ScheduleIdentity, ScheduleInspection, SpawnScene, Startup, Update,
 };
 pub use stepping::Stepping;
-pub use sub_app::{AppLabel, SubApp};
+pub use sub_app::{AppLabel, SubApp, SubAppMut};
 #[doc(hidden)]
 pub use system::ScheduleTarget;
 pub use system::{
@@ -56,8 +56,8 @@ pub mod prelude {
         IntoSystemSetConfigs, Last, Plugin, PluginGroup, PluginGroupBuilder, Plugins, PostStartup,
         PostUpdate, PreStartup, PreUpdate, RunFixedMainLoop, Schedule, ScheduleCleanupPolicy,
         ScheduleEditError, ScheduleExecutor, ScheduleExecutorError, ScheduleInspection, SpawnScene,
-        Startup, Stepping, SubApp, SystemCondition, SystemConfigs, SystemFunction, TaskPoolOptions,
-        TaskPoolPlugin, TaskPoolThreadAssignmentPolicy, Update,
+        Startup, Stepping, SubApp, SubAppMut, SystemCondition, SystemConfigs, SystemFunction,
+        TaskPoolOptions, TaskPoolPlugin, TaskPoolThreadAssignmentPolicy, Update,
     };
     pub use usf_ecs::prelude::*;
 }

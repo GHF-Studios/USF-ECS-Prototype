@@ -233,6 +233,12 @@ fn main() {
         "typed render sub-app registered: {}",
         app.sub_app_world(RenderApp).is_some()
     );
+    app.sub_app_mut(RenderApp)
+        .expect("the render sub-app was just inserted")
+        .set_update_schedule(Update)
+        .init_resource::<Tick>()
+        .add_systems(Update, report)
+        .run_schedule(Update);
     let mut inspection = Schedule::new(Inspection);
     inspection
         .set_build_settings(usf_ecs::ScheduleBuildSettings::default())

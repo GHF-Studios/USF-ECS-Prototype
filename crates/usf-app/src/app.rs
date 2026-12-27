@@ -444,6 +444,13 @@ impl App {
         true
     }
 
+    /// Borrow an installed sub-app for schedule and world configuration.
+    pub fn sub_app_mut(&mut self, label: impl AppLabel) -> Option<crate::SubAppMut<'_>> {
+        self.inner
+            .get_sub_app_mut(NamedSubApp::new(label.app_label_key()))
+            .map(crate::SubAppMut::new)
+    }
+
     pub fn sub_app_world(&self, label: impl AppLabel) -> Option<usf_ecs::WorldRef<'_>> {
         self.inner
             .get_sub_app(NamedSubApp::new(label.app_label_key()))

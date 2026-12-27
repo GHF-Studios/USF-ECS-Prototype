@@ -283,6 +283,164 @@ impl SubApp {
     }
 }
 
+/// Mutable USF API view of a sub-app already owned by an [`crate::App`].
+///
+/// The view borrows the installed sub-app and cannot outlive or remove it.
+pub struct SubAppMut<'a> {
+    inner: &'a mut bevy_app::SubApp,
+}
+
+impl<'a> SubAppMut<'a> {
+    pub(crate) fn new(inner: &'a mut bevy_app::SubApp) -> Self {
+        Self { inner }
+    }
+
+    pub fn world(&self) -> WorldRef<'_> {
+        self.inner.world().usf_view()
+    }
+
+    pub fn world_mut(&mut self) -> WorldMut<'_> {
+        self.inner.world_mut().usf_view_mut()
+    }
+
+    pub fn add_schedule(&mut self, schedule: crate::Schedule) -> &mut Self {
+        self.inner.add_schedule(schedule.into_backend());
+        self
+    }
+
+    pub fn add_systems<L: ScheduleTarget, M>(
+        &mut self,
+        schedule: L,
+        systems: impl crate::IntoSystemConfigs<M>,
+    ) -> &mut Self {
+        self.inner.add_systems(
+            schedule.backend_label().backend(),
+            systems.into_usf_configs().inner,
+        );
+        self
+    }
+
+    pub fn configure_sets<L: ScheduleTarget>(
+        &mut self,
+        schedule: L,
+        sets: impl IntoSystemSetConfigs,
+    ) -> &mut Self {
+        self.inner.configure_sets(
+            schedule.backend_label().backend(),
+            sets.into_usf_set_configs().inner,
+        );
+        self
+    }
+
+    pub fn set_update_schedule<L: ScheduleTarget>(&mut self, schedule: L) -> &mut Self {
+        self.inner.update_schedule = Some(schedule.backend_label().backend());
+        self
+    }
+
+    pub fn set_extract<F>(&mut self, mut extract: F) -> &mut Self
+    where
+        F: FnMut(WorldRef<'_>, &mut WorldMut<'_>) + Send + 'static,
+    {
+        self.inner.set_extract(move |source, target| {
+            extract(source.usf_view(), &mut target.usf_view_mut());
+        });
+        self
+    }
+
+    pub fn configure_schedules(&mut self, settings: usf_ecs::ScheduleBuildSettings) -> &mut Self {
+        self.inner
+            .configure_schedules(crate::schedule::backend_build_settings(settings));
+        self
+    }
+
+    pub fn allow_ambiguous_component<T: usf_ecs::ComponentType, S: usf_ecs::Storage>(
+        &mut self,
+    ) -> &mut Self {
+        self.inner
+            .allow_ambiguous_component::<usf_ecs::Component<T, S>>();
+        self
+    }
+
+    pub fn allow_ambiguous_resource<T: Send + Sync + 'static>(&mut self) -> &mut Self {
+        self.inner
+            .allow_ambiguous_resource::<usf_ecs::Resource<T>>();
+        self
+    }
+
+    pub fn ignore_ambiguity<L: ScheduleTarget, A: usf_ecs::SystemSet, B: usf_ecs::SystemSet>(
+        &mut self,
+        schedule: L,
+        a: A,
+        b: B,
+    ) -> &mut Self {
+        self.inner.ignore_ambiguity(
+            schedule.backend_label().backend(),
+            usf_ecs::BackendSystemSet(a),
+            usf_ecs::BackendSystemSet(b),
+        );
+        self
+    }
+
+    pub fn insert_resource<T: Send + Sync + 'static>(&mut self, value: T) -> &mut Self {
+        self.world_mut().insert_resource(value);
+        self
+    }
+
+    pub fn init_resource<T: Default + Send + Sync + 'static>(&mut self) -> &mut Self {
+        self.world_mut().init_resource::<T>();
+        self
+    }
+
+    pub fn run_schedule<L: ScheduleTarget>(&mut self, schedule: L) {
+        self.inner
+            .world_mut()
+            .run_schedule(schedule.backend_label().backend());
+    }
+
+    pub fn inspect_schedule<L: ScheduleTarget>(
+        &self,
+        schedule: L,
+    ) -> Option<crate::ScheduleInspection> {
+        self.inner
+            .get_schedule(schedule.backend_label().backend())
+            .map(crate::ScheduleInspection::from_backend)
+    }
+
+    pub fn set_schedule_executor<L: ScheduleTarget>(
+        &mut self,
+        schedule: L,
+        executor: ScheduleExecutor,
+    ) -> Result<&mut Self, ScheduleExecutorError> {
+        let label = schedule.backend_label().backend();
+        if self.inner.get_schedule(label).is_none() {
+            return Err(ScheduleExecutorError::ScheduleNotFound);
+        }
+        executor.validate()?;
+        self.inner
+            .edit_schedule(label, |schedule| executor.apply(schedule));
+        Ok(self)
+    }
+
+    pub fn remove_systems_in_set<L: ScheduleTarget, S: usf_ecs::SystemSet>(
+        &mut self,
+        schedule: L,
+        set: S,
+        policy: crate::ScheduleCleanupPolicy,
+    ) -> Result<usize, crate::ScheduleEditError> {
+        self.inner
+            .remove_systems_in_set(
+                schedule.backend_label().backend(),
+                usf_ecs::BackendSystemSet(set),
+                policy.backend(),
+            )
+            .map_err(crate::ScheduleEditError::from_backend)
+    }
+
+    pub fn update(&mut self) {
+        self.inner.update();
+    }
+}
+
 impl Default for SubApp {
     fn default() -> Self {
         Self::new()
