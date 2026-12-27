@@ -52,7 +52,10 @@ fn advance(mut bodies: Query<(&'static mut Position, &'static Velocity)>, mut ti
 }
 
 fn report(bodies: Query<&'static Position>, tick: Res<Tick>) {
-    let positions: Vec<_> = bodies.iter().map(|position| position.0).collect();
+    let positions: Vec<_> = bodies
+        .iter_sorted_by(|left, right| left.0.total_cmp(&right.0))
+        .map(|position| position.0)
+        .collect();
     println!("tick {}: positions {positions:?}", tick.0);
 }
 

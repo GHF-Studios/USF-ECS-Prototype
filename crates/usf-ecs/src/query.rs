@@ -2,6 +2,7 @@ use crate::{
     Component, ComponentMut, ComponentRef, ComponentType, Entity, Storage, TableStorage,
     UniqueEntities,
 };
+use core::cmp::Ordering;
 use core::marker::PhantomData;
 
 /// A safe query predicate. Content names these USF filters; the backend filter
@@ -450,6 +451,30 @@ impl<'w, 's, D: QueryData<S>, F: QueryFilter, S: Storage> Query<'w, 's, D, F, S>
 
     pub fn iter(&self) -> impl Iterator<Item = D::Item<'_>> + '_ {
         self.inner.iter().map(D::map_read)
+    }
+
+    /// Visit query results sorted by the authored USF query item. This first
+    /// collects the read-only items, then sorts them; equal values may change
+    /// order. Use this when the convenience is worth a temporary vector.
+    pub fn iter_sorted_by(
+        &self,
+        mut compare: impl FnMut(&D::Item<'_>, &D::Item<'_>) -> Ordering,
+    ) -> impl Iterator<Item = D::Item<'_>> + '_ {
+        let mut items: Vec<_> = self.iter().collect();
+        items.sort_unstable_by(|left, right| compare(left, right));
+        items.into_iter()
+    }
+
+    /// Visit query results sorted by a key computed from each authored
+    /// read-only query item. The key must implement [`Ord`]. The operation
+    /// collects the results into a temporary vector before sorting.
+    pub fn iter_sorted_by_key<K: Ord>(
+        &self,
+        mut key: impl FnMut(&D::Item<'_>) -> K,
+    ) -> impl Iterator<Item = D::Item<'_>> + '_ {
+        let mut items: Vec<_> = self.iter().collect();
+        items.sort_by_key(|item| key(item));
+        items.into_iter()
     }
     /// Iterate over every unique combination of `K` matching entities.
     /// Combinations are not returned in a stable order. `K` must be greater

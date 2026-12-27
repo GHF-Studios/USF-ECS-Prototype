@@ -4,7 +4,10 @@ use crate::{BackendCommandsExt, Commands, Entity, WorldMut};
 /// that created it and becomes stale when the observer is removed or its
 /// world is dropped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ObserverId(Entity);
+pub struct ObserverId {
+    world: bevy_ecs::world::WorldId,
+    entity: Entity,
+}
 
 impl WorldMut<'_> {
     /// Register a callback for a globally triggered event payload.
@@ -22,7 +25,10 @@ impl WorldMut<'_> {
                 },
             )
             .id();
-        ObserverId(Entity::from_backend(entity))
+        ObserverId {
+            world: self.inner.id(),
+            entity: Entity::from_backend(entity),
+        }
     }
 
     /// Register a callback for an event targeted at a USF entity.
@@ -45,12 +51,15 @@ impl WorldMut<'_> {
                 },
             )
             .id();
-        ObserverId(Entity::from_backend(entity))
+        ObserverId {
+            world: self.inner.id(),
+            entity: Entity::from_backend(entity),
+        }
     }
 
     /// Remove an observer previously returned by [`WorldMut::add_observer`].
-    /// Returns false if the observer is already gone.
+    /// Returns false if the observer belongs to another world or is already gone.
     pub fn remove_observer(&mut self, observer: ObserverId) -> bool {
-        self.inner.despawn(observer.0.backend())
+        observer.world == self.inner.id() && self.inner.despawn(observer.entity.backend())
     }
 }
