@@ -4,6 +4,8 @@
 
 **Progress calibration:** the user’s rough estimate is that the Bevy-facing work is about 95% done and the USF work about 15% done. These are directional judgments, not metrics. The important implication is that substrate coverage is no longer a useful proxy for USF completeness; the remaining center of effort is meaning, authoring, composition, and coherent runtime behavior.
 
+**Scope calibration:** the near-term simulation work can stay within one active Scale, one timeline, and flat spacetime geometry. Those are operating limits for the proof, not permission to bake them in as universal Core truths. Scale remains a day-one design concern: identity, Field addresses, hierarchy, relation scope, validity, and representation must be examined for what a later multi-scale Universe would require, while actual multi-scale execution can wait. Deep single-scale capability is itself a major goal and may support complex games without portals, branching time, or relativistic geometry.
+
 An item is complete only when its meaning is explicit, the relevant current code and research have been checked, and the user has accepted the resulting decision where it changes USF meaning. A working implementation alone does not close an ontology question. Do not treat later-stage ideas as a mandate to build them now.
 
 ## Research basis and current status
@@ -149,8 +151,10 @@ This map is a completeness check, not a claim that the Proposed Changeset captur
 
 *Priority: High; foundations should not preclude the long-range vision.*
 
+- [ ] Confirm the near-term operating boundary: one active Scale, one timeline, and flat spacetime geometry. State this as the POC model’s choice, not as the meaning of all USF Universes.
 - [ ] Define Scale’s minimum meaning and keep it separate from iteration order, schedule order, storage level, display zoom, and simulation cadence.
-- [ ] Keep the immediate POC at Scale 0 while deciding what scale domain/range every Universe Definition must declare and how it is validated.
+- [ ] Keep the immediate POC at Scale 0 while making every Universe Definition declare its own supported scale domain/range; validate the declared domain without assuming every Universe uses the same fixed range.
+- [ ] For each Core and content contract, perform a “future scale pressure” review: identify what can extend across scales, what would need to change, and which constraints are real invariants versus current single-scale choices. Record real blockers, but do not build speculative scale machinery.
 - [ ] Define how Fields, Phenomena, and Semantic State each express scale applicability, nesting, cross-scale relations, and correspondence without forcing identical hierarchies.
 - [ ] Protect identity and consistency when one underlying reality has multiple scale representations or when a representation is absent and reconstructed.
 - [ ] Distinguish canonical position/address, coordinates/charts, metric geometry, topology/connectivity, runtime projection, and visualization.
@@ -179,12 +183,15 @@ This map is a completeness check, not a claim that the Proposed Changeset captur
 *Priority: Progressive; settle the gate before calling broader architecture complete.*
 
 - [ ] Decide what “Stage 1” means by reconciling Proposed Changeset Scenario A/B with the separate Stage 1 proposal and USF-ECS 95%-authoring target. These describe different kinds of evidence today.
+- [ ] Define “deep single-scale proof” separately from “multi-scale proof.” A rich single-scale content model may validate complex simulation/game authorship; cross-scale execution is not required for that claim.
 - [ ] **A — Gravity:** independently authored body Phenomena produce Mass Field procedures; a Gravity Field composes/evaluates them; a Kernel evaluates interaction and one composition commits coherent motion.
-- [ ] **B — Semantic/orbit:** a stateful Classifier observes actual gravitational motion, proposes a classification, and an explicit policy accepts/revises it without teleporting bodies or confusing observation with authoritative evolution.
+- [ ] **B — Field and motion semantics:** a Classifier turns Field state (for example, a meaningful spatial region/property) into accepted Semantic State; separately, a stateful orbital Classifier observes actual gravitational motion and proposes an accepted/revised orbital classification without teleporting bodies or confusing observation with authoritative evolution. Decide whether both belong in the first semantic proof or are successive subcases.
 - [ ] **C — Independent interaction:** gravity and a second authored interaction affect shared Phenomena without editing the Universe runtime or giving either mechanism exclusive ownership.
+- [ ] **Single-scale depth challenge:** after the small A/B content remains clear, identify a deliberately richer one-scale scenario that exercises multiple Phenomenon kinds, Fields, classifications, relationships, and interactions like a real game simulation would. Keep it a later proof decision, not an immediate expansion of the two-body POC.
 - [ ] **D — Multiscale representation:** coarser Phenomenon/Field/Semantic representations remain coherent with finer reality and do not become an independently evolving duplicate.
 - [ ] For each scenario, specify the architectural invariant it proves, the intentionally omitted capabilities, the observable evidence, and which checklist items it closes.
-- [ ] Keep A/B as a candidate near-term proof; decide whether C is required for the initial “USF architecture is demonstrated” claim rather than assuming either bar.
+- [ ] Keep A/B as a candidate near-term single-scale proof; decide whether C or the later single-scale depth challenge is required for the first “USF authoring is demonstrated” claim rather than assuming the two-body case is sufficient.
+- [ ] Treat D as a future multi-scale proof gate. Scale-awareness begins now; multi-scale behavior does not need to be implemented to claim meaningful progress on a sophisticated single-scale USF.
 - [ ] Define demonstration evidence that does not depend on the workbench: concise authored content, state/Field observations, transition traces, and documented invariants.
 - [ ] Maintain the rule against casual test growth. Add a test only when the invariant is explicit and the test proves that invariant; otherwise use focused compiler/example checks and documentation.
 
