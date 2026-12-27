@@ -51,7 +51,11 @@ impl App {
         Self::from_backend(bevy_app::App::empty())
     }
 
-    fn from_backend(inner: bevy_app::App) -> Self {
+    fn from_backend(mut inner: bevy_app::App) -> Self {
+        inner
+            .world_mut()
+            .usf_view_mut()
+            .register_disabling_component::<usf_ecs::Disabled, usf_ecs::TableStorage>();
         Self {
             inner,
             plugins: Vec::new(),

@@ -26,7 +26,7 @@ pub use change_detection::{
 };
 pub use commands::{BackendCommandsExt, Command, Commands, EntityCommands};
 pub use component::{
-    Component, ComponentHook, ComponentMut, ComponentType, PayloadCloneBehavior,
+    Component, ComponentHook, ComponentMut, ComponentType, Disabled, PayloadCloneBehavior,
     RequiredComponentsBuilder, SparseStorage, Storage, StorageKind, TableStorage,
 };
 pub use entity::{Entity, EntityMap, EntityMapper, EntitySpawnError, MapEntities, UniqueEntities};
@@ -82,8 +82,8 @@ pub const SUBSTRATE_VERSION: &str = "0.20.1";
 pub mod prelude {
     pub use crate::{
         Added, AnyOf, Bundle, ChangeTick, Changed, CheckChangeTicks, Command, Commands, Component,
-        ComponentHook, ComponentHookContext, ComponentMut, ComponentType, DeferredWorld, Entity,
-        EntityCommands, EntityEvent, EntityMap, EntityMapper, EntityMut, EntityNotSpawned,
+        ComponentHook, ComponentHookContext, ComponentMut, ComponentType, DeferredWorld, Disabled,
+        Entity, EntityCommands, EntityEvent, EntityMap, EntityMapper, EntityMut, EntityNotSpawned,
         EntityRef, EntitySpawnError, Event, Has, In, InMut, InRef, IntoSystem, Local,
         LocalResourceMut, LocalResourceRef, LocalState, LogLevel, MapEntities, Message, MessageId,
         MessageReader, MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut, Or, ParamBuilder,

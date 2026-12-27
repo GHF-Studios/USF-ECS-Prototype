@@ -34,6 +34,12 @@ pub trait ComponentType: Send + Sync + 'static {
     fn map_entities<M: crate::EntityMapper>(&mut self, _mapper: &mut M) {}
 }
 
+/// Marker component excluded by default from queries in USF app worlds.
+/// Include it explicitly with [`crate::With`] or [`crate::Has`] to inspect
+/// disabled entities.
+#[derive(crate::Component)]
+pub struct Disabled;
+
 /// Clone policy selected by a component payload's derive metadata.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PayloadCloneBehavior {

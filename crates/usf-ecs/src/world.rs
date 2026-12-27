@@ -136,6 +136,13 @@ impl<'w> WorldMut<'w> {
         Self::new(inner)
     }
 
+    /// Register a component payload as a default query filter. Entities with
+    /// the component are omitted from queries unless the query explicitly
+    /// mentions it. Register this before any affected queries are initialized.
+    pub fn register_disabling_component<T: ComponentType, S: Storage>(&mut self) {
+        self.inner.register_disabling_component::<Component<T, S>>();
+    }
+
     /// Creates deferred access tied to this exclusive world borrow. Changes
     /// queued through it are applied by the world's normal flush path.
     pub fn deferred(&mut self) -> DeferredWorld<'_> {
@@ -195,6 +202,21 @@ impl<'w> WorldMut<'w> {
         crate::SystemId::new(Entity::from_backend(id.entity()))
     }
 
+    /// Register a zero-sized system type once per world. Repeated registration
+    /// of the same system type returns the same identity and retains its state.
+    /// Capturing closures and function pointers are rejected by the backend;
+    /// pass changing values as system inputs instead.
+    pub fn register_system_cached<I, O, M, S>(&mut self, system: S) -> crate::SystemId<I, O>
+    where
+        I: crate::SystemInput + crate::__private::SystemInput + 'static,
+        for<'i> I: crate::__private::SystemInput<Inner<'i> = <I as crate::SystemInput>::Inner<'i>>,
+        O: 'static,
+        S: crate::IntoSystem<I, O, M> + 'static,
+    {
+        let id = self.inner.register_system_cached(system);
+        crate::SystemId::new(Entity::from_backend(id.entity()))
+    }
+
     /// Run a registered system that takes no caller-supplied input.
     pub fn run_system<O: 'static>(
         &mut self,
@@ -220,6 +242,39 @@ impl<'w> WorldMut<'w> {
             .map_err(crate::RegisteredSystemError::new)
     }
 
+    /// Run a cached zero-sized, no-input system, registering it on first use.
+    pub fn run_system_cached<O, M, S>(
+        &mut self,
+        system: S,
+    ) -> Result<O, crate::RegisteredSystemError<(), O>>
+    where
+        O: 'static,
+        S: crate::IntoSystem<(), O, M> + 'static,
+    {
+        self.inner
+            .run_system_cached(system)
+            .map_err(crate::RegisteredSystemError::new)
+    }
+
+    /// Run a cached zero-sized system with caller input, registering it on
+    /// first use. The system instance and its local state are retained by the
+    /// world between calls.
+    pub fn run_system_cached_with<I, O, M, S>(
+        &mut self,
+        system: S,
+        input: <I as crate::SystemInput>::Inner<'_>,
+    ) -> Result<O, crate::RegisteredSystemError<I, O>>
+    where
+        I: crate::SystemInput + crate::__private::SystemInput + 'static,
+        for<'i> I: crate::__private::SystemInput<Inner<'i> = <I as crate::SystemInput>::Inner<'i>>,
+        O: 'static,
+        S: crate::IntoSystem<I, O, M> + 'static,
+    {
+        self.inner
+            .run_system_cached_with(system, input)
+            .map_err(crate::RegisteredSystemError::new)
+    }
+
     /// Remove a registered system and return its stateful executable.
     pub fn unregister_system<I, O>(
         &mut self,
@@ -231,6 +286,25 @@ impl<'w> WorldMut<'w> {
     {
         self.inner
             .unregister_system(id.backend())
+            .map(|removed| crate::RemovedSystem::new(removed.initialized(), removed.system()))
+            .map_err(crate::RegisteredSystemError::new)
+    }
+
+    /// Remove a cached zero-sized system type and return its initialized
+    /// executable with its local state intact. The same system type can be
+    /// cached again after this succeeds.
+    pub fn unregister_system_cached<I, O, M, S>(
+        &mut self,
+        system: S,
+    ) -> Result<crate::RemovedSystem<I, O>, crate::RegisteredSystemError<I, O>>
+    where
+        I: crate::SystemInput + crate::__private::SystemInput + 'static,
+        for<'i> I: crate::__private::SystemInput<Inner<'i> = <I as crate::SystemInput>::Inner<'i>>,
+        O: 'static,
+        S: crate::IntoSystem<I, O, M> + 'static,
+    {
+        self.inner
+            .unregister_system_cached(system)
             .map(|removed| crate::RemovedSystem::new(removed.initialized(), removed.system()))
             .map_err(crate::RegisteredSystemError::new)
     }
@@ -517,6 +591,11 @@ impl EntityMut<'_> {
         self.inner
             .take::<Component<T, S>>()
             .map(Component::into_inner)
+    }
+    /// Remove every component from this entity while keeping the entity alive.
+    pub fn clear(&mut self) -> &mut Self {
+        self.inner.clear();
+        self
     }
     pub fn despawn(self) {
         self.inner.despawn();

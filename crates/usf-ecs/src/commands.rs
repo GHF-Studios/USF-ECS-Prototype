@@ -138,6 +138,47 @@ impl<'w, 's> Commands<'w, 's> {
     {
         self.inner.run_system_with(id.into().backend(), input);
     }
+
+    /// Queue a cached zero-sized, no-input system for execution. The system is
+    /// registered on first use and retained by the world; backend failures are
+    /// reported through its normal deferred-command error path.
+    pub fn run_system_cached<M, S>(&mut self, system: S)
+    where
+        M: 'static,
+        S: crate::IntoSystem<(), (), M> + Send + 'static,
+    {
+        self.inner.run_system_cached(system);
+    }
+
+    /// Queue a cached zero-sized system with caller input for execution.
+    /// Backend failures are reported through its normal deferred-command
+    /// error path.
+    pub fn run_system_cached_with<I, M, S>(
+        &mut self,
+        system: S,
+        input: <I as crate::SystemInput>::Inner<'static>,
+    ) where
+        I: crate::SystemInput + crate::__private::SystemInput + Send + 'static,
+        for<'i> I: crate::__private::SystemInput<Inner<'i> = <I as crate::SystemInput>::Inner<'i>>,
+        <I as crate::SystemInput>::Inner<'static>: Send,
+        M: 'static,
+        S: crate::IntoSystem<I, (), M> + Send + 'static,
+    {
+        self.inner.run_system_cached_with(system, input);
+    }
+
+    /// Queue removal of a cached zero-sized system. A missing cached system
+    /// follows the backend's deferred-command error path.
+    pub fn unregister_system_cached<I, O, M, S>(&mut self, system: S)
+    where
+        I: crate::SystemInput + crate::__private::SystemInput + Send + 'static,
+        for<'i> I: crate::__private::SystemInput<Inner<'i> = <I as crate::SystemInput>::Inner<'i>>,
+        O: 'static,
+        M: 'static,
+        S: crate::IntoSystem<I, O, M> + Send + 'static,
+    {
+        self.inner.unregister_system_cached(system);
+    }
     pub fn write_message<T: Send + Sync + 'static>(&mut self, value: T) {
         self.inner.write_message(crate::Message::new(value));
     }

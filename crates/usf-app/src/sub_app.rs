@@ -2,7 +2,10 @@ use crate::{
     IntoSystemSetConfigs, ScheduleExecutor, ScheduleExecutorError, ScheduleTarget, SystemFunction,
 };
 use bevy_ecs::schedule::ScheduleLabel as _;
-use usf_ecs::{BackendScheduleLabel, BackendWorldExt, ScheduleLabel, WorldMut, WorldRef};
+use usf_ecs::{
+    BackendScheduleLabel, BackendWorldExt, Disabled, ScheduleLabel, TableStorage, WorldMut,
+    WorldRef,
+};
 
 /// A separately scheduled world attached to a parent [`crate::App`].
 pub struct SubApp {
@@ -11,9 +14,12 @@ pub struct SubApp {
 
 impl SubApp {
     pub fn new() -> Self {
-        Self {
-            inner: bevy_app::SubApp::new(),
-        }
+        let mut inner = bevy_app::SubApp::new();
+        inner
+            .world_mut()
+            .usf_view_mut()
+            .register_disabling_component::<Disabled, TableStorage>();
+        Self { inner }
     }
 
     pub fn world(&self) -> WorldRef<'_> {

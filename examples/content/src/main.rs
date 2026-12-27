@@ -50,6 +50,7 @@ mod definitions {
     pub(super) struct Contact(pub(super) u32);
     pub(super) struct ContactObservations(pub(super) Arc<AtomicUsize>);
     pub(super) struct SystemCommandCount(pub(super) u32);
+    pub(super) struct CachedSystemCount(pub(super) u32);
     pub(super) struct PulseSeen(pub(super) u32);
     pub(super) struct ManualCount(pub(super) u32);
     pub(super) struct SubTicks(pub(super) u32);
@@ -128,6 +129,9 @@ fn discard_system_output() -> usize {
 fn use_mutable_input(InMut(value): InMut<u32>) {
     assert_eq!(*value, 42);
 }
+fn cached_system_add(In(amount): In<u32>, mut count: ResMut<definitions::CachedSystemCount>) {
+    count.0 += amount;
+}
 fn advance_primary(mut primary: PrimaryPositions<'_, '_>) {
     for mut position in primary.positions.iter_mut() {
         position.0 += 1.0;
@@ -201,6 +205,8 @@ fn setup(mut commands: Commands, mut spawned: ResMut<definitions::Spawned>) {
         },
     );
     commands.run_system_with(registered, 2);
+    commands.run_system_cached_with(cached_system_add, 2);
+    commands.run_system_cached_with(cached_system_add, 3);
 }
 
 fn advance(
@@ -284,6 +290,7 @@ impl Plugin for Content {
             AtomicUsize::new(0),
         )));
         world.insert_resource(definitions::SystemCommandCount(0));
+        world.insert_resource(definitions::CachedSystemCount(0));
         world.insert_resource(definitions::PulseSeen(0));
         world.insert_resource(definitions::ManualCount(0));
         world.insert_local_resource(Rc::new(Cell::new(0u32)));
@@ -408,6 +415,15 @@ impl Plugin for CleanupProbe {
 fn main() {
     let mut app = App::new();
     app.add_plugins(ContentPlugins);
+    let disabled_entity = app
+        .world_mut()
+        .spawn((definitions::Position(1000.0), Disabled))
+        .id();
+    let cached = app.world_mut().register_system_cached(cached_system_add);
+    assert_eq!(
+        cached,
+        app.world_mut().register_system_cached(cached_system_add)
+    );
     app.configure_schedules(ScheduleBuildSettings {
         ambiguity_detection: LogLevel::Warn,
         ..Default::default()
@@ -526,6 +542,36 @@ fn main() {
     );
     assert_eq!(
         app.world()
+            .get_resource::<definitions::CachedSystemCount>()
+            .unwrap()
+            .0,
+        5
+    );
+    app.world_mut().run_system_with(cached, 7).unwrap();
+    assert_eq!(
+        app.world()
+            .get_resource::<definitions::CachedSystemCount>()
+            .unwrap()
+            .0,
+        12
+    );
+    let mut uncached = app
+        .world_mut()
+        .unregister_system_cached(cached_system_add)
+        .unwrap();
+    {
+        let mut world = app.world_mut();
+        uncached.run(4, &mut world).unwrap();
+    }
+    assert_eq!(
+        app.world()
+            .get_resource::<definitions::CachedSystemCount>()
+            .unwrap()
+            .0,
+        16
+    );
+    assert_eq!(
+        app.world()
             .get_resource::<definitions::ContactObservations>()
             .unwrap()
             .0
@@ -533,12 +579,24 @@ fn main() {
         2
     );
     app.run_schedule(ManualSchedule);
+    let mut disabled_query =
+        ReadQueryState::<&'static definitions::Position, TableStorage, With<Disabled>>::new(
+            &mut app.world_mut(),
+        );
+    assert_eq!(
+        disabled_query.get(&app.world(), disabled_entity).unwrap().0,
+        1000.0
+    );
     let mut world = app.world_mut();
     let mut read_positions = ReadQueryState::<&'static definitions::Position>::new(&mut world);
     drop(world);
     let read_world = app.world();
     let position_count = read_positions.len(&read_world);
     assert_eq!(position_count, 9);
+    assert!(matches!(
+        read_positions.get_manual(&read_world, disabled_entity),
+        Err(QueryEntityError::QueryDoesNotMatch(_))
+    ));
     read_positions.update_archetypes(&read_world);
     let first_read = read_positions.iter_manual(&read_world);
     let second_read = read_positions.iter_manual(&read_world);
@@ -626,7 +684,7 @@ fn main() {
     primary_state.apply(&mut world_mut);
     drop(world_mut);
     let world = app.world();
-    assert_eq!(world.get_resource::<definitions::HookAdds>().unwrap().0, 9);
+    assert_eq!(world.get_resource::<definitions::HookAdds>().unwrap().0, 10);
     let position = world
         .get::<definitions::Position, TableStorage>(entity)
         .unwrap();
@@ -700,4 +758,17 @@ fn main() {
     assert_eq!(lifecycle_app.lifecycle_state(), AppLifecycleState::Ready);
     assert_eq!(lifecycle_app.run(), AppExit::Success);
     assert_eq!(cleanup_count.load(Ordering::SeqCst), 1);
+
+    let cleared = lifecycle_app
+        .world_mut()
+        .spawn(definitions::Position(21.0))
+        .id();
+    lifecycle_app.world_mut().entity_mut(cleared).clear();
+    assert!(lifecycle_app.world().contains_entity(cleared));
+    assert!(
+        lifecycle_app
+            .world()
+            .get::<definitions::Position, TableStorage>(cleared)
+            .is_none()
+    );
 }

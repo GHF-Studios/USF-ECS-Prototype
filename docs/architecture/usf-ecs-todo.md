@@ -6,6 +6,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 
 - [x] Pin Bevy ECS and App internally at 0.20.1; content depends on USF crates, not Bevy crates.
 - [x] Keep Bevy types out of public re-export lists; wrap core component, resource, entity, world, query, command, event, message, app, and plugin concepts.
+- [x] Register a USF `Disabled` marker as the default query exclusion in `App` and `SubApp` worlds; explicitly mentioning it in a query makes disabled entities inspectable, and content can register another disabling marker on a world.
 - [x] Mark payloads with `#[derive(Component)]`, choose table or sparse storage through a USF component carrier, and register add/insert/discard/remove/despawn hooks.
 - [x] Compose tuple and struct bundles with `#[derive(Bundle)]`; immediate spawn returns a mutable entity handle, and deferred spawn returns a chainable entity command handle.
 - [x] Read and mutate typed components and resources through systems, world access, checked entity views, and scoped resource access.
@@ -42,7 +43,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [x] Support Bevy-style `#[require(Type)]` and `#[require(Type = expression)]` metadata for payload components, including default and custom constructors.
 - [ ] Expose other safe component registration/lifecycle mechanisms Bevy 0.20.1 supports.
 - [ ] Decide whether payload-as-USF-carrier adequately covers component identity, registration, reflection, and storage semantics; document the invariants and close any demonstrated gaps.
-- [ ] Add the missing safe entity lifecycle operations that content needs, including entity remapping/cloning and reserved-entity workflows where they are useful through USF types. Same-world single-entity cloning and explicit payload remapping now work; worlds can reserve IDs and later materialize them with a bundle or empty entity. Graph/linked cloning and cross-world remapping remain open.
+- [ ] Add the missing safe entity lifecycle operations that content needs, including entity remapping/cloning and reserved-entity workflows where they are useful through USF types. Same-world single-entity cloning and explicit payload remapping now work; worlds can reserve IDs and later materialize them with a bundle or empty entity. Entity component clearing is available. Graph/linked cloning and cross-world remapping remain open.
 - [x] Clone one live entity into the same world with explicit component clone policy and marked entity-reference remapping. References not included in the clone map remain unchanged; this is not cross-world cloning.
 - [ ] Cover safe typed component/resource registration and inspection without exposing component IDs or other backend internals. World views can explicitly register component and resource types and report registration state; hook/configuration inspection remains open.
 - [x] Review local-resource semantics, including non-send access and explicit initialization, through only USF contracts. World, app, and sub-app surfaces support default and world-dependent closure initialization without replacement; no custom `FromWorld` trait is needed for this baseline.
@@ -62,7 +63,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 ### Commands, events, messages, and relationships
 
 - [x] Place observer registration and built-in hierarchy operations in dedicated concept-owned modules while retaining the convenient `App`, `World`, and command methods. General authored relationship types and their lifecycle behavior remain open below.
-- [ ] Cover safe command-queue operations and common deferred entity operations beyond the current convenience set. Checked deferred entity lookup and batch insert/removal are available; commands can register and queue execution of typed systems, while cached execution, command result handles, and additional operations remain open.
+- [ ] Cover safe command-queue operations and common deferred entity operations beyond the current convenience set. Checked deferred entity lookup and batch insert/removal are available; commands can register and queue execution of typed systems, including cached zero-sized systems. Deferred result handles and additional operations remain open.
 - [ ] Preserve deferred semantics while adding try/return-value variants for queued operations where callers need success information.
 - [ ] Add event/observer conditions, direct entity-scoped observer registration/removal, observer identity, and supported trigger-target patterns. EntityMut and deferred EntityCommands can attach payload callbacks to targeted entity events; observer conditions, IDs/removal, and broader trigger patterns remain open.
 - [x] Complete common message cursor operations, read-with-ID access, typed write IDs, and explicit queue clearing. Readers expose unread length/emptiness and cursor clearing; writers support batches and default values.
@@ -72,7 +73,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 
 ### Systems and schedules
 
-- [ ] Cover authored system adapters/combinators beyond fluent scheduling, exclusive-world systems, reusable system registration/handles, and explicit system execution with USF inputs/results. Worlds, apps, and sub-apps can register typed systems; worlds can run them repeatedly with typed USF inputs/results and persistent local state, then unregister and keep running the removed system with that state. Cached/tracked registration remains open.
+- [ ] Cover authored system adapters/combinators beyond fluent scheduling, exclusive-world systems, reusable system registration/handles, and explicit system execution with USF inputs/results. Worlds, apps, and sub-apps can register typed systems; worlds can run them repeatedly with typed USF inputs/results and persistent local state, then unregister and keep running the removed system with that state. Per-world cached registration/run/unregister now works for zero-sized system types, and commands can queue cached runs/removal; tracked handles and exclusive-world systems remain open.
 - [ ] Complete system-parameter families and conflict control without putting every mechanism into one `system/param.rs` owner.
 - [x] Add schedule build settings for ambiguity/hierarchy reporting, deferred insertion policy, short names, and set reporting. Apps and sub-apps apply them only to schedules present at configuration time.
 - [ ] Add equivalent retained/default controls for schedules created later, if a concrete content use case needs that behavior.
