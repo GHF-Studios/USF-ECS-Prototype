@@ -33,7 +33,7 @@ pub use component::{
 };
 pub use entity::{Entity, EntityMap, EntityMapper, EntitySpawnError, MapEntities, UniqueEntities};
 pub use event::{EntityEvent, Event};
-pub use message::{Message, MessageId, MessageReader, MessageWriter};
+pub use message::{Message, MessageId, MessageReader, MessageWriter, PopulatedMessageReader};
 pub use observer::ObserverId;
 pub use query::{
     Added, AnyOf, BatchingStrategy, Changed, Has, MutableQueryData, Or, Query,
@@ -129,17 +129,18 @@ pub mod prelude {
         EntitySpawnError, Event, FromInput, FromWorld, Has, If, In, InMut, InRef, IntoSystem,
         Local, LocalResourceMut, LocalResourceRef, LocalState, LogLevel, MapEntities, Message,
         MessageId, MessageReader, MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut,
-        ObserverId, Or, ParamBuilder, ParamSet, PayloadCloneBehavior, Populated, Query,
-        QueryBuilder, QueryCardinalityError, QueryCombinationsMut, QueryData, QueryEntityError,
-        QueryFilter, QueryLens, QueryManyMut, QueryParIter, QueryParIterMut, QueryParManyIter,
-        QueryParManyUniqueIter, QueryParManyUniqueIterMut, QueryParamBuilder, QueryState,
-        ReadOnlySystem, ReadOnlySystemParam, ReadQueryState, Ref, RegisteredSystemError,
-        Relationship, RelationshipSources, RelationshipTarget, RemovedComponents, RemovedSystem,
-        Res, ResMut, Resource, ResourceMut, ResourceRef, ScheduleBuildSettings, ScheduleLabel,
-        Single, SparseStorage, StaticSystemInput, StaticSystemParam, Storage, StorageKind, System,
-        SystemBuffer, SystemChangeTick, SystemFlags, SystemHandle, SystemId, SystemIn, SystemInput,
-        SystemName, SystemParam, SystemParamBuilder, SystemParamError, SystemRunError, SystemSet,
-        SystemState, SystemStateFlags, TableStorage, UniqueEntities, With, Without,
-        WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut, WorldResourceRef,
+        ObserverId, Or, ParamBuilder, ParamSet, PayloadCloneBehavior, Populated,
+        PopulatedMessageReader, Query, QueryBuilder, QueryCardinalityError, QueryCombinationsMut,
+        QueryData, QueryEntityError, QueryFilter, QueryLens, QueryManyMut, QueryParIter,
+        QueryParIterMut, QueryParManyIter, QueryParManyUniqueIter, QueryParManyUniqueIterMut,
+        QueryParamBuilder, QueryState, ReadOnlySystem, ReadOnlySystemParam, ReadQueryState, Ref,
+        RegisteredSystemError, Relationship, RelationshipSources, RelationshipTarget,
+        RemovedComponents, RemovedSystem, Res, ResMut, Resource, ResourceMut, ResourceRef,
+        ScheduleBuildSettings, ScheduleLabel, Single, SparseStorage, StaticSystemInput,
+        StaticSystemParam, Storage, StorageKind, System, SystemBuffer, SystemChangeTick,
+        SystemFlags, SystemHandle, SystemId, SystemIn, SystemInput, SystemName, SystemParam,
+        SystemParamBuilder, SystemParamError, SystemRunError, SystemSet, SystemState,
+        SystemStateFlags, TableStorage, UniqueEntities, With, Without, WorldLocalResourceMut,
+        WorldMut, WorldRef, WorldResourceMut, WorldResourceRef,
     };
 }

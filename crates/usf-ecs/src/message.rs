@@ -90,6 +90,45 @@ impl<'w, 's, T: Send + Sync + 'static> MessageReader<'w, 's, T> {
     }
 }
 
+/// Reads typed messages and skips the system when none are unread.
+///
+/// This is the message-side counterpart to [`crate::Populated`]: it uses the
+/// same persistent reader cursor as [`MessageReader`], while the scheduler
+/// validates that the reader has at least one message before running the
+/// system.
+#[derive(bevy_ecs::system::SystemParam)]
+pub struct PopulatedMessageReader<'w, 's, T: Send + Sync + 'static> {
+    inner: bevy_ecs::message::PopulatedMessageReader<'w, 's, Message<T>>,
+}
+
+impl<'w, 's, T: Send + Sync + 'static> PopulatedMessageReader<'w, 's, T> {
+    /// Read unread messages in queue order.
+    pub fn read(&mut self) -> impl Iterator<Item = &T> + '_ {
+        self.inner.read().map(|message| &message.0)
+    }
+
+    /// Read unread messages with their queue-local IDs.
+    pub fn read_with_id(&mut self) -> impl Iterator<Item = (&T, MessageId<T>)> + '_ {
+        self.inner
+            .read_with_id()
+            .map(|(message, id)| (&message.0, MessageId::new(id.id)))
+    }
+
+    /// Number of unread messages currently available to this reader.
+    pub fn len(&self) -> usize {
+        self.inner.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.inner.is_empty()
+    }
+
+    /// Mark every currently available message as read for this reader.
+    pub fn clear(&mut self) {
+        self.inner.clear();
+    }
+}
+
 /// Writes typed messages into the app's registered message queue.
 #[derive(bevy_ecs::system::SystemParam)]
 pub struct MessageWriter<'w, T: Send + Sync + 'static> {

@@ -19,7 +19,8 @@ This repository develops a USF-owned authoring surface over Bevy ECS/App
   also provide unique combinations and parallel visitation without exposing
   backend query iterators. `QueryState` supports the same authored query data
   in manual world access; `Single` and `Populated` add exact-one and nonempty
-  system query parameters.
+  system query parameters. `PopulatedMessageReader<T>` also skips its system
+  when that reader has no unread messages.
 - `Resource<T>` and `LocalResource<T>` cover thread-safe and thread-affine
   world state. Both have typed system access; local resources stay on the main
   thread.
