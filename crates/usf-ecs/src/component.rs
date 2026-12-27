@@ -3,6 +3,7 @@ use core::{
     marker::PhantomData,
     ops::{Deref, DerefMut},
 };
+use std::{any::TypeId, collections::HashMap};
 
 /// A Rust payload type that can be stored as a USF component.
 ///
@@ -13,6 +14,9 @@ use core::{
 /// payload does not implement a Bevy component trait; the private carrier
 /// implements that backend contract and owns lifecycle registration.
 pub trait ComponentType: Send + Sync + 'static {
+    /// Opt in to runtime hook registration through `WorldMut`.
+    /// Opted-in types install a USF dispatcher for each lifecycle slot.
+    const RUNTIME_HOOKS: bool = false;
     const CLONE_BEHAVIOR: PayloadCloneBehavior = PayloadCloneBehavior::Default;
     const ON_ADD: Option<ComponentHook> = None;
     const ON_INSERT: Option<ComponentHook> = None;
@@ -53,6 +57,90 @@ pub trait ComponentType: Send + Sync + 'static {
     /// Remap entity references explicitly marked by the component derive.
     #[doc(hidden)]
     fn map_entities<M: crate::EntityMapper>(&mut self, _mapper: &mut M) {}
+}
+
+/// Lifecycle point for an authored component hook.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ComponentHookKind {
+    Add,
+    Insert,
+    Discard,
+    Remove,
+    Despawn,
+}
+
+/// Authored callbacks registered for one component hook slot.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ComponentHookSlot {
+    /// Whether a callback was supplied in the component derive metadata.
+    pub derive_authored: bool,
+    /// Number of callbacks registered at runtime through `WorldMut`.
+    pub runtime_registered: usize,
+}
+
+/// Inspection of USF-authored hooks for one component type.
+///
+/// This reports callbacks controlled by the USF dispatcher. Bevy does not
+/// expose getters for all effective hook slots, including its internal hooks.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ComponentHookInspection {
+    pub component_registered: bool,
+    pub on_add: ComponentHookSlot,
+    pub on_insert: ComponentHookSlot,
+    pub on_discard: ComponentHookSlot,
+    pub on_remove: ComponentHookSlot,
+    pub on_despawn: ComponentHookSlot,
+}
+
+impl ComponentHookInspection {
+    pub fn slot(self, kind: ComponentHookKind) -> ComponentHookSlot {
+        match kind {
+            ComponentHookKind::Add => self.on_add,
+            ComponentHookKind::Insert => self.on_insert,
+            ComponentHookKind::Discard => self.on_discard,
+            ComponentHookKind::Remove => self.on_remove,
+            ComponentHookKind::Despawn => self.on_despawn,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ComponentHookRegistrationError {
+    RuntimeHooksNotEnabled,
+}
+
+#[derive(Default)]
+pub(crate) struct ComponentHookRegistry {
+    callbacks: HashMap<(TypeId, ComponentHookKind), Vec<ComponentHook>>,
+}
+
+impl ComponentHookRegistry {
+    pub(crate) fn register<T: ComponentType, S: Storage>(
+        &mut self,
+        kind: ComponentHookKind,
+        hook: ComponentHook,
+    ) {
+        self.callbacks
+            .entry((TypeId::of::<Component<T, S>>(), kind))
+            .or_default()
+            .push(hook);
+    }
+
+    fn callbacks<T: ComponentType, S: Storage>(
+        &self,
+        kind: ComponentHookKind,
+    ) -> Vec<ComponentHook> {
+        self.callbacks
+            .get(&(TypeId::of::<Component<T, S>>(), kind))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn count<T: ComponentType, S: Storage>(&self, kind: ComponentHookKind) -> usize {
+        self.callbacks
+            .get(&(TypeId::of::<Component<T, S>>(), kind))
+            .map_or(0, Vec::len)
+    }
 }
 
 /// Marker component excluded by default from queries in USF app worlds.
@@ -224,21 +312,23 @@ impl<T: ComponentType, S: Storage> bevy_ecs::component::Component for Component<
     }
 
     fn on_add() -> Option<bevy_ecs::lifecycle::ComponentHook> {
-        <AddHook as HookKind<T>>::HOOK.map(|_| invoke_component_hook::<T, S, AddHook> as _)
+        (<AddHook as HookKind<T>>::HOOK.is_some() || T::RUNTIME_HOOKS)
+            .then_some(invoke_component_hook::<T, S, AddHook> as _)
     }
     fn on_insert() -> Option<bevy_ecs::lifecycle::ComponentHook> {
-        (T::ON_INSERT.is_some() || T::RELATIONSHIP_ON_INSERT)
+        (T::ON_INSERT.is_some() || T::RELATIONSHIP_ON_INSERT || T::RUNTIME_HOOKS)
             .then_some(invoke_component_hook::<T, S, InsertHook> as _)
     }
     fn on_discard() -> Option<bevy_ecs::lifecycle::ComponentHook> {
-        (T::ON_DISCARD.is_some() || T::RELATIONSHIP_ON_DISCARD)
+        (T::ON_DISCARD.is_some() || T::RELATIONSHIP_ON_DISCARD || T::RUNTIME_HOOKS)
             .then_some(invoke_component_hook::<T, S, DiscardHook> as _)
     }
     fn on_remove() -> Option<bevy_ecs::lifecycle::ComponentHook> {
-        <RemoveHook as HookKind<T>>::HOOK.map(|_| invoke_component_hook::<T, S, RemoveHook> as _)
+        (<RemoveHook as HookKind<T>>::HOOK.is_some() || T::RUNTIME_HOOKS)
+            .then_some(invoke_component_hook::<T, S, RemoveHook> as _)
     }
     fn on_despawn() -> Option<bevy_ecs::lifecycle::ComponentHook> {
-        (T::ON_DESPAWN.is_some() || T::RELATIONSHIP_ON_DESPAWN)
+        (T::ON_DESPAWN.is_some() || T::RELATIONSHIP_ON_DESPAWN || T::RUNTIME_HOOKS)
             .then_some(invoke_component_hook::<T, S, DespawnHook> as _)
     }
 
@@ -307,31 +397,37 @@ trait HookKind<T: ComponentType> {
     const HOOK: Option<ComponentHook>;
     const RELATIONSHIP_HOOK: bool;
     const RELATIONSHIP_KIND: ComponentLifecycleKind;
+    const KIND: ComponentHookKind;
 }
 impl<T: ComponentType> HookKind<T> for AddHook {
     const HOOK: Option<ComponentHook> = T::ON_ADD;
     const RELATIONSHIP_HOOK: bool = false;
     const RELATIONSHIP_KIND: ComponentLifecycleKind = ComponentLifecycleKind::Insert;
+    const KIND: ComponentHookKind = ComponentHookKind::Add;
 }
 impl<T: ComponentType> HookKind<T> for InsertHook {
     const HOOK: Option<ComponentHook> = T::ON_INSERT;
     const RELATIONSHIP_HOOK: bool = T::RELATIONSHIP_ON_INSERT;
     const RELATIONSHIP_KIND: ComponentLifecycleKind = ComponentLifecycleKind::Insert;
+    const KIND: ComponentHookKind = ComponentHookKind::Insert;
 }
 impl<T: ComponentType> HookKind<T> for DiscardHook {
     const HOOK: Option<ComponentHook> = T::ON_DISCARD;
     const RELATIONSHIP_HOOK: bool = T::RELATIONSHIP_ON_DISCARD;
     const RELATIONSHIP_KIND: ComponentLifecycleKind = ComponentLifecycleKind::Discard;
+    const KIND: ComponentHookKind = ComponentHookKind::Discard;
 }
 impl<T: ComponentType> HookKind<T> for RemoveHook {
     const HOOK: Option<ComponentHook> = T::ON_REMOVE;
     const RELATIONSHIP_HOOK: bool = false;
     const RELATIONSHIP_KIND: ComponentLifecycleKind = ComponentLifecycleKind::Discard;
+    const KIND: ComponentHookKind = ComponentHookKind::Remove;
 }
 impl<T: ComponentType> HookKind<T> for DespawnHook {
     const HOOK: Option<ComponentHook> = T::ON_DESPAWN;
     const RELATIONSHIP_HOOK: bool = T::RELATIONSHIP_ON_DESPAWN;
     const RELATIONSHIP_KIND: ComponentLifecycleKind = ComponentLifecycleKind::Despawn;
+    const KIND: ComponentHookKind = ComponentHookKind::Despawn;
 }
 
 fn invoke_component_hook<T: ComponentType, S: Storage, K: HookKind<T>>(
@@ -347,7 +443,16 @@ fn invoke_component_hook<T: ComponentType, S: Storage, K: HookKind<T>>(
         );
     }
     if let Some(hook) = K::HOOK {
-        hook(crate::DeferredWorld::new(world), wrapper_context);
+        hook(crate::DeferredWorld::new(world.reborrow()), wrapper_context);
+    }
+    if T::RUNTIME_HOOKS {
+        let callbacks = world
+            .get_resource_mut::<crate::Resource<ComponentHookRegistry>>()
+            .map(|registry| registry.0.callbacks::<T, S>(K::KIND))
+            .unwrap_or_default();
+        for hook in callbacks {
+            hook(crate::DeferredWorld::new(world.reborrow()), wrapper_context);
+        }
     }
 }
 

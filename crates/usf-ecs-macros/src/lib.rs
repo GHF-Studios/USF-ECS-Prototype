@@ -19,6 +19,7 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
     let mut required = Vec::<(syn::Type, Option<syn::Expr>)>::new();
     let mut clone_behavior = quote!(::usf_ecs::PayloadCloneBehavior::Default);
     let mut clone_payload_enabled = false;
+    let mut runtime_hooks_enabled = false;
     let mut relationship_target = None::<syn::Type>;
     let mut relationship_source = None::<syn::Type>;
     let mut linked_spawn = false;
@@ -80,6 +81,10 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
             let Some(name) = meta.path.get_ident().map(ToString::to_string) else {
                 return Err(meta.error("component hook name must be an identifier"));
             };
+            if name == "runtime_hooks" {
+                runtime_hooks_enabled = true;
+                return Ok(());
+            }
             if name == "clone_behavior" {
                 let behavior = meta.value()?.parse::<syn::LitStr>()?;
                 clone_behavior = match behavior.value().as_str() {
@@ -190,6 +195,26 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
     let map_entities = mapped_members
         .iter()
         .map(|member| quote!(::usf_ecs::MapEntities::map_entities(&mut self.#member, mapper);));
+    let relationship_target_map_entities = if relationship_source.is_some() {
+        let member = match &input.data {
+            syn::Data::Struct(data) => data
+                .fields
+                .iter()
+                .next()
+                .map(|field| {
+                    field
+                        .ident
+                        .clone()
+                        .map(syn::Member::Named)
+                        .unwrap_or_else(|| syn::Member::Unnamed(syn::Index::from(0)))
+                })
+                .expect("validated relationship target field"),
+            _ => unreachable!(),
+        };
+        quote!(::usf_ecs::MapEntities::map_entities(&mut self.#member, mapper);)
+    } else {
+        quote!()
+    };
     let source_member = if relationship_target.is_some() {
         let members: Vec<_> = match &input.data {
             syn::Data::Struct(data) => data
@@ -374,6 +399,7 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
     };
     let expanded = quote! {
         impl #impl_generics ::usf_ecs::ComponentType for #name #type_generics #where_clause {
+            const RUNTIME_HOOKS: bool = #runtime_hooks_enabled;
             const CLONE_BEHAVIOR: ::usf_ecs::PayloadCloneBehavior = #clone_behavior;
             #relationship_constants
             #(#hook_constants)*
@@ -384,6 +410,7 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
                 mapper: &mut __UsfMapper,
             ) {
                 #(#map_entities)*
+                #relationship_target_map_entities
             }
             fn register_required_components<__UsfStorage: ::usf_ecs::Storage>(
                 builder: &mut ::usf_ecs::RequiredComponentsBuilder<'_, '_, '_>,

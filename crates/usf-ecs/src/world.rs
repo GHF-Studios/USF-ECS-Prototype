@@ -4,6 +4,7 @@ use crate::{
     ReadQueryState, Resource, Storage, System, TableStorage, WorldLocalResourceMut,
     WorldResourceMut, WorldResourceRef,
 };
+use std::collections::HashSet;
 
 /// Restricted world access available during component lifecycle callbacks.
 pub struct DeferredWorld<'w> {
@@ -119,6 +120,40 @@ impl<'w> WorldRef<'w> {
     /// Whether this storage-specific component type has been registered.
     pub fn is_component_registered<T: ComponentType, S: Storage>(&self) -> bool {
         self.inner.component_id::<Component<T, S>>().is_some()
+    }
+    /// Inspect derive-authored and runtime-registered USF callbacks for this
+    /// component type. Backend-internal hooks are not observable here.
+    pub fn component_hooks<T: ComponentType, S: Storage>(&self) -> crate::ComponentHookInspection {
+        use crate::ComponentHookKind as Kind;
+        let runtime = |kind| {
+            self.inner
+                .get_resource::<Resource<crate::component::ComponentHookRegistry>>()
+                .map(|registry| registry.0.count::<T, S>(kind))
+                .unwrap_or_default()
+        };
+        crate::ComponentHookInspection {
+            component_registered: self.is_component_registered::<T, S>(),
+            on_add: crate::ComponentHookSlot {
+                derive_authored: T::ON_ADD.is_some(),
+                runtime_registered: runtime(Kind::Add),
+            },
+            on_insert: crate::ComponentHookSlot {
+                derive_authored: T::ON_INSERT.is_some(),
+                runtime_registered: runtime(Kind::Insert),
+            },
+            on_discard: crate::ComponentHookSlot {
+                derive_authored: T::ON_DISCARD.is_some(),
+                runtime_registered: runtime(Kind::Discard),
+            },
+            on_remove: crate::ComponentHookSlot {
+                derive_authored: T::ON_REMOVE.is_some(),
+                runtime_registered: runtime(Kind::Remove),
+            },
+            on_despawn: crate::ComponentHookSlot {
+                derive_authored: T::ON_DESPAWN.is_some(),
+                runtime_registered: runtime(Kind::Despawn),
+            },
+        }
     }
     /// Whether a resource type has been registered, whether or not a value is
     /// currently present in the world.
@@ -252,6 +287,33 @@ impl<'w> WorldMut<'w> {
     /// value to any entity. Table and sparse storage are distinct registrations.
     pub fn register_component<T: ComponentType, S: Storage>(&mut self) {
         self.inner.register_component::<Component<T, S>>();
+    }
+    /// Add a component lifecycle callback at runtime. The component must opt
+    /// in with `#[component(runtime_hooks)]` so the carrier installs its USF
+    /// dispatcher before this callback is registered.
+    pub fn register_component_hook<T: ComponentType, S: Storage>(
+        &mut self,
+        kind: crate::ComponentHookKind,
+        hook: crate::ComponentHook,
+    ) -> Result<(), crate::ComponentHookRegistrationError> {
+        if !T::RUNTIME_HOOKS {
+            return Err(crate::ComponentHookRegistrationError::RuntimeHooksNotEnabled);
+        }
+        self.register_component::<T, S>();
+        if self
+            .inner
+            .get_resource::<Resource<crate::component::ComponentHookRegistry>>()
+            .is_none()
+        {
+            self.inner.insert_resource(Resource::new(
+                crate::component::ComponentHookRegistry::default(),
+            ));
+        }
+        self.inner
+            .resource_mut::<Resource<crate::component::ComponentHookRegistry>>()
+            .0
+            .register::<T, S>(kind, hook);
+        Ok(())
     }
     /// Require one component payload whenever another is inserted. Register
     /// this before the requiring component is used in the world.
@@ -548,6 +610,49 @@ impl<'w> WorldMut<'w> {
         self.clone_entity_with_linked_relationships(source, true)
     }
 
+    /// Clone a selected entity group into this world. All identities are
+    /// allocated before component data is copied, so explicitly mapped entity
+    /// references and authored relationships between selected entities point
+    /// to the corresponding clones. References outside the selection remain
+    /// unchanged. Reverse relationship collections are entity-mapped with the
+    /// group and relationship hooks preserve their coherence as source links
+    /// are copied.
+    ///
+    /// The returned map identifies each source and its clone. Duplicate source
+    /// identities are ignored; any missing source rejects the operation before
+    /// new entities are created.
+    pub fn clone_entities(
+        &mut self,
+        sources: impl IntoIterator<Item = Entity>,
+    ) -> Result<crate::EntityMap, EntityNotSpawned> {
+        let mut selected = Vec::new();
+        let mut unique = HashSet::new();
+        for source in sources {
+            if unique.insert(source) {
+                if !self.contains_entity(source) {
+                    return Err(EntityNotSpawned::new(source));
+                }
+                selected.push(source);
+            }
+        }
+
+        let mut map = crate::EntityMap::new();
+        for source in &selected {
+            let target = self.spawn_empty().id();
+            map.insert(*source, target);
+        }
+        if selected.is_empty() {
+            return Ok(map);
+        }
+
+        let mut cloner = bevy_ecs::entity::EntityCloner::build_opt_out(self.inner).finish();
+        for source in &selected {
+            cloner.clone_entity_mapped(self.inner, source.backend(), &mut map);
+        }
+        self.inner.flush();
+        Ok(map)
+    }
+
     fn clone_entity_with_linked_relationships(
         &mut self,
         source: Entity,
@@ -641,6 +746,28 @@ impl<'w> WorldMut<'w> {
     }
     pub fn trigger_for<T: Send + Sync + 'static>(&mut self, target: Entity, value: T) {
         self.inner.trigger(EntityEvent::new(target, value));
+    }
+    /// Trigger an entity-targeted event while matching observers that watch
+    /// any of the component types in `B`. `B` is an event tag, not inserted
+    /// data; the target entity is supplied independently.
+    pub fn trigger_for_components<T, B>(&mut self, target: Entity, value: T)
+    where
+        T: Send + Sync + 'static,
+        B: crate::Bundle + 'static,
+    {
+        let components: Vec<_> = self
+            .inner
+            .register_bundle::<B::Backend>()
+            .iter_explicit_components()
+            .collect();
+        self.inner.trigger_with(
+            crate::EntityComponentEvent::new(target, value),
+            bevy_ecs::event::EntityComponentsTrigger {
+                components: &components,
+                old_archetype: None,
+                new_archetype: None,
+            },
+        );
     }
     pub fn write_message<T: Send + Sync + 'static>(&mut self, value: T) -> bool {
         self.inner

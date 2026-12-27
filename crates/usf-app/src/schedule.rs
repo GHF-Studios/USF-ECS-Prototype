@@ -125,6 +125,37 @@ pub struct ScheduleInspection {
     /// Executable order as inspection-local node IDs. Absent before build or
     /// while the graph is dirty.
     pub execution_order_nodes: Option<Vec<usize>>,
+    /// Per-system registered-type access from the initialized schedule.
+    /// Absent until the graph is initialized and clean.
+    pub system_access: Option<Vec<SystemAccessInspection>>,
+}
+
+/// Copy-out of one system's component/resource access declaration.
+///
+/// Bevy currently reports both components and resources through the same
+/// registered-type access IDs, so `type_name` intentionally does not claim a
+/// component-versus-resource category.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SystemAccessInspection {
+    pub system_name: String,
+    /// `true` means the backend reports an unbounded or exclusive world
+    /// access, for which a finite list cannot be produced.
+    pub unbounded: bool,
+    pub accesses: Vec<SystemTypeAccess>,
+}
+
+/// One registered type read or written by a scheduled system.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SystemTypeAccess {
+    pub type_name: String,
+    pub kind: SystemTypeAccessKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SystemTypeAccessKind {
+    Read,
+    Write,
+    Archetypal,
 }
 
 /// A system or set in a copied [`ScheduleInspection`]. Its numeric ID is local
@@ -169,7 +200,10 @@ impl ScheduleIdentity {
 }
 
 impl ScheduleInspection {
-    pub(crate) fn from_backend(schedule: &bevy_ecs::schedule::Schedule) -> Self {
+    pub(crate) fn from_backend(
+        schedule: &bevy_ecs::schedule::Schedule,
+        world: &bevy_ecs::world::World,
+    ) -> Self {
         use bevy_ecs::schedule::NodeId;
 
         let schedule_is_dirty = schedule.is_changed();
@@ -245,6 +279,58 @@ impl ScheduleInspection {
                 .as_ref()
                 .map(|_| systems.iter().map(|(_, name)| name.clone()).collect())
         });
+        let system_access = (initialized && !schedule_is_dirty).then(|| {
+            schedule
+                .systems_with_access()
+                .ok()
+                .into_iter()
+                .flatten()
+                .map(|(_, system)| {
+                    let name = system.system().name().to_string();
+                    let access = system.access();
+                    let mut unbounded = access.is_exclusive();
+                    let accesses = match access {
+                        bevy_ecs::system::SystemAccess::None => Vec::new(),
+                        bevy_ecs::system::SystemAccess::Exclusive => Vec::new(),
+                        bevy_ecs::system::SystemAccess::Shared(filtered) => {
+                            match filtered.combined_access().try_iter_access() {
+                                Ok(items) => items
+                                    .map(|item| {
+                                        use bevy_ecs::query::ComponentAccessKind as Backend;
+                                        let kind = match item {
+                                            Backend::Shared(_) => SystemTypeAccessKind::Read,
+                                            Backend::Exclusive(_) => SystemTypeAccessKind::Write,
+                                            Backend::Archetypal(_) => {
+                                                SystemTypeAccessKind::Archetypal
+                                            }
+                                        };
+                                        SystemTypeAccess {
+                                            type_name: world
+                                                .components()
+                                                .get_name(*item.index())
+                                                .map(|name| name.to_string())
+                                                .unwrap_or_else(|| {
+                                                    "<unnamed registered type>".into()
+                                                }),
+                                            kind,
+                                        }
+                                    })
+                                    .collect(),
+                                Err(_) => {
+                                    unbounded = true;
+                                    Vec::new()
+                                }
+                            }
+                        }
+                    };
+                    SystemAccessInspection {
+                        system_name: name,
+                        unbounded,
+                        accesses,
+                    }
+                })
+                .collect()
+        });
         Self {
             system_count: schedule.graph().systems.len(),
             schedule_is_dirty,
@@ -257,6 +343,7 @@ impl ScheduleInspection {
             hierarchy_edges: edges(hierarchy),
             dependency_edges: edges(dependency),
             execution_order_nodes,
+            system_access,
         }
     }
 }

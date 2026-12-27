@@ -265,13 +265,13 @@ impl ScheduleTarget for BuiltInSchedule {
     fn inspect_app(self, app: &App) -> Option<ScheduleInspection> {
         app.inner
             .get_schedule(self.backend_label().backend())
-            .map(ScheduleInspection::from_backend)
+            .map(|schedule| ScheduleInspection::from_backend(schedule, app.inner.world()))
     }
 
     fn inspect_sub_app(self, app: &crate::SubApp) -> Option<ScheduleInspection> {
         app.inner
             .get_schedule(self.backend_label().backend())
-            .map(ScheduleInspection::from_backend)
+            .map(|schedule| ScheduleInspection::from_backend(schedule, app.inner.world()))
     }
 }
 
@@ -413,13 +413,13 @@ impl<L: usf_ecs::ScheduleLabel> ScheduleTarget for L {
     fn inspect_app(self, app: &App) -> Option<ScheduleInspection> {
         app.inner
             .get_schedule(BackendScheduleLabel(self))
-            .map(ScheduleInspection::from_backend)
+            .map(|schedule| ScheduleInspection::from_backend(schedule, app.inner.world()))
     }
 
     fn inspect_sub_app(self, app: &crate::SubApp) -> Option<ScheduleInspection> {
         app.inner
             .get_schedule(BackendScheduleLabel(self))
-            .map(ScheduleInspection::from_backend)
+            .map(|schedule| ScheduleInspection::from_backend(schedule, app.inner.world()))
     }
 }
 

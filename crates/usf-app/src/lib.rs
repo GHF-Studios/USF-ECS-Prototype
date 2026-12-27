@@ -26,7 +26,7 @@ pub use schedule::{
     Last, PostStartup, PostUpdate, PreStartup, PreUpdate, RunFixedMainLoop, Schedule,
     ScheduleCleanupPolicy, ScheduleEdge, ScheduleEditError, ScheduleExecutor,
     ScheduleExecutorError, ScheduleIdentity, ScheduleInspection, ScheduleNode, ScheduleNodeKind,
-    SpawnScene, Startup, Update,
+    SpawnScene, Startup, SystemAccessInspection, SystemTypeAccess, SystemTypeAccessKind, Update,
 };
 pub use stepping::Stepping;
 pub use sub_app::{AppLabel, SubApp, SubAppMut};

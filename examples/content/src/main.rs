@@ -20,6 +20,15 @@ struct Impact(f64);
 
 struct TargetedImpact(f64);
 
+struct TaggedNotice(f64);
+
+#[derive(Default)]
+struct RuntimeHookLog(usize);
+
+#[derive(Component)]
+#[component(runtime_hooks)]
+struct RuntimeHookProbe;
+
 #[derive(Default)]
 struct ObserverEnabled(bool);
 
@@ -134,6 +143,20 @@ fn observe_targeted_impact(
 ) {
     if let Ok(mut position) = positions.get_mut(impact.target()) {
         position.0 += impact.as_inner().0;
+    }
+}
+
+fn observe_tagged_notice(
+    notice: OnEntityComponents<TaggedNotice, (Position, Velocity)>,
+    mut total: ResMut<TotalImpact>,
+) {
+    let _target = notice.event().target();
+    total.0 += notice.event().as_inner().0;
+}
+
+fn record_runtime_add(mut world: DeferredWorld<'_>, _: ComponentHookContext) {
+    if let Some(mut log) = world.get_resource_mut::<RuntimeHookLog>() {
+        log.0 += 1;
     }
 }
 
@@ -276,7 +299,8 @@ fn demonstrate_relationship_lifecycle_and_observers() {
         .add_component_despawned_observer(observe_position_despawned)
         .add_components_added_observer::<(Position, Velocity), _, _>(observe_motion_bundle_added)
         .add_observer_system(observe_impact.run_if(accept_impacts))
-        .add_entity_observer_system(observe_targeted_impact.run_if(accept_impacts));
+        .add_entity_observer_system(observe_targeted_impact.run_if(accept_impacts))
+        .add_entity_component_observer_system(observe_tagged_notice);
     let impact_target = app.world_mut().spawn(Position(0.0)).id();
     app.world_mut()
         .get_resource_mut::<ObserverEnabled>()
@@ -304,12 +328,22 @@ fn demonstrate_relationship_lifecycle_and_observers() {
     app.world_mut()
         .trigger_for(impact_target, TargetedImpact(0.5));
     app.world_mut()
+        .trigger_for_components::<TaggedNotice, (Position, Velocity)>(
+            impact_target,
+            TaggedNotice(0.125),
+        );
+    app.world_mut()
         .get_resource_mut::<ObserverEnabled>()
         .expect("observer condition is initialized")
         .0 = true;
     app.world_mut().trigger(Impact(0.25));
     app.world_mut()
         .trigger_for(impact_target, TargetedImpact(0.5));
+    app.world_mut()
+        .trigger_for_components::<TaggedNotice, (Position, Velocity)>(
+            impact_target,
+            TaggedNotice(0.125),
+        );
     println!(
         "observer results: global total={}, targeted position={}",
         app.world()
@@ -320,6 +354,34 @@ fn demonstrate_relationship_lifecycle_and_observers() {
             .get::<Position, TableStorage>(impact_target)
             .expect("observer target remains alive")
             .0,
+    );
+    let mut hook_world = app.world_mut();
+    hook_world.insert_resource(RuntimeHookLog::default());
+    hook_world
+        .register_component_hook::<RuntimeHookProbe, TableStorage>(
+            usf_ecs::ComponentHookKind::Add,
+            record_runtime_add,
+        )
+        .expect("runtime hook opt-in is declared by the component");
+    hook_world.spawn(RuntimeHookProbe);
+    println!(
+        "runtime component hook: registered={}, add callbacks={}",
+        hook_world
+            .as_ref()
+            .component_hooks::<RuntimeHookProbe, TableStorage>()
+            .component_registered,
+        hook_world
+            .as_ref()
+            .component_hooks::<RuntimeHookProbe, TableStorage>()
+            .on_add
+            .runtime_registered,
+    );
+    println!(
+        "runtime component hook calls: {}",
+        hook_world
+            .get_resource::<RuntimeHookLog>()
+            .expect("hook log is present")
+            .0
     );
     let first_target = app.world_mut().spawn_empty().id();
     let second_target = app.world_mut().spawn_empty().id();
@@ -382,6 +444,24 @@ fn demonstrate_relationship_lifecycle_and_observers() {
         "linked clone: root distinct={}, cloned children={}",
         cloned_root != linked_root,
         cloned_children.len()
+    );
+
+    let group_map = app
+        .world_mut()
+        .clone_entities([linked_root, linked_child])
+        .expect("both selected entities are alive");
+    let group_root = group_map.get(linked_root).expect("root was mapped");
+    let group_child = group_map.get(linked_child).expect("child was mapped");
+    println!(
+        "selected relationship group clone: internal edge remapped={}, original edge retained={}",
+        app.world()
+            .related::<ChildOf>(group_root)
+            .collect::<Vec<_>>()
+            == vec![group_child],
+        app.world()
+            .related::<ChildOf>(linked_root)
+            .collect::<Vec<_>>()
+            == vec![linked_child],
     );
 }
 
@@ -518,6 +598,12 @@ fn main() {
 
     if let Some(schedule) = app.inspect_schedule(FixedUpdate) {
         println!("FixedUpdate inspection: {schedule:?}");
+        for system in schedule.system_access.unwrap_or_default() {
+            println!(
+                "system access: {} unbounded={} types={:?}",
+                system.system_name, system.unbounded, system.accesses,
+            );
+        }
     }
 
     let count = app

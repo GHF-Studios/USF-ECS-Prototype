@@ -51,3 +51,38 @@ impl<T: Send + Sync + 'static> bevy_ecs::event::EntityEvent for EntityEvent<T> {
         self.target.backend()
     }
 }
+
+/// An entity-targeted event whose observers may additionally match an
+/// authored bundle of component types.
+pub struct EntityComponentEvent<T> {
+    target: crate::Entity,
+    pub(crate) value: T,
+}
+
+impl<T> EntityComponentEvent<T> {
+    pub(crate) fn new(target: crate::Entity, value: T) -> Self {
+        Self { target, value }
+    }
+    pub fn target(&self) -> crate::Entity {
+        self.target
+    }
+    pub fn into_inner(self) -> T {
+        self.value
+    }
+    pub fn as_inner(&self) -> &T {
+        &self.value
+    }
+    pub fn as_inner_mut(&mut self) -> &mut T {
+        &mut self.value
+    }
+}
+
+impl<T: Send + Sync + 'static> bevy_ecs::event::Event for EntityComponentEvent<T> {
+    type Trigger<'a> = bevy_ecs::event::EntityComponentsTrigger<'a>;
+}
+
+impl<T: Send + Sync + 'static> bevy_ecs::event::EntityEvent for EntityComponentEvent<T> {
+    fn event_target(&self) -> bevy_ecs::entity::Entity {
+        self.target.backend()
+    }
+}

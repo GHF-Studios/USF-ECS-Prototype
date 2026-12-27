@@ -443,7 +443,7 @@ impl<'a> SubAppMut<'a> {
     ) -> Option<crate::ScheduleInspection> {
         self.inner
             .get_schedule(schedule.backend_label().backend())
-            .map(crate::ScheduleInspection::from_backend)
+            .map(|schedule| crate::ScheduleInspection::from_backend(schedule, self.inner.world()))
     }
 
     pub fn set_schedule_executor<L: ScheduleTarget>(

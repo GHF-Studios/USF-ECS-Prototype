@@ -38,6 +38,17 @@ pub struct ComponentsRemoved<B: crate::Bundle>(PhantomData<fn() -> B>);
 /// The bundle is an OR pattern: any member can trigger the observer.
 pub struct ComponentsDespawned<B: crate::Bundle>(PhantomData<fn() -> B>);
 
+/// A safe entity-event pattern that matches the bundle's component types.
+/// The bundle is used as a type filter; it is not inserted into the entity.
+pub struct EntityEventPattern<T, B: crate::Bundle>(PhantomData<fn() -> (T, B)>);
+
+impl<T: Send + Sync + 'static, B: crate::Bundle + 'static> bevy_ecs::event::EventPattern
+    for EntityEventPattern<T, B>
+{
+    type Event = crate::EntityComponentEvent<T>;
+    type Components = B::Backend;
+}
+
 macro_rules! lifecycle_pattern {
     ($marker:ident, $backend:ident) => {
         impl<T: crate::ComponentType, S: Storage> ComponentLifecyclePattern for $marker<T, S> {
@@ -220,6 +231,10 @@ pub type On<'w, 't, T> = bevy_ecs::observer::On<'w, 't, crate::Event<T>>;
 /// The event payload exposes its target through [`crate::EntityEvent::target`]
 /// and participates in the same USF system parameter list as [`On`].
 pub type OnEntity<'w, 't, T> = bevy_ecs::observer::On<'w, 't, crate::EntityEvent<T>>;
+
+/// Observer input for an entity-targeted event filtered by a component bundle.
+pub type OnEntityComponents<'w, 't, T, B> =
+    bevy_ecs::observer::On<'w, 't, EntityEventPattern<T, B>>;
 
 /// Conversion accepted by [`WorldMut::add_observer_system`].
 ///
@@ -444,6 +459,42 @@ impl<T: Send + Sync + 'static, Marker, S> IntoEntityObserverSystem<T, Marker> fo
 {
 }
 
+/// Conversion accepted by [`WorldMut::add_entity_component_observer_system`].
+pub trait IntoEntityComponentObserverSystem<T, B, Marker>:
+    crate::__private::IntoObserverSystem<EntityEventPattern<T, B>, Marker>
+where
+    T: Send + Sync + 'static,
+    B: crate::Bundle + 'static,
+{
+}
+
+impl<T, B, Marker, S> IntoEntityComponentObserverSystem<T, B, Marker> for S
+where
+    T: Send + Sync + 'static,
+    B: crate::Bundle + 'static,
+    S: crate::__private::IntoObserverSystem<EntityEventPattern<T, B>, Marker>,
+{
+}
+
+#[doc(hidden)]
+pub trait IntoEntityComponentObserverRegistration<T, B, Marker> {
+    fn into_observer_registration(self) -> ObserverRegistration;
+}
+
+impl<T, B, Marker, S> IntoEntityComponentObserverRegistration<T, B, Marker> for S
+where
+    T: Send + Sync + 'static,
+    B: crate::Bundle + 'static,
+    S: IntoEntityComponentObserverSystem<T, B, Marker>
+        + bevy_ecs::observer::IntoObserver<(EntityEventPattern<T, B>, Marker)>,
+{
+    fn into_observer_registration(self) -> ObserverRegistration {
+        ObserverRegistration {
+            inner: bevy_ecs::observer::IntoObserver::into_observer(self),
+        }
+    }
+}
+
 /// Identity of a world-registered observer. It is valid only in the world
 /// that created it and becomes stale when the observer is removed or its
 /// world is dropped.
@@ -649,6 +700,27 @@ impl WorldMut<'_> {
     where
         T: Send + Sync + 'static,
         S: IntoEntityObserverRegistration<T, Marker>,
+    {
+        let entity = self
+            .inner
+            .spawn(observer.into_observer_registration().inner)
+            .id();
+        ObserverId {
+            world: self.inner.id(),
+            entity: Entity::from_backend(entity),
+        }
+    }
+
+    /// Register an entity-targeted observer for an event tagged with one or
+    /// more component types. The observer input is `OnEntityComponents<T, B>`.
+    pub fn add_entity_component_observer_system<T, B, Marker, S>(
+        &mut self,
+        observer: S,
+    ) -> ObserverId
+    where
+        T: Send + Sync + 'static,
+        B: crate::Bundle + 'static,
+        S: IntoEntityComponentObserverRegistration<T, B, Marker>,
     {
         let entity = self
             .inner

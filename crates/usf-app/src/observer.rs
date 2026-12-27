@@ -1,5 +1,6 @@
 use usf_ecs::__private::{
-    IntoComponentLifecycleRegistration, IntoEntityObserverRegistration, IntoObserverRegistration,
+    IntoComponentLifecycleRegistration, IntoEntityComponentObserverRegistration,
+    IntoEntityObserverRegistration, IntoObserverRegistration,
 };
 use usf_ecs::{Commands, Entity, ObserverId};
 
@@ -191,6 +192,34 @@ impl App {
         S: IntoEntityObserverRegistration<T, Marker> + 'static,
     {
         self.world_mut().add_entity_observer_system(observer)
+    }
+
+    /// Register a component-tagged entity-event observer system.
+    pub fn add_entity_component_observer_system<T, B, Marker, S>(
+        &mut self,
+        observer: S,
+    ) -> &mut Self
+    where
+        T: Send + Sync + 'static,
+        B: usf_ecs::Bundle + 'static,
+        S: IntoEntityComponentObserverRegistration<T, B, Marker> + 'static,
+    {
+        self.add_entity_component_observer_system_with_id(observer);
+        self
+    }
+
+    /// Register the observer and return its identity for removal.
+    pub fn add_entity_component_observer_system_with_id<T, B, Marker, S>(
+        &mut self,
+        observer: S,
+    ) -> ObserverId
+    where
+        T: Send + Sync + 'static,
+        B: usf_ecs::Bundle + 'static,
+        S: IntoEntityComponentObserverRegistration<T, B, Marker> + 'static,
+    {
+        self.world_mut()
+            .add_entity_component_observer_system(observer)
     }
 
     /// Register a callback for a globally triggered event payload.
@@ -403,6 +432,34 @@ impl SubApp {
         S: IntoEntityObserverRegistration<T, Marker> + 'static,
     {
         self.world_mut().add_entity_observer_system(observer)
+    }
+
+    /// Register a component-tagged entity-event observer system.
+    pub fn add_entity_component_observer_system<T, B, Marker, S>(
+        &mut self,
+        observer: S,
+    ) -> &mut Self
+    where
+        T: Send + Sync + 'static,
+        B: usf_ecs::Bundle + 'static,
+        S: IntoEntityComponentObserverRegistration<T, B, Marker> + 'static,
+    {
+        self.add_entity_component_observer_system_with_id(observer);
+        self
+    }
+
+    /// Register the observer and return its identity for removal.
+    pub fn add_entity_component_observer_system_with_id<T, B, Marker, S>(
+        &mut self,
+        observer: S,
+    ) -> ObserverId
+    where
+        T: Send + Sync + 'static,
+        B: usf_ecs::Bundle + 'static,
+        S: IntoEntityComponentObserverRegistration<T, B, Marker> + 'static,
+    {
+        self.world_mut()
+            .add_entity_component_observer_system(observer)
     }
 
     /// Register a callback for a globally triggered event payload.

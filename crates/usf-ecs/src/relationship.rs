@@ -76,6 +76,14 @@ impl RelationshipSources {
     }
 }
 
+impl crate::MapEntities for RelationshipSources {
+    fn map_entities<M: crate::EntityMapper>(&mut self, mapper: &mut M) {
+        for entity in &mut self.entities {
+            *entity = mapper.get_mapped(Entity::from_backend(*entity)).backend();
+        }
+    }
+}
+
 impl bevy_ecs::relationship::RelationshipSourceCollection for RelationshipSources {
     type SourceIter<'a> = core::iter::Copied<core::slice::Iter<'a, bevy_ecs::entity::Entity>>;
 
@@ -94,6 +102,9 @@ impl bevy_ecs::relationship::RelationshipSourceCollection for RelationshipSource
     }
 
     fn add(&mut self, entity: bevy_ecs::entity::Entity) -> bool {
+        if self.entities.contains(&entity) {
+            return false;
+        }
         self.entities.push(entity);
         true
     }

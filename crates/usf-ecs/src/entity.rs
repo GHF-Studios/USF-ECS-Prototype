@@ -49,6 +49,16 @@ impl EntityMapper for EntityMap {
     }
 }
 
+impl bevy_ecs::entity::EntityMapper for EntityMap {
+    fn get_mapped(&mut self, source: bevy_ecs::entity::Entity) -> bevy_ecs::entity::Entity {
+        self.map(Entity::from_backend(source)).backend()
+    }
+
+    fn set_mapped(&mut self, source: bevy_ecs::entity::Entity, target: bevy_ecs::entity::Entity) {
+        self.insert(Entity::from_backend(source), Entity::from_backend(target));
+    }
+}
+
 /// Updates entity references held by an authored value.
 pub trait MapEntities {
     fn map_entities<M: EntityMapper>(&mut self, mapper: &mut M);
