@@ -90,8 +90,7 @@ pub fn derive(input: DeriveInput) -> TokenStream {
     }
     let (query_impl_generics, _, query_where_clause) = query_generics.split_for_impl();
     let query_item_type = quote!(#query_item<#item_lifetime, #(#original_args,)* #storage_ident>);
-    let backend_tuple =
-        quote!((#(<#field_types as ::usf_ecs::QueryData<#storage_ident>>::Backend,)*));
+    let backend_tuple = quote!((#(<#field_types as ::usf_ecs::__private::QueryDataBackend<#storage_ident>>::Backend,)*));
     let backend_locals: Vec<_> = field_names
         .iter()
         .map(|field| format_ident!("__usf_field_{}", field))
@@ -115,7 +114,7 @@ pub fn derive(input: DeriveInput) -> TokenStream {
         quote! {
             #(#docs)*
             #field_visibility #field_name:
-                <#field_type as ::usf_ecs::QueryData<#storage_ident>>::Item<#item_lifetime>
+                <#field_type as ::usf_ecs::__private::QueryDataBackend<#storage_ident>>::Item<#item_lifetime>
         }
     });
     let item_bounds = query_generics.where_clause.as_ref();
@@ -132,7 +131,7 @@ pub fn derive(input: DeriveInput) -> TokenStream {
         .zip(&field_types)
         .zip(&backend_locals)
         .map(|((field, field_type), local)| {
-            quote!(#field: <#field_type as ::usf_ecs::QueryData<#storage_ident>>::map_read(#local))
+            quote!(#field: <#field_type as ::usf_ecs::__private::QueryDataBackend<#storage_ident>>::map_read(#local))
         });
     let map_read = quote! {
         let (#(#backend_locals,)*) = item;
@@ -160,7 +159,7 @@ pub fn derive(input: DeriveInput) -> TokenStream {
             quote! {
                 #(#docs)*
                 #field_visibility #field_name:
-                    <#field_type as ::usf_ecs::MutableQueryData<#storage_ident>>::MutItem<#item_lifetime>
+                    <#field_type as ::usf_ecs::__private::MutableQueryDataBackend<#storage_ident>>::MutItem<#item_lifetime>
             }
         });
         let mutable_definition = quote! {
@@ -175,11 +174,11 @@ pub fn derive(input: DeriveInput) -> TokenStream {
             .zip(&field_types)
             .zip(&backend_locals)
             .map(|((field, field_type), local)| {
-                quote!(#field: <#field_type as ::usf_ecs::MutableQueryData<#storage_ident>>::map_mut(#local))
+                quote!(#field: <#field_type as ::usf_ecs::__private::MutableQueryDataBackend<#storage_ident>>::map_mut(#local))
             });
         quote! {
             #mutable_definition
-            impl #mutable_impl_generics ::usf_ecs::MutableQueryData<#storage_ident> for #descriptor_type
+            impl #mutable_impl_generics ::usf_ecs::__private::MutableQueryDataBackend<#storage_ident> for #descriptor_type
             #mutable_where_clause
             {
                 type MutItem<#item_lifetime> = #mutable_item_type;
@@ -199,7 +198,7 @@ pub fn derive(input: DeriveInput) -> TokenStream {
     quote! {
         #item_definition
         #mutable_impl
-        impl #query_impl_generics ::usf_ecs::QueryData<#storage_ident> for #descriptor_type
+        impl #query_impl_generics ::usf_ecs::__private::QueryDataBackend<#storage_ident> for #descriptor_type
         #query_where_clause
         {
             type Backend = #backend_tuple;

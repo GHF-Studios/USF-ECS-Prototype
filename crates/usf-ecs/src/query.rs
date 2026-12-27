@@ -138,10 +138,11 @@ and_filter!(A, B, C, D, E, F);
 and_filter!(A, B, C, D, E, F, G);
 and_filter!(A, B, C, D, E, F, G, H);
 
-/// A query shape with the normal Bevy-style reference syntax. The backend
-/// carrier stays internal while content writes `Query<&T>` or
-/// `Query<&mut T>`.
-pub trait QueryData<S: Storage>: Send + Sync + 'static {
+/// Implementation bridge for authored query shapes. The trait must be
+/// reachable by generated code, but ordinary content should implement a
+/// [`QueryData`] derive or use the built-in query shapes instead.
+#[doc(hidden)]
+pub trait QueryDataBackend<S: Storage>: Send + Sync + 'static {
     #[doc(hidden)]
     type Backend: bevy_ecs::query::QueryData + bevy_ecs::query::IterQueryData;
     type Item<'w>;
@@ -153,13 +154,15 @@ pub trait QueryData<S: Storage>: Send + Sync + 'static {
         Self::Backend: 'w + 's;
 }
 
-/// Maps results from Bevy-style mutable query operations into USF-facing items.
-///
-/// A data shape can implement this even when its values are read-only (for
-/// example `&T`, `Entity`, or `Has<T>`). The trait means that the shape has an
-/// item mapping for mutable query operations; it does not grant mutable access
-/// to the underlying data.
-pub trait MutableQueryData<S: Storage>: QueryData<S> {
+/// A query-data shape accepted by USF queries.
+pub trait QueryData<S: Storage>: QueryDataBackend<S> {}
+impl<S: Storage, D: QueryDataBackend<S>> QueryData<S> for D {}
+
+/// Backend mapping for the mutable form of a query-data shape. A shape may
+/// implement this even when its values are read-only (`&T`, `Entity`, or
+/// `Has<T>`); it does not grant mutable access to the underlying data.
+#[doc(hidden)]
+pub trait MutableQueryDataBackend<S: Storage>: QueryDataBackend<S> {
     type MutItem<'w>;
     #[doc(hidden)]
     fn map_mut<'w, 's>(
@@ -169,7 +172,11 @@ pub trait MutableQueryData<S: Storage>: QueryData<S> {
         Self::Backend: 'w + 's;
 }
 
-impl<S: Storage> QueryData<S> for () {
+/// A query-data shape accepted by operations that support mutable fetching.
+pub trait MutableQueryData<S: Storage>: QueryData<S> + MutableQueryDataBackend<S> {}
+impl<S: Storage, D> MutableQueryData<S> for D where D: QueryData<S> + MutableQueryDataBackend<S> {}
+
+impl<S: Storage> QueryDataBackend<S> for () {
     type Backend = ();
     type Item<'w> = ();
 
@@ -180,7 +187,7 @@ impl<S: Storage> QueryData<S> for () {
     }
 }
 
-impl<S: Storage> MutableQueryData<S> for () {
+impl<S: Storage> MutableQueryDataBackend<S> for () {
     type MutItem<'w> = ();
 
     fn map_mut<'w, 's>((): ()) -> Self::MutItem<'w>
@@ -190,7 +197,7 @@ impl<S: Storage> MutableQueryData<S> for () {
     }
 }
 
-impl<T: ComponentType, S: Storage> QueryData<S> for ComponentRef<'static, T> {
+impl<T: ComponentType, S: Storage> QueryDataBackend<S> for ComponentRef<'static, T> {
     type Backend = bevy_ecs::change_detection::Ref<'static, Component<T, S>>;
     type Item<'w> = ComponentRef<'w, T>;
 
@@ -204,7 +211,7 @@ impl<T: ComponentType, S: Storage> QueryData<S> for ComponentRef<'static, T> {
     }
 }
 
-impl<T: ComponentType, S: Storage> MutableQueryData<S> for ComponentRef<'static, T> {
+impl<T: ComponentType, S: Storage> MutableQueryDataBackend<S> for ComponentRef<'static, T> {
     type MutItem<'w> = ComponentRef<'w, T>;
 
     fn map_mut<'w, 's>(
@@ -217,7 +224,7 @@ impl<T: ComponentType, S: Storage> MutableQueryData<S> for ComponentRef<'static,
     }
 }
 
-impl<T: ComponentType, S: Storage> QueryData<S> for &'static T {
+impl<T: ComponentType, S: Storage> QueryDataBackend<S> for &'static T {
     type Backend = &'static Component<T, S>;
     type Item<'w> = &'w T;
     fn map_read<'w, 's>(item: &'w Component<T, S>) -> Self::Item<'w>
@@ -228,7 +235,7 @@ impl<T: ComponentType, S: Storage> QueryData<S> for &'static T {
     }
 }
 
-impl<T: ComponentType, S: Storage> MutableQueryData<S> for &'static T {
+impl<T: ComponentType, S: Storage> MutableQueryDataBackend<S> for &'static T {
     type MutItem<'w> = &'w T;
     fn map_mut<'w, 's>(item: &'w Component<T, S>) -> Self::MutItem<'w>
     where
@@ -238,7 +245,7 @@ impl<T: ComponentType, S: Storage> MutableQueryData<S> for &'static T {
     }
 }
 
-impl<T: ComponentType, S: Storage> QueryData<S> for &'static mut T {
+impl<T: ComponentType, S: Storage> QueryDataBackend<S> for &'static mut T {
     type Backend = &'static mut Component<T, S>;
     type Item<'w> = &'w T;
     fn map_read<'w, 's>(item: &'w Component<T, S>) -> Self::Item<'w>
@@ -249,7 +256,7 @@ impl<T: ComponentType, S: Storage> QueryData<S> for &'static mut T {
     }
 }
 
-impl<T: ComponentType, S: Storage> MutableQueryData<S> for &'static mut T {
+impl<T: ComponentType, S: Storage> MutableQueryDataBackend<S> for &'static mut T {
     type MutItem<'w> = ComponentMut<'w, T, S>;
     fn map_mut<'w, 's>(
         item: bevy_ecs::change_detection::Mut<'w, Component<T, S>>,
@@ -261,7 +268,7 @@ impl<T: ComponentType, S: Storage> MutableQueryData<S> for &'static mut T {
     }
 }
 
-impl<S: Storage> QueryData<S> for Entity {
+impl<S: Storage> QueryDataBackend<S> for Entity {
     type Backend = bevy_ecs::entity::Entity;
     type Item<'w> = Entity;
     fn map_read<'w, 's>(item: bevy_ecs::entity::Entity) -> Self::Item<'w>
@@ -272,7 +279,7 @@ impl<S: Storage> QueryData<S> for Entity {
     }
 }
 
-impl<S: Storage> MutableQueryData<S> for Entity {
+impl<S: Storage> MutableQueryDataBackend<S> for Entity {
     type MutItem<'w> = Entity;
     fn map_mut<'w, 's>(item: bevy_ecs::entity::Entity) -> Self::MutItem<'w>
     where
@@ -282,7 +289,7 @@ impl<S: Storage> MutableQueryData<S> for Entity {
     }
 }
 
-impl<T: ComponentType, S: Storage> QueryData<S> for Option<&'static T> {
+impl<T: ComponentType, S: Storage> QueryDataBackend<S> for Option<&'static T> {
     type Backend = Option<&'static Component<T, S>>;
     type Item<'w> = Option<&'w T>;
     fn map_read<'w, 's>(item: Option<&'w Component<T, S>>) -> Self::Item<'w>
@@ -293,7 +300,7 @@ impl<T: ComponentType, S: Storage> QueryData<S> for Option<&'static T> {
     }
 }
 
-impl<T: ComponentType, S: Storage> MutableQueryData<S> for Option<&'static T> {
+impl<T: ComponentType, S: Storage> MutableQueryDataBackend<S> for Option<&'static T> {
     type MutItem<'w> = Option<&'w T>;
     fn map_mut<'w, 's>(item: Option<&'w Component<T, S>>) -> Self::MutItem<'w>
     where
@@ -303,7 +310,7 @@ impl<T: ComponentType, S: Storage> MutableQueryData<S> for Option<&'static T> {
     }
 }
 
-impl<T: ComponentType, S: Storage> QueryData<S> for Option<&'static mut T> {
+impl<T: ComponentType, S: Storage> QueryDataBackend<S> for Option<&'static mut T> {
     type Backend = Option<&'static mut Component<T, S>>;
     type Item<'w> = Option<&'w T>;
     fn map_read<'w, 's>(item: Option<&'w Component<T, S>>) -> Self::Item<'w>
@@ -314,7 +321,7 @@ impl<T: ComponentType, S: Storage> QueryData<S> for Option<&'static mut T> {
     }
 }
 
-impl<T: ComponentType, S: Storage> MutableQueryData<S> for Option<&'static mut T> {
+impl<T: ComponentType, S: Storage> MutableQueryDataBackend<S> for Option<&'static mut T> {
     type MutItem<'w> = Option<ComponentMut<'w, T, S>>;
     fn map_mut<'w, 's>(
         item: Option<bevy_ecs::change_detection::Mut<'w, Component<T, S>>>,
@@ -326,7 +333,7 @@ impl<T: ComponentType, S: Storage> MutableQueryData<S> for Option<&'static mut T
     }
 }
 
-impl<T: ComponentType, S: Storage> QueryData<S> for Has<T> {
+impl<T: ComponentType, S: Storage> QueryDataBackend<S> for Has<T> {
     type Backend = bevy_ecs::query::Has<Component<T, S>>;
     type Item<'w> = bool;
     fn map_read<'w, 's>(item: bool) -> Self::Item<'w>
@@ -337,7 +344,7 @@ impl<T: ComponentType, S: Storage> QueryData<S> for Has<T> {
     }
 }
 
-impl<T: ComponentType, S: Storage> MutableQueryData<S> for Has<T> {
+impl<T: ComponentType, S: Storage> MutableQueryDataBackend<S> for Has<T> {
     type MutItem<'w> = bool;
     fn map_mut<'w, 's>(item: bool) -> Self::MutItem<'w>
     where
@@ -349,7 +356,7 @@ impl<T: ComponentType, S: Storage> MutableQueryData<S> for Has<T> {
 
 macro_rules! query_data_tuple {
     ($($type:ident : $item:ident),+) => {
-        impl<S: Storage, $($type: QueryData<S>),+> QueryData<S> for ($($type,)+) {
+        impl<S: Storage, $($type: QueryData<S>),+> QueryDataBackend<S> for ($($type,)+) {
             type Backend = ($($type::Backend,)+);
             type Item<'w> = ($($type::Item<'w>,)+);
             fn map_read<'w, 's>(item: <<Self::Backend as bevy_ecs::query::QueryData>::ReadOnly as bevy_ecs::query::QueryData>::Item<'w, 's>) -> Self::Item<'w>
@@ -358,7 +365,7 @@ macro_rules! query_data_tuple {
                 ($($type::map_read($item),)+)
             }
         }
-        impl<S: Storage, $($type: MutableQueryData<S>),+> MutableQueryData<S> for ($($type,)+) {
+        impl<S: Storage, $($type: MutableQueryData<S>),+> MutableQueryDataBackend<S> for ($($type,)+) {
             type MutItem<'w> = ($($type::MutItem<'w>,)+);
             fn map_mut<'w, 's>(item: <Self::Backend as bevy_ecs::query::QueryData>::Item<'w, 's>) -> Self::MutItem<'w>
             where Self::Backend: 'w + 's {
@@ -379,7 +386,7 @@ query_data_tuple!(A: a, B: b, C: c, D: d, E: e, F: f, G: g, H: h);
 
 macro_rules! any_of_query_data {
     ($($type:ident : $item:ident),+) => {
-        impl<S: Storage, $($type: QueryData<S>),+> QueryData<S> for AnyOf<($($type,)+)> {
+        impl<S: Storage, $($type: QueryData<S>),+> QueryDataBackend<S> for AnyOf<($($type,)+)> {
             type Backend = bevy_ecs::query::AnyOf<($($type::Backend,)+)>;
             type Item<'w> = ($(Option<$type::Item<'w>>,)+);
             fn map_read<'w, 's>(item: <<Self::Backend as bevy_ecs::query::QueryData>::ReadOnly as bevy_ecs::query::QueryData>::Item<'w, 's>) -> Self::Item<'w>
@@ -388,7 +395,7 @@ macro_rules! any_of_query_data {
                 ($($item.map($type::map_read),)+)
             }
         }
-        impl<S: Storage, $($type: MutableQueryData<S>),+> MutableQueryData<S> for AnyOf<($($type,)+)> {
+        impl<S: Storage, $($type: MutableQueryData<S>),+> MutableQueryDataBackend<S> for AnyOf<($($type,)+)> {
             type MutItem<'w> = ($(Option<$type::MutItem<'w>>,)+);
             fn map_mut<'w, 's>(item: <Self::Backend as bevy_ecs::query::QueryData>::Item<'w, 's>) -> Self::MutItem<'w>
             where Self::Backend: 'w + 's {
@@ -414,8 +421,12 @@ pub struct Query<'w, 's, D, F: QueryFilter = (), S: Storage = TableStorage>
 where
     D: QueryData<S>,
 {
-    inner:
-        bevy_ecs::system::Query<'w, 's, <D as QueryData<S>>::Backend, <F as QueryFilter>::Backend>,
+    inner: bevy_ecs::system::Query<
+        'w,
+        's,
+        <D as QueryDataBackend<S>>::Backend,
+        <F as QueryFilter>::Backend,
+    >,
 }
 
 impl<'w, 's, D: QueryData<S>, F: QueryFilter, S: Storage> Query<'w, 's, D, F, S> {
@@ -566,7 +577,7 @@ where
     inner: bevy_ecs::query::QueryCombinationIter<
         'q,
         's,
-        <D as QueryData<S>>::Backend,
+        <D as QueryDataBackend<S>>::Backend,
         <F as QueryFilter>::Backend,
         K,
     >,

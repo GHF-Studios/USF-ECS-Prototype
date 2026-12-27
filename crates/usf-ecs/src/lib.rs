@@ -56,6 +56,7 @@ pub use usf_ecs_macros::{Bundle, Component, QueryData, ScheduleLabel, SystemInpu
 /// public USF names and does not need to name these backend items.
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::query::{MutableQueryDataBackend, QueryDataBackend};
     pub use bevy_ecs;
     pub use bevy_ecs::system::{
         IntoAdapterSystem, IntoPipeSystem, IntoSystem, ParamBuilder, ReadOnlySystem,

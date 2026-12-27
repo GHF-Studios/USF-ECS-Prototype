@@ -11,7 +11,7 @@ where
     inner: bevy_ecs::system::Single<
         'w,
         's,
-        <D as crate::QueryData<S>>::Backend,
+        <D as crate::__private::QueryDataBackend<S>>::Backend,
         <F as QueryFilter>::Backend,
     >,
     marker: PhantomData<(D, S, F)>,
@@ -36,7 +36,7 @@ where
     inner: bevy_ecs::system::Populated<
         'w,
         's,
-        <D as crate::QueryData<S>>::Backend,
+        <D as crate::__private::QueryDataBackend<S>>::Backend,
         <F as QueryFilter>::Backend,
     >,
     marker: PhantomData<(D, S, F)>,
