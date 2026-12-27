@@ -557,6 +557,19 @@ fn main() {
 
     let cleanup_count = Arc::new(AtomicUsize::new(0));
     let mut lifecycle_app = App::new();
+    lifecycle_app.insert_resource(definitions::Observed(9));
+    lifecycle_app.init_resource_with(|world| {
+        definitions::TickCount(world.get_resource::<definitions::Observed>().unwrap().0)
+    });
+    lifecycle_app.init_resource::<definitions::TickCount>();
+    assert_eq!(
+        lifecycle_app
+            .world()
+            .get_resource::<definitions::TickCount>()
+            .unwrap()
+            .0,
+        9
+    );
     lifecycle_app
         .add_plugin(CleanupProbe(Arc::clone(&cleanup_count)))
         .set_error_policy(ErrorPolicy::MatchSeverity)

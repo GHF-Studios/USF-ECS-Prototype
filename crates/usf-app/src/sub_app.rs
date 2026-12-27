@@ -31,6 +31,14 @@ impl SubApp {
         self
     }
 
+    pub fn init_resource_with<T: Send + Sync + 'static>(
+        &mut self,
+        initialize: impl FnOnce(&mut WorldMut<'_>) -> T,
+    ) -> &mut Self {
+        self.world_mut().init_resource_with(initialize);
+        self
+    }
+
     pub fn insert_local_resource<T: 'static>(&mut self, resource: T) -> &mut Self {
         self.world_mut().insert_local_resource(resource);
         self
@@ -38,6 +46,14 @@ impl SubApp {
 
     pub fn init_local_resource<T: Default + 'static>(&mut self) -> &mut Self {
         self.world_mut().init_local_resource::<T>();
+        self
+    }
+
+    pub fn init_local_resource_with<T: 'static>(
+        &mut self,
+        initialize: impl FnOnce(&mut WorldMut<'_>) -> T,
+    ) -> &mut Self {
+        self.world_mut().init_local_resource_with(initialize);
         self
     }
 

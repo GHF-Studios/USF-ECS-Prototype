@@ -140,6 +140,15 @@ impl App {
         self
     }
 
+    /// Initialize a resource from the current world only when absent.
+    pub fn init_resource_with<T: Send + Sync + 'static>(
+        &mut self,
+        initialize: impl FnOnce(&mut usf_ecs::WorldMut<'_>) -> T,
+    ) -> &mut Self {
+        self.world_mut().init_resource_with(initialize);
+        self
+    }
+
     /// Insert or replace a thread-affine local resource value.
     pub fn insert_local_resource<T: 'static>(&mut self, resource: T) -> &mut Self {
         self.world_mut().insert_local_resource(resource);
@@ -149,6 +158,15 @@ impl App {
     /// Initialize a default thread-affine local resource only when absent.
     pub fn init_local_resource<T: Default + 'static>(&mut self) -> &mut Self {
         self.world_mut().init_local_resource::<T>();
+        self
+    }
+
+    /// Initialize a local resource from the current world only when absent.
+    pub fn init_local_resource_with<T: 'static>(
+        &mut self,
+        initialize: impl FnOnce(&mut usf_ecs::WorldMut<'_>) -> T,
+    ) -> &mut Self {
+        self.world_mut().init_local_resource_with(initialize);
         self
     }
 

@@ -44,7 +44,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [ ] Decide whether payload-as-USF-carrier adequately covers component identity, registration, reflection, and storage semantics; document the invariants and close any demonstrated gaps.
 - [ ] Add the missing safe entity lifecycle operations that content needs, including entity remapping/cloning and reserved-entity workflows where they are useful through USF types.
 - [ ] Cover safe typed component/resource registration and inspection without exposing component IDs or other backend internals. World views can explicitly register component and resource types and report registration state; hook/configuration inspection remains open.
-- [ ] Review local-resource semantics, including non-send access and explicit initialization, through only USF contracts. World, app, and sub-app surfaces now support default initialization without replacement; content-authored world-dependent initialization remains open.
+- [x] Review local-resource semantics, including non-send access and explicit initialization, through only USF contracts. World, app, and sub-app surfaces support default and world-dependent closure initialization without replacement; no custom `FromWorld` trait is needed for this baseline.
 
 ### Queries and change detection
 
@@ -85,7 +85,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 
 - [ ] Finish the safe `WorldRef` / `WorldMut` surface: entity lookup/reservation, component/resource operations, entity maps/remapping, and world lifecycle operations that content can justify.
 - [x] Match the core immediate-spawn handle shape: `WorldMut::spawn` and `spawn_empty` return a mutable entity handle, and `get_entity_mut` reports stale identities through a USF-owned error.
-- [ ] Cover app lifecycle and host controls still absent from `App`: task-pool setup, startup/shutdown behavior, and sub-app extraction/ownership. Sub-app extraction is configurable with read-only source and mutable target world views; app and sub-app resource insert/default initialization helpers are now exposed.
+- [ ] Cover app lifecycle and host controls still absent from `App`: task-pool setup, startup/shutdown behavior, and sub-app extraction/ownership. Sub-app extraction is configurable with read-only source and mutable target world views; app and sub-app resource insertion/default/world-dependent initialization helpers are now exposed.
 - [x] Select a built-in error policy for fallible systems, run conditions, commands, and observers. Custom per-error callbacks remain open.
 - [x] Review plugin readiness, finish, and cleanup behavior against the backend lifecycle; expose explicit status/results instead of relying on hidden or surprising timing. `lifecycle_state` reports waiting/ready/finished/cleaned, and the runner calls cleanup after it returns (including the default one-update runner) while cleanup callbacks receive the live USF app.
 - [x] Forward supported Bevy ECS/App feature flags through USF crate features and document defaults: `usf-ecs` enables `std`, reflection, async executor, backtrace, and multithreading by default; `usf-app` enables those plus its error panic hook. Other supported flags are opt-in.

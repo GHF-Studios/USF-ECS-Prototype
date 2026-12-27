@@ -18,7 +18,7 @@ The goal is mechanism coverage, not copying backend implementation types whose p
 | USF module | Owns |
 | --- | --- |
 | `component` | Partial: explicit payload marker, storage selection, typed carrier, lifecycle hooks, Bevy-style required-component registration with default or authored constructors, and typed registration-state inspection; hook/configuration inspection and reflection remain open |
-| `resource` | Partial: shared and local resources, typed system access, direct insertion, and default initialization that preserves existing values; world-dependent authored initialization remains open |
+| `resource` | Implemented baseline: shared and local resources, typed system access, direct insertion, and default or world-dependent closure initialization that preserves existing values; optional `FromWorld` trait parity is not provided |
 | `entity` | Implemented: opaque identity, round-trip bits and index, plus a unique entity collection for safe targeted query visits |
 | `bundle` | Partial: direct component payloads and tuples, explicit carrier tuples, plus `#[derive(Bundle)]` for authored structs |
 | `query` | Partial: Bevy-shaped reference data and filters, `AnyOf`, optional/presence data, exact-one/nonempty parameters, derived named query views over supported fields, combinations, structured entity errors, fixed-size many-fetches, duplicate-safe many cursors and unique-many visits through `UniqueEntities`, read-only/mutable persistent query state with explicit archetype refresh, shared-borrow manual iteration and lookup for read-only state, and parallel whole-query visitation; custom fetch/access authoring, builders, contiguous/sorted and parallel targeted scheduling controls remain open |

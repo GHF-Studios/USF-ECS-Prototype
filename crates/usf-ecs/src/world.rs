@@ -267,8 +267,20 @@ impl<'w> WorldMut<'w> {
     }
     /// Insert a default resource only when no value of this type is present.
     pub fn init_resource<T: Default + Send + Sync + 'static>(&mut self) {
-        self.inner
-            .get_resource_or_insert_with(|| Resource::new(T::default()));
+        self.init_resource_with(|_| T::default());
+    }
+    /// Create a resource from the current world only when it is absent, then
+    /// return mutable access to the existing or newly created value.
+    pub fn init_resource_with<T: Send + Sync + 'static>(
+        &mut self,
+        initialize: impl FnOnce(&mut WorldMut<'_>) -> T,
+    ) -> WorldResourceMut<'_, T> {
+        if !self.contains_resource::<T>() {
+            let value = initialize(self);
+            self.insert_resource(value);
+        }
+        self.get_resource_mut::<T>()
+            .expect("resource was inserted or already present")
     }
     pub fn get_resource<T: Send + Sync + 'static>(&self) -> Option<&T> {
         self.inner
@@ -307,8 +319,16 @@ impl<'w> WorldMut<'w> {
     }
     /// Insert a default local resource only when no value of this type is present.
     pub fn init_local_resource<T: Default + 'static>(&mut self) {
+        self.init_local_resource_with(|_| T::default());
+    }
+    /// Create a local resource from the current world only when it is absent.
+    pub fn init_local_resource_with<T: 'static>(
+        &mut self,
+        initialize: impl FnOnce(&mut WorldMut<'_>) -> T,
+    ) {
         if !self.contains_local_resource::<T>() {
-            self.inner.insert_non_send(T::default());
+            let value = initialize(self);
+            self.inner.insert_non_send(value);
         }
     }
     pub fn get_local_resource<T: 'static>(&self) -> Option<&T> {
