@@ -196,6 +196,12 @@ fn advance(
     for mut body in bodies.iter_mut() {
         body.position.0 += body.velocity.0;
     }
+    let selected = UniqueEntities::new(spawned.0.into_iter().chain(spawned.0));
+    assert_eq!(selected.len(), if spawned.0.is_some() { 1 } else { 0 });
+    assert_eq!(
+        bodies.iter_many_unique_mut(&selected).flatten().count(),
+        selected.len()
+    );
     ticks.0 += 1;
     if let Some(entity) = spawned.0 {
         assert_eq!(commands.get_entity(entity).unwrap().id(), entity);

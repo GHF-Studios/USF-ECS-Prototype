@@ -28,7 +28,7 @@ pub use component::{
     Component, ComponentHook, ComponentMut, ComponentType, RequiredComponentsBuilder,
     SparseStorage, Storage, StorageKind, TableStorage,
 };
-pub use entity::Entity;
+pub use entity::{Entity, UniqueEntities};
 pub use event::{EntityEvent, Event};
 pub use message::{Message, MessageId, MessageReader, MessageWriter};
 pub use query::{
@@ -87,7 +87,7 @@ pub mod prelude {
         Resource, ResourceMut, ResourceRef, ScheduleBuildSettings, ScheduleLabel, Single,
         SparseStorage, StaticSystemInput, StaticSystemParam, Storage, StorageKind, System,
         SystemFlags, SystemIn, SystemInput, SystemParam, SystemParamBuilder, SystemParamError,
-        SystemSet, SystemState, SystemStateFlags, TableStorage, With, Without,
+        SystemSet, SystemState, SystemStateFlags, TableStorage, UniqueEntities, With, Without,
         WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut,
     };
 }

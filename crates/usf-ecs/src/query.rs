@@ -1,4 +1,7 @@
-use crate::{Component, ComponentMut, ComponentRef, ComponentType, Entity, Storage, TableStorage};
+use crate::{
+    Component, ComponentMut, ComponentRef, ComponentType, Entity, Storage, TableStorage,
+    UniqueEntities,
+};
 use core::marker::PhantomData;
 
 /// A safe query predicate. Content names these USF filters; the backend filter
@@ -493,6 +496,22 @@ impl<'w, 's, D: QueryData<S>, F: QueryFilter, S: Storage> Query<'w, 's, D, F, S>
             })
     }
 
+    /// Visit each entity in a unique collection at most once. The collection
+    /// iterates in entity order; stale or non-matching entities are returned
+    /// as structured errors.
+    pub fn iter_many_unique<'a>(
+        &'a self,
+        entities: &'a UniqueEntities,
+    ) -> impl Iterator<Item = Result<D::Item<'a>, QueryEntityError>> + 'a {
+        self.inner
+            .iter_many_unique(entities.backend())
+            .map(|result| {
+                result
+                    .map(D::map_read)
+                    .map_err(QueryEntityError::from_backend)
+            })
+    }
+
     /// Fetch a fixed set of entities in input order. Missing or non-matching
     /// entities fail the entire operation.
     pub fn get_many<const N: usize>(
@@ -553,6 +572,22 @@ impl<'w, 's, D: MutableQueryData<S>, F: QueryFilter, S: Storage> Query<'w, 's, D
                 .iter_many_mut(BackendEntityIter(entities.iter().copied())),
             marker: PhantomData,
         }
+    }
+
+    /// Mutably visit each entity in a unique collection at most once. The
+    /// collection iterates in entity order; stale or non-matching entities
+    /// remain in the iterator as structured errors.
+    pub fn iter_many_unique_mut<'a>(
+        &'a mut self,
+        entities: &'a UniqueEntities,
+    ) -> impl Iterator<Item = Result<D::MutItem<'a>, QueryEntityError>> + 'a {
+        self.inner
+            .iter_many_unique_mut(entities.backend())
+            .map(|result| {
+                result
+                    .map(D::map_mut)
+                    .map_err(QueryEntityError::from_backend)
+            })
     }
 
     pub fn single_mut(&mut self) -> Result<D::MutItem<'_>, QueryCardinalityError> {
