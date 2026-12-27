@@ -298,11 +298,13 @@ impl<'w, 's> Commands<'w, 's> {
 /// Each [`command_scope`](Self::command_scope) receives the ordinary USF
 /// command surface for the current worker. The backend merges those queues at
 /// its normal deferred-application point.
+#[cfg(feature = "multi_threaded")]
 #[derive(bevy_ecs::system::SystemParam)]
 pub struct ParallelCommands<'w, 's> {
     inner: bevy_ecs::system::ParallelCommands<'w, 's>,
 }
 
+#[cfg(feature = "multi_threaded")]
 impl ParallelCommands<'_, '_> {
     /// Queue USF commands from the current parallel worker.
     pub fn command_scope<R>(&self, f: impl FnOnce(Commands<'_, '_>) -> R) -> R {

@@ -25,7 +25,9 @@ pub use bundle::Bundle;
 pub use change_detection::{
     ChangeTick, CheckChangeTicks, ComponentRef, Mut, Ref, RemovedComponents,
 };
-pub use commands::{BackendCommandsExt, Command, Commands, EntityCommands, ParallelCommands};
+#[cfg(feature = "multi_threaded")]
+pub use commands::ParallelCommands;
+pub use commands::{BackendCommandsExt, Command, Commands, EntityCommands};
 pub use component::{
     Component, ComponentHook, ComponentLifecycleKind, ComponentMut, ComponentType, Disabled,
     PayloadCloneBehavior, RequiredComponentsBuilder, SparseStorage, Storage, StorageKind,
@@ -135,6 +137,8 @@ pub const SUBSTRATE_VERSION: &str = "0.20.1";
 
 /// Common USF ECS authoring imports.
 pub mod prelude {
+    #[cfg(feature = "multi_threaded")]
+    pub use crate::ParallelCommands;
     pub use crate::{
         Added, AnyOf, BatchingStrategy, Bundle, ChangeTick, Changed, CheckChangeTicks, Command,
         Commands, Component, ComponentHook, ComponentHookContext, ComponentLifecycleKind,
@@ -145,18 +149,17 @@ pub mod prelude {
         LocalResourceMut, LocalResourceRef, LocalState, LogLevel, MapEntities, Message, MessageId,
         MessageReader, MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut, ObserverId,
         ObserverRunCondition, ObserverSystemExt, ObserverWithCondition, On, OnEntity, Or,
-        ParallelCommands, ParamBuilder, ParamSet, PayloadCloneBehavior, Populated,
-        PopulatedMessageReader, Query, QueryBuilder, QueryCardinalityError, QueryCombinationsMut,
-        QueryData, QueryEntityError, QueryFilter, QueryLens, QueryManyMut, QueryParIter,
-        QueryParIterMut, QueryParManyIter, QueryParManyUniqueIter, QueryParManyUniqueIterMut,
-        QueryParamBuilder, QueryState, ReadOnlySystem, ReadOnlySystemParam, ReadQueryState, Ref,
-        RegisteredSystemError, Relationship, RelationshipSources, RelationshipTarget,
-        RemovedComponents, RemovedSystem, Res, ResMut, Resource, ResourceMut, ResourceRef,
-        ScheduleBuildSettings, ScheduleLabel, Single, SparseStorage, StaticSystemInput,
-        StaticSystemParam, Storage, StorageKind, System, SystemBuffer, SystemChangeTick,
-        SystemFlags, SystemHandle, SystemId, SystemIn, SystemInput, SystemName, SystemParam,
-        SystemParamBuilder, SystemParamError, SystemRunError, SystemSet, SystemState,
-        SystemStateFlags, TableStorage, UniqueEntities, With, Without, WorldLocalResourceMut,
-        WorldMut, WorldRef, WorldResourceMut, WorldResourceRef,
+        ParamBuilder, ParamSet, PayloadCloneBehavior, Populated, PopulatedMessageReader, Query,
+        QueryBuilder, QueryCardinalityError, QueryCombinationsMut, QueryData, QueryEntityError,
+        QueryFilter, QueryLens, QueryManyMut, QueryParIter, QueryParIterMut, QueryParManyIter,
+        QueryParManyUniqueIter, QueryParManyUniqueIterMut, QueryParamBuilder, QueryState,
+        ReadOnlySystem, ReadOnlySystemParam, ReadQueryState, Ref, RegisteredSystemError,
+        Relationship, RelationshipSources, RelationshipTarget, RemovedComponents, RemovedSystem,
+        Res, ResMut, Resource, ResourceMut, ResourceRef, ScheduleBuildSettings, ScheduleLabel,
+        Single, SparseStorage, StaticSystemInput, StaticSystemParam, Storage, StorageKind, System,
+        SystemBuffer, SystemChangeTick, SystemFlags, SystemHandle, SystemId, SystemIn, SystemInput,
+        SystemName, SystemParam, SystemParamBuilder, SystemParamError, SystemRunError, SystemSet,
+        SystemState, SystemStateFlags, TableStorage, UniqueEntities, With, Without,
+        WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut, WorldResourceRef,
     };
 }
