@@ -21,7 +21,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [x] Define schedules and system-set labels with USF derives; use generic `add_systems`, `init_schedule`, and `run_schedule` paths for built-in or authored labels; expose Bevy-shaped built-in label values such as `Update`; compose strict/weak/deferred-ignoring chains, assign sets, add before/after ordering and run conditions, and configure schedules and sets in apps and sub-apps. Include Bevy's common run-once, resource, message, removal, and query-presence conditions. Removed duplicate “add chained / add to set / add if” methods in favor of fluent composition.
 - [x] Use `ParamSet`, `SystemState`, and `StaticSystemParam` for current conflict sequencing and manual parameter access.
 - [x] Build USF apps and plugins/plugin groups, access their USF world, update/run schedules, request exit, install a runner, and create/update named sub-apps.
-- [x] Compile, document, and run a content example using only USF imports; it now spawns/inserts component payloads and inserts resource payloads directly.
+- [x] Compile, document, and run a small content example using only USF imports; it defines a bundle, inserts a resource, advances two bodies through a query, and directly invokes schedules for a deterministic run.
 
 ## Still to do
 
@@ -102,7 +102,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 ### Content example and coverage record
 
 - [x] Keep a compact executable example demonstrating the current authoring surface, including direct payload bundles/resources and Bevy-shaped built-in query data.
-- [x] Show a named mutable query view in the compact example; it replaces the previous tuple query for the same position/velocity update.
+- [x] Keep broad API inventory out of the runnable example; the example is an import-boundary proof for everyday component, bundle, resource, query, system, and schedule composition, not a test suite.
 - [ ] For each open item above, either implement it, close it with a concrete backend-private rationale, or record the specific unmet content use case. Do not equate feature forwarding or successful compilation with API coverage.
 - [x] Re-run scoped formatting, compilation, docs, and the example after each coherent batch; avoid adding tests unless a specific invariant warrants one.
 - [ ] Keep this checklist and `usf-ecs-bevy-surface.md` synchronized with the actual public API.
