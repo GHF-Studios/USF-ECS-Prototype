@@ -90,6 +90,17 @@ impl App {
         self
     }
 
+    /// Returns whether a plugin of type `P` has been added to this app.
+    ///
+    /// This checks the USF plugin set and does not expose backend plugin
+    /// registry details.
+    pub fn is_plugin_added<P: Plugin>(&self) -> bool {
+        let expected = core::any::TypeId::of::<P>();
+        self.plugins
+            .iter()
+            .any(|plugin| plugin.plugin_type_id() == expected)
+    }
+
     pub fn add_systems<L: ScheduleTarget, M>(
         &mut self,
         schedule: L,

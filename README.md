@@ -40,6 +40,9 @@ This repository develops a USF-owned authoring surface over Bevy ECS/App
   available explicitly.
 - The built-in entity hierarchy supports parent/child attachment, detachment,
   and read-only relationship inspection through USF entity identities.
+- Authored one-to-many relations use USF derives and the private carrier's
+  native Bevy relationship traits, with lifecycle maintenance and USF
+  `add_related` / `related` operations.
 - Lifecycle hooks receive a `DeferredWorld` and a USF entity context, so their
   callback code stays on the USF side of the Bevy boundary.
 - `RemovedComponents<T>` gives each system an independent removal cursor;
@@ -62,11 +65,12 @@ are easy to review.
 ## Coverage status
 
 This is a broad, working facade, not yet complete parity with every public
-Bevy ECS/App mechanism. Remaining areas include authored relationship types,
-advanced query builders and parallel scheduling controls, reflective/dynamic
-world operations, reusable templates, custom system-parameter builders/registries, and the
-complete schedule configuration vocabulary. Several app startup/shutdown and
-error-handling facilities are also not represented yet.
+Bevy ECS/App mechanism. Remaining areas include deeper relationship
+traversal/propagation, advanced query builders and parallel scheduling
+controls, reflective/dynamic world operations, reusable templates, some
+system-parameter builders/registries, and the complete schedule configuration
+vocabulary. Several app startup/shutdown and error-handling facilities are
+also not represented yet.
 The inventory in
 [`docs/architecture/usf-ecs-bevy-surface.md`](docs/architecture/usf-ecs-bevy-surface.md)
 tracks each family and its current status.

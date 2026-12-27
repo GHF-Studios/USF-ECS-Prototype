@@ -79,6 +79,41 @@ pub struct WorldResourceMut<'w, T> {
     inner: bevy_ecs::change_detection::Mut<'w, Resource<T>>,
 }
 
+/// Shared resource access returned by a world view, including change ticks.
+pub struct WorldResourceRef<'w, T> {
+    inner: bevy_ecs::change_detection::Ref<'w, Resource<T>>,
+}
+
+impl<'w, T> WorldResourceRef<'w, T> {
+    pub(crate) fn new(inner: bevy_ecs::change_detection::Ref<'w, Resource<T>>) -> Self {
+        Self { inner }
+    }
+
+    pub fn into_inner(self) -> &'w T {
+        &self.inner.into_inner().0
+    }
+
+    pub fn is_added(&self) -> bool {
+        self.inner.is_added()
+    }
+
+    pub fn is_changed(&self) -> bool {
+        self.inner.is_changed()
+    }
+
+    pub fn last_changed(&self) -> crate::ChangeTick {
+        crate::ChangeTick::from_backend(self.inner.last_changed())
+    }
+}
+
+impl<T> Deref for WorldResourceRef<'_, T> {
+    type Target = T;
+
+    fn deref(&self) -> &Self::Target {
+        &self.inner.0
+    }
+}
+
 /// Read access to a thread-affine world value.
 #[derive(bevy_ecs::system::SystemParam)]
 pub struct LocalResourceRef<'w, T: 'static> {

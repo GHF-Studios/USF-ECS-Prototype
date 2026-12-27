@@ -1,7 +1,7 @@
 use crate::{
     BackendCommandsExt, Bundle, Commands, Component, ComponentMut, ComponentRef, ComponentType,
     Entity, EntityEvent, Event, Resource, Storage, System, TableStorage, WorldLocalResourceMut,
-    WorldResourceMut,
+    WorldResourceMut, WorldResourceRef,
 };
 
 /// Restricted world access available during component lifecycle callbacks.
@@ -27,6 +27,17 @@ impl<'w> DeferredWorld<'w> {
             .map(ComponentMut::new)
     }
 
+    /// Read a component payload from the entity currently in a lifecycle hook.
+    pub fn get<T: ComponentType, S: Storage>(&self, entity: Entity) -> Option<&T> {
+        self.inner
+            .get::<Component<T, S>>(entity.backend())
+            .map(|component| component.as_inner())
+    }
+
+    pub fn contains_entity(&self, entity: Entity) -> bool {
+        self.inner.get_entity(entity.backend()).is_ok()
+    }
+
     pub fn get_resource_mut<T: Send + Sync + 'static>(
         &mut self,
     ) -> Option<WorldResourceMut<'_, T>> {
@@ -45,18 +56,34 @@ impl<'w> DeferredWorld<'w> {
 }
 
 /// Stable USF context for a component lifecycle callback.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 pub struct ComponentHookContext {
     entity: Entity,
+    backend: bevy_ecs::lifecycle::HookContext,
 }
 
+impl PartialEq for ComponentHookContext {
+    fn eq(&self, other: &Self) -> bool {
+        self.entity == other.entity
+    }
+}
+
+impl Eq for ComponentHookContext {}
+
 impl ComponentHookContext {
-    pub(crate) fn new(entity: Entity) -> Self {
-        Self { entity }
+    pub(crate) fn new(backend: bevy_ecs::lifecycle::HookContext) -> Self {
+        Self {
+            entity: Entity::from_backend(backend.entity),
+            backend,
+        }
     }
 
     pub fn entity(self) -> Entity {
         self.entity
+    }
+
+    pub(crate) fn backend(self) -> bevy_ecs::lifecycle::HookContext {
+        self.backend
     }
 }
 
@@ -111,6 +138,12 @@ impl<'w> WorldRef<'w> {
         self.inner
             .get_resource::<Resource<T>>()
             .map(|value| &value.0)
+    }
+    /// Fetch shared resource access with change-detection state.
+    pub fn get_resource_ref<T: Send + Sync + 'static>(&self) -> Option<WorldResourceRef<'_, T>> {
+        self.inner
+            .get_resource_ref::<Resource<T>>()
+            .map(WorldResourceRef::new)
     }
     pub fn contains_resource<T: Send + Sync + 'static>(&self) -> bool {
         self.inner.contains_resource::<Resource<T>>()
@@ -586,6 +619,18 @@ impl<'w> WorldMut<'w> {
         self.inner
             .get_resource_mut::<Resource<T>>()
             .map(WorldResourceMut::new)
+    }
+    /// Fetch shared resource access, panicking if the resource is absent.
+    pub fn resource<T: Send + Sync + 'static>(&self) -> &T {
+        &self.inner.resource::<Resource<T>>().0
+    }
+    /// Fetch shared resource access with change-detection state, panicking if absent.
+    pub fn resource_ref<T: Send + Sync + 'static>(&self) -> WorldResourceRef<'_, T> {
+        WorldResourceRef::new(self.inner.resource_ref::<Resource<T>>())
+    }
+    /// Fetch mutable resource access, panicking if the resource is absent.
+    pub fn resource_mut<T: Send + Sync + 'static>(&mut self) -> WorldResourceMut<'_, T> {
+        WorldResourceMut::new(self.inner.resource_mut::<Resource<T>>())
     }
     pub fn insert_local_resource<T: 'static>(&mut self, value: T) {
         self.inner.insert_non_send(value);

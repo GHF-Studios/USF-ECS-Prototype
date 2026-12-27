@@ -18,7 +18,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [x] Define custom deferred system buffers through `SystemBuffer` and `Deferred<T>`, initialized with the USF `FromWorld` contract and applied through USF `WorldMut` / `DeferredWorld`.
 - [x] Queue common entity/component/resource changes, custom commands, batch spawns, hierarchy changes, messages, and triggered events. `Commands::spawn(...).insert(...).id()` and checked `Commands::get_entity` are supported; deferred batch spawn still returns no per-entity handles.
 - [x] Register typed buffered messages, global and entity-targeted triggered events, and app-level observer callbacks. Readers expose unread length/emptiness and cursor clearing; writers support batches.
-- [x] Track added/changed component and resource state, read component removals with independent per-system cursors, and explicitly mark values changed. `Ref`/`Mut` and resource handles expose last-change ticks through USF `ChangeTick` values.
+- [x] Track added/changed component and resource state, read component removals with independent per-system cursors, and explicitly mark values changed. System and world resource handles expose last-change ticks through USF `ChangeTick` values.
 - [x] Use the built-in parent/child hierarchy for attach, detach, and observation.
 - [x] Define schedules and system-set labels with USF derives; use generic `add_systems`, `init_schedule`, and `run_schedule` paths for built-in or authored labels; expose Bevy-shaped built-in label values such as `Update`; compose strict/weak/deferred-ignoring chains, assign sets, add before/after ordering and run conditions, and configure schedules and sets in apps and sub-apps. Include Bevy's common run-once, resource, message, removal, and query-presence conditions. Removed duplicate “add chained / add to set / add if” methods in favor of fluent composition.
 - [x] Use `ParamSet`, `SystemState`, and `StaticSystemParam` for current conflict sequencing and manual parameter access.
@@ -66,13 +66,14 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 
 ### Commands, events, messages, and relationships
 
-- [x] Place observer registration and built-in hierarchy operations in dedicated concept-owned modules while retaining the convenient `App`, `World`, and command methods. General authored relationship types and their lifecycle behavior remain open below.
+- [x] Place observer registration and hierarchy/relationship operations in dedicated concept-owned modules while retaining convenient `App`, `World`, and command methods.
 - [ ] Cover safe command-queue operations and common deferred entity operations beyond the current convenience set. Checked deferred entity lookup, batch insert/removal, and chainable entity clearing are available; commands can register and queue execution of typed systems, including cached zero-sized systems. Deferred result handles and additional operations remain open.
 - [ ] Preserve deferred semantics while adding try/return-value variants for queued operations where callers need success information.
 - [ ] Add event/observer conditions and supported trigger-target patterns. World, app, and sub-app APIs register global or targeted observers and return a world-scoped `ObserverId` that can be removed; EntityMut and deferred EntityCommands also attach payload callbacks to targeted entity events. Observer conditions and broader trigger patterns remain open.
 - [x] Complete common message cursor operations, read-with-ID access, typed write IDs, and explicit queue clearing. Readers expose unread length/emptiness and cursor clearing; writers support batches and default values.
-- [ ] Decide and implement general authored relationship types; current hierarchy helpers only cover the built-in parent/child relationship.
-- [ ] Add relationship traversal and propagation contracts and define their behavior on reparenting, despawn, and stale targets.
+- [x] Establish the first authored one-to-many relationship contract: source and target payloads are ordinary USF components, lifecycle hooks maintain their reverse association, and the private carrier implements Bevy's native relationship traits.
+- [ ] Expand relationship traversal and propagation beyond direct source/target lookup; define their behavior on reparenting, despawn, and stale targets.
+- [x] Mirror common relationship composition and lookup through USF `add_related` and `related` APIs, including deferred entity commands and explicit storage variants.
 - [ ] Keep events, buffered messages, commands, and relationships distinct in ownership and lifecycle semantics.
 
 ### Systems and schedules
@@ -90,7 +91,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 
 ### World and app facilities
 
-- [ ] Finish the safe `WorldRef` / `WorldMut` surface: complete resource change-inspection APIs, entity maps/remapping, and world lifecycle operations that content can justify. Entity lookup/reservation, typed component/resource operations, required-component registration, entity maps/remapping, world clear operations, and targeted entity payload access with change-aware `get_ref`, closure-scoped reborrowing, read-only conversion, and `insert_if_new` are present.
+- [ ] Finish the safe `WorldRef` / `WorldMut` surface: complete entity maps/remapping and world lifecycle operations that content can justify. Entity lookup/reservation, typed component/resource operations and resource change inspection, required-component registration, entity maps/remapping, world clear operations, and targeted entity payload access with change-aware `get_ref`, closure-scoped reborrowing, read-only conversion, and `insert_if_new` are present.
 - [x] Match the core immediate-spawn handle shape: `WorldMut::spawn` and `spawn_empty` return a mutable entity handle, and `get_entity_mut` reports stale identities through a USF-owned error.
 - [ ] Cover app lifecycle and host controls still absent from `App`: startup/shutdown behavior and sub-app extraction/ownership. Task-pool setup is exposed by USF-owned `TaskPoolPlugin`, `TaskPoolOptions`, and `TaskPoolThreadAssignmentPolicy`; app/sub-app component and resource ambiguity controls, pairwise schedule ambiguity suppression, and required-component registration with explicit storage choices are exposed over authored payloads; sub-app extraction is configurable with read-only source and mutable target world views; app and sub-app resource insertion/default/world-dependent initialization helpers are now exposed.
 - [x] Select a built-in error policy for fallible systems, run conditions, commands, and observers. Custom per-error callbacks remain open.

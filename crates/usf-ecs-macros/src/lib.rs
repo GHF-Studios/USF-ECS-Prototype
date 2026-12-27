@@ -8,7 +8,10 @@ mod system_param;
 
 /// Marks authored Rust data as a component payload accepted by USF queries.
 /// The stored ECS component remains a USF-owned carrier.
-#[proc_macro_derive(Component, attributes(component, require, entities))]
+#[proc_macro_derive(
+    Component,
+    attributes(component, require, entities, relationship, relationship_target)
+)]
 pub fn derive_component(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     let name = &input.ident;
@@ -16,6 +19,58 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
     let mut required = Vec::<(syn::Type, Option<syn::Expr>)>::new();
     let mut clone_behavior = quote!(::usf_ecs::PayloadCloneBehavior::Default);
     let mut clone_payload_enabled = false;
+    let mut relationship_target = None::<syn::Type>;
+    let mut relationship_source = None::<syn::Type>;
+    let mut linked_spawn = false;
+    let mut allow_self_referential = false;
+    for attribute in input
+        .attrs
+        .iter()
+        .filter(|attribute| attribute.path().is_ident("relationship"))
+    {
+        let result = attribute.parse_nested_meta(|meta| {
+            if meta.path.is_ident("relationship_target") {
+                relationship_target = Some(meta.value()?.parse()?);
+                return Ok(());
+            }
+            if meta.path.is_ident("allow_self_referential") {
+                allow_self_referential = true;
+                return Ok(());
+            }
+            Err(meta.error("unsupported relationship option"))
+        });
+        if let Err(error) = result {
+            return error.to_compile_error().into();
+        }
+    }
+    for attribute in input
+        .attrs
+        .iter()
+        .filter(|attribute| attribute.path().is_ident("relationship_target"))
+    {
+        let result = attribute.parse_nested_meta(|meta| {
+            if meta.path.is_ident("relationship") {
+                relationship_source = Some(meta.value()?.parse()?);
+                return Ok(());
+            }
+            if meta.path.is_ident("linked_spawn") {
+                linked_spawn = true;
+                return Ok(());
+            }
+            Err(meta.error("unsupported relationship-target option"))
+        });
+        if let Err(error) = result {
+            return error.to_compile_error().into();
+        }
+    }
+    if relationship_target.is_some() && relationship_source.is_some() {
+        return syn::Error::new_spanned(
+            name,
+            "a component cannot be both a relationship source and target",
+        )
+        .to_compile_error()
+        .into();
+    }
     for attribute in input
         .attrs
         .iter()
@@ -85,6 +140,14 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
         .make_where_clause()
         .predicates
         .push(syn::parse_quote!(#name #type_generics: Send + Sync + 'static));
+    if let Some(target) = &relationship_target {
+        generics
+            .make_where_clause()
+            .predicates
+            .push(syn::parse_quote!(
+                #target: ::usf_ecs::RelationshipTarget
+            ));
+    }
     let mapped_members: Vec<_> = match &input.data {
         syn::Data::Struct(data) => data
             .fields
@@ -127,6 +190,52 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
     let map_entities = mapped_members
         .iter()
         .map(|member| quote!(::usf_ecs::MapEntities::map_entities(&mut self.#member, mapper);));
+    let source_member = if relationship_target.is_some() {
+        let members: Vec<_> = match &input.data {
+            syn::Data::Struct(data) => data
+                .fields
+                .iter()
+                .enumerate()
+                .filter(|(_, field)| {
+                    field
+                        .attrs
+                        .iter()
+                        .any(|attribute| attribute.path().is_ident("entities"))
+                })
+                .map(|(index, field)| {
+                    field
+                        .ident
+                        .clone()
+                        .map(syn::Member::Named)
+                        .unwrap_or_else(|| syn::Member::Unnamed(syn::Index::from(index)))
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        let one_field = matches!(&input.data, syn::Data::Struct(data) if data.fields.len() == 1);
+        if members.len() != 1 || !one_field {
+            return syn::Error::new_spanned(
+                name,
+                "a relationship source must have one field, marked #[entities]",
+            )
+            .to_compile_error()
+            .into();
+        }
+        Some(members[0].clone())
+    } else {
+        None
+    };
+    if relationship_source.is_some() {
+        let valid = matches!(&input.data, syn::Data::Struct(data) if data.fields.len() == 1);
+        if !valid {
+            return syn::Error::new_spanned(
+                name,
+                "a relationship target must have exactly one RelationshipSources field",
+            )
+            .to_compile_error()
+            .into();
+        }
+    }
     for (required_type, constructor) in &required {
         if constructor.is_some() {
             generics.make_where_clause().predicates.push(
@@ -156,10 +265,119 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
                 builder.register::<#required_type, ::usf_ecs::TableStorage>();
                     },
             });
+    let (relationship_constants, relationship_impl) = if relationship_target.is_some() {
+        let member = source_member.expect("validated relationship source field");
+        let target = relationship_target
+            .as_ref()
+            .expect("validated relationship target type");
+        let allow_self = allow_self_referential;
+        let from_entity = match &member {
+            syn::Member::Named(field) => quote!(Self { #field: entity }),
+            syn::Member::Unnamed(_) => quote!(Self(entity)),
+        };
+        (
+            quote! {
+                const RELATIONSHIP_ON_INSERT: bool = true;
+                const RELATIONSHIP_ON_DISCARD: bool = true;
+            },
+            quote! {
+                impl #impl_generics ::usf_ecs::Relationship for #name #type_generics #where_clause {
+                    type Target = #target;
+                    const ALLOW_SELF_REFERENTIAL: bool = #allow_self;
+
+                    fn target(&self) -> ::usf_ecs::Entity { self.#member }
+                    fn from_target(entity: ::usf_ecs::Entity) -> Self { #from_entity }
+                    fn set_target(&mut self, entity: ::usf_ecs::Entity) { self.#member = entity; }
+                }
+            },
+        )
+    } else if relationship_source.is_some() {
+        let source = relationship_source
+            .as_ref()
+            .expect("validated relationship source type");
+        let linked = linked_spawn;
+        let member = match &input.data {
+            syn::Data::Struct(data) => data
+                .fields
+                .iter()
+                .next()
+                .map(|field| {
+                    field
+                        .ident
+                        .clone()
+                        .map(syn::Member::Named)
+                        .unwrap_or_else(|| syn::Member::Unnamed(syn::Index::from(0)))
+                })
+                .expect("validated relationship target field"),
+            _ => unreachable!(),
+        };
+        let from_sources = match &member {
+            syn::Member::Named(field) => quote!(Self { #field: sources }),
+            syn::Member::Unnamed(_) => quote!(Self(sources)),
+        };
+        (
+            quote! {
+                const RELATIONSHIP_ON_DISCARD: bool = true;
+                const RELATIONSHIP_ON_DESPAWN: bool = #linked;
+            },
+            quote! {
+                impl #impl_generics ::usf_ecs::RelationshipTarget for #name #type_generics #where_clause {
+                    type Source = #source;
+                    const LINKED_SPAWN: bool = #linked;
+
+                    fn sources(&self) -> &::usf_ecs::RelationshipSources { &self.#member }
+                    fn sources_mut(&mut self) -> &mut ::usf_ecs::RelationshipSources { &mut self.#member }
+                    fn from_sources(sources: ::usf_ecs::RelationshipSources) -> Self { #from_sources }
+                }
+            },
+        )
+    } else {
+        (quote!(), quote!())
+    };
+    let relationship_hook_dispatch = if relationship_target.is_some() {
+        let target = relationship_target
+            .as_ref()
+            .expect("relationship target type");
+        quote! {
+            fn run_relationship_hook<__UsfStorage: ::usf_ecs::Storage>(
+                kind: ::usf_ecs::ComponentLifecycleKind,
+                world: ::usf_ecs::DeferredWorld<'_>,
+                context: ::usf_ecs::ComponentHookContext,
+            ) {
+                match kind {
+                    ::usf_ecs::ComponentLifecycleKind::Insert =>
+                        ::usf_ecs::__private::source_insert::<Self, #target, __UsfStorage>(world, context),
+                    ::usf_ecs::ComponentLifecycleKind::Discard =>
+                        ::usf_ecs::__private::source_discard::<Self, #target, __UsfStorage>(world, context),
+                    ::usf_ecs::ComponentLifecycleKind::Despawn => {},
+                }
+            }
+        }
+    } else if relationship_source.is_some() {
+        quote! {
+            fn run_relationship_hook<__UsfStorage: ::usf_ecs::Storage>(
+                kind: ::usf_ecs::ComponentLifecycleKind,
+                world: ::usf_ecs::DeferredWorld<'_>,
+                context: ::usf_ecs::ComponentHookContext,
+            ) {
+                match kind {
+                    ::usf_ecs::ComponentLifecycleKind::Discard =>
+                        ::usf_ecs::__private::target_discard::<Self, __UsfStorage>(world, context),
+                    ::usf_ecs::ComponentLifecycleKind::Despawn =>
+                        ::usf_ecs::__private::target_despawn::<Self, __UsfStorage>(world, context),
+                    ::usf_ecs::ComponentLifecycleKind::Insert => {},
+                }
+            }
+        }
+    } else {
+        quote!()
+    };
     let expanded = quote! {
         impl #impl_generics ::usf_ecs::ComponentType for #name #type_generics #where_clause {
             const CLONE_BEHAVIOR: ::usf_ecs::PayloadCloneBehavior = #clone_behavior;
+            #relationship_constants
             #(#hook_constants)*
+            #relationship_hook_dispatch
             #clone_payload
             fn map_entities<__UsfMapper: ::usf_ecs::EntityMapper>(
                 &mut self,
@@ -174,7 +392,7 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
             }
         }
     };
-    expanded.into()
+    quote!(#expanded #relationship_impl).into()
 }
 
 /// Bridges a manually implemented USF `FromWorld` contract into the backend

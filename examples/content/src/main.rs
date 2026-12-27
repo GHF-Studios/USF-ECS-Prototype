@@ -6,6 +6,14 @@ struct Position(f64);
 #[derive(Component)]
 struct Velocity(f64);
 
+#[derive(Component)]
+#[relationship(relationship_target = Children)]
+struct ChildOf(#[entities] Entity);
+
+#[derive(Component)]
+#[relationship_target(relationship = ChildOf, linked_spawn)]
+struct Children(RelationshipSources);
+
 #[derive(Bundle)]
 struct Body {
     position: Position,
@@ -135,7 +143,59 @@ fn count_above_world_threshold(
         .count()
 }
 
+fn verify_relationship_lifecycle() {
+    let mut app = App::new();
+    let first_target = app.world_mut().spawn_empty().id();
+    let second_target = app.world_mut().spawn_empty().id();
+    let source = app.world_mut().spawn_empty().id();
+
+    app.world_mut().insert(source, ChildOf(first_target));
+    app.world_mut().flush();
+    println!(
+        "relationship after insert: {:?}",
+        app.world()
+            .related::<ChildOf>(first_target)
+            .collect::<Vec<_>>()
+    );
+
+    // Replacement runs discard on the old relationship and insert on the new.
+    app.world_mut().insert(source, ChildOf(second_target));
+    app.world_mut().flush();
+    println!(
+        "relationship after replacement: old={:?}, new={:?}",
+        app.world()
+            .related::<ChildOf>(first_target)
+            .collect::<Vec<_>>(),
+        app.world()
+            .related::<ChildOf>(second_target)
+            .collect::<Vec<_>>()
+    );
+
+    app.world_mut().remove::<ChildOf, TableStorage>(source);
+    app.world_mut().flush();
+    println!(
+        "target after source removal: {:?}",
+        app.world()
+            .related::<ChildOf>(second_target)
+            .collect::<Vec<_>>()
+    );
+
+    // A linked target owns source lifetime when the target entity is despawned.
+    let linked_target = app.world_mut().spawn_empty().id();
+    let linked_source = app.world_mut().spawn_empty().id();
+    app.world_mut()
+        .insert(linked_source, ChildOf(linked_target));
+    app.world_mut().flush();
+    app.world_mut().despawn(linked_target);
+    app.world_mut().flush();
+    println!(
+        "linked source exists after target despawn: {}",
+        app.world().contains_entity(linked_source)
+    );
+}
+
 fn main() {
+    verify_relationship_lifecycle();
     let mut app = App::new();
     app.add_plugin(TaskPoolPlugin::default());
     app.insert_resource(Tick::default())
@@ -144,6 +204,15 @@ fn main() {
         .add_systems(Update, report)
         .add_systems(Update, report_when_configured)
         .add_systems(Update, request_report);
+
+    let parent = app.world_mut().spawn_empty().id();
+    let child = app.world_mut().spawn_empty().id();
+    app.world_mut().add_related::<ChildOf>(parent, &[child]);
+    let world = app.world();
+    println!(
+        "authored relationship sources: {:?}",
+        world.related::<ChildOf>(parent).collect::<Vec<_>>()
+    );
 
     // Direct schedule calls are useful for a deterministic content example.
     // A real host normally calls app.update(), which runs the main schedule

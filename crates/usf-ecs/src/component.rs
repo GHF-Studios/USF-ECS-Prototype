@@ -12,6 +12,20 @@ pub trait ComponentType: Send + Sync + 'static {
     const ON_DISCARD: Option<ComponentHook> = None;
     const ON_REMOVE: Option<ComponentHook> = None;
     const ON_DESPAWN: Option<ComponentHook> = None;
+    #[doc(hidden)]
+    const RELATIONSHIP_ON_INSERT: bool = false;
+    #[doc(hidden)]
+    const RELATIONSHIP_ON_DISCARD: bool = false;
+    #[doc(hidden)]
+    const RELATIONSHIP_ON_DESPAWN: bool = false;
+
+    #[doc(hidden)]
+    fn run_relationship_hook<S: Storage>(
+        _kind: ComponentLifecycleKind,
+        _world: crate::DeferredWorld<'_>,
+        _context: crate::ComponentHookContext,
+    ) {
+    }
 
     /// Register components automatically inserted when this component is added.
     #[doc(hidden)]
@@ -76,6 +90,15 @@ fn clone_component_payload<T: ComponentType, S: Storage>(
 
 /// A component lifecycle callback authored against USF world and entity types.
 pub type ComponentHook = for<'w> fn(crate::DeferredWorld<'w>, crate::ComponentHookContext);
+
+/// Lifecycle point used by generated relationship dispatch.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub enum ComponentLifecycleKind {
+    Insert,
+    Discard,
+    Despawn,
+}
 
 /// Safe authoring surface for registering components required by a component
 /// carrier. The builder is only available while the ECS registers that type.
@@ -194,19 +217,22 @@ impl<T: ComponentType, S: Storage> bevy_ecs::component::Component for Component<
     }
 
     fn on_add() -> Option<bevy_ecs::lifecycle::ComponentHook> {
-        <AddHook as HookKind<T>>::HOOK.map(|_| invoke_component_hook::<T, AddHook> as _)
+        <AddHook as HookKind<T>>::HOOK.map(|_| invoke_component_hook::<T, S, AddHook> as _)
     }
     fn on_insert() -> Option<bevy_ecs::lifecycle::ComponentHook> {
-        <InsertHook as HookKind<T>>::HOOK.map(|_| invoke_component_hook::<T, InsertHook> as _)
+        (T::ON_INSERT.is_some() || T::RELATIONSHIP_ON_INSERT)
+            .then_some(invoke_component_hook::<T, S, InsertHook> as _)
     }
     fn on_discard() -> Option<bevy_ecs::lifecycle::ComponentHook> {
-        <DiscardHook as HookKind<T>>::HOOK.map(|_| invoke_component_hook::<T, DiscardHook> as _)
+        (T::ON_DISCARD.is_some() || T::RELATIONSHIP_ON_DISCARD)
+            .then_some(invoke_component_hook::<T, S, DiscardHook> as _)
     }
     fn on_remove() -> Option<bevy_ecs::lifecycle::ComponentHook> {
-        <RemoveHook as HookKind<T>>::HOOK.map(|_| invoke_component_hook::<T, RemoveHook> as _)
+        <RemoveHook as HookKind<T>>::HOOK.map(|_| invoke_component_hook::<T, S, RemoveHook> as _)
     }
     fn on_despawn() -> Option<bevy_ecs::lifecycle::ComponentHook> {
-        <DespawnHook as HookKind<T>>::HOOK.map(|_| invoke_component_hook::<T, DespawnHook> as _)
+        (T::ON_DESPAWN.is_some() || T::RELATIONSHIP_ON_DESPAWN)
+            .then_some(invoke_component_hook::<T, S, DespawnHook> as _)
     }
 
     fn register_required_components(
@@ -214,6 +240,53 @@ impl<T: ComponentType, S: Storage> bevy_ecs::component::Component for Component<
         registrator: &mut bevy_ecs::component::RequiredComponentsRegistrator<'_, '_>,
     ) {
         T::register_required_components::<S>(&mut RequiredComponentsBuilder::new(registrator));
+    }
+}
+
+impl<T, S> bevy_ecs::relationship::Relationship for Component<T, S>
+where
+    T: crate::Relationship,
+    T::Target: crate::RelationshipTarget<Source = T>,
+    S: Storage,
+{
+    type RelationshipTarget = Component<T::Target, S>;
+
+    const ALLOW_SELF_REFERENTIAL: bool = T::ALLOW_SELF_REFERENTIAL;
+
+    fn get(&self) -> bevy_ecs::entity::Entity {
+        self.0.target().backend()
+    }
+
+    fn from(entity: bevy_ecs::entity::Entity) -> Self {
+        Self::with_storage(T::from_target(crate::Entity::from_backend(entity)))
+    }
+
+    fn set_risky(&mut self, entity: bevy_ecs::entity::Entity) {
+        self.0.set_target(crate::Entity::from_backend(entity));
+    }
+}
+
+impl<T, S> bevy_ecs::relationship::RelationshipTarget for Component<T, S>
+where
+    T: crate::RelationshipTarget,
+    T::Source: crate::Relationship<Target = T>,
+    S: Storage,
+{
+    const LINKED_SPAWN: bool = T::LINKED_SPAWN;
+
+    type Relationship = Component<T::Source, S>;
+    type Collection = crate::RelationshipSources;
+
+    fn collection(&self) -> &Self::Collection {
+        self.0.sources()
+    }
+
+    fn collection_mut_risky(&mut self) -> &mut Self::Collection {
+        self.0.sources_mut()
+    }
+
+    fn from_collection_risky(collection: Self::Collection) -> Self {
+        Self::with_storage(T::from_sources(collection))
     }
 }
 
@@ -225,32 +298,49 @@ struct DespawnHook;
 
 trait HookKind<T: ComponentType> {
     const HOOK: Option<ComponentHook>;
+    const RELATIONSHIP_HOOK: bool;
+    const RELATIONSHIP_KIND: ComponentLifecycleKind;
 }
 impl<T: ComponentType> HookKind<T> for AddHook {
     const HOOK: Option<ComponentHook> = T::ON_ADD;
+    const RELATIONSHIP_HOOK: bool = false;
+    const RELATIONSHIP_KIND: ComponentLifecycleKind = ComponentLifecycleKind::Insert;
 }
 impl<T: ComponentType> HookKind<T> for InsertHook {
     const HOOK: Option<ComponentHook> = T::ON_INSERT;
+    const RELATIONSHIP_HOOK: bool = T::RELATIONSHIP_ON_INSERT;
+    const RELATIONSHIP_KIND: ComponentLifecycleKind = ComponentLifecycleKind::Insert;
 }
 impl<T: ComponentType> HookKind<T> for DiscardHook {
     const HOOK: Option<ComponentHook> = T::ON_DISCARD;
+    const RELATIONSHIP_HOOK: bool = T::RELATIONSHIP_ON_DISCARD;
+    const RELATIONSHIP_KIND: ComponentLifecycleKind = ComponentLifecycleKind::Discard;
 }
 impl<T: ComponentType> HookKind<T> for RemoveHook {
     const HOOK: Option<ComponentHook> = T::ON_REMOVE;
+    const RELATIONSHIP_HOOK: bool = false;
+    const RELATIONSHIP_KIND: ComponentLifecycleKind = ComponentLifecycleKind::Discard;
 }
 impl<T: ComponentType> HookKind<T> for DespawnHook {
     const HOOK: Option<ComponentHook> = T::ON_DESPAWN;
+    const RELATIONSHIP_HOOK: bool = T::RELATIONSHIP_ON_DESPAWN;
+    const RELATIONSHIP_KIND: ComponentLifecycleKind = ComponentLifecycleKind::Despawn;
 }
 
-fn invoke_component_hook<T: ComponentType, K: HookKind<T>>(
-    world: bevy_ecs::world::DeferredWorld<'_>,
+fn invoke_component_hook<T: ComponentType, S: Storage, K: HookKind<T>>(
+    mut world: bevy_ecs::world::DeferredWorld<'_>,
     context: bevy_ecs::lifecycle::HookContext,
 ) {
-    if let Some(hook) = K::HOOK {
-        hook(
-            crate::DeferredWorld::new(world),
-            crate::ComponentHookContext::new(crate::Entity::from_backend(context.entity)),
+    let wrapper_context = crate::ComponentHookContext::new(context);
+    if K::RELATIONSHIP_HOOK {
+        T::run_relationship_hook::<S>(
+            K::RELATIONSHIP_KIND,
+            crate::DeferredWorld::new(world.reborrow()),
+            wrapper_context,
         );
+    }
+    if let Some(hook) = K::HOOK {
+        hook(crate::DeferredWorld::new(world), wrapper_context);
     }
 }
 
