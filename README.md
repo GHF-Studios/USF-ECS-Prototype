@@ -8,7 +8,9 @@ This repository develops a USF-owned authoring surface over Bevy ECS/App
 
 - Components are ordinary Rust data explicitly marked with `#[derive(Component)]`.
   USF carriers choose table or sparse storage without making the payload itself
-  implement a backend trait. `#[component(on_add = path)]` and the matching
+  implement a backend trait. App worlds exclude the USF `Disabled` marker by
+  default, while queries can name it to inspect disabled entities.
+  `#[component(on_add = path)]` and the matching
   insert/discard/remove/despawn attributes register USF-facing lifecycle hooks.
 - `#[derive(Bundle)]` composes component payloads into a spawn/insert unit.
 - Typed `Query` and `QueryMut` support component tuples, mixed `Read<T>` /
@@ -23,7 +25,9 @@ This repository develops a USF-owned authoring surface over Bevy ECS/App
   thread.
 - `Commands` supports deferred entity/component/resource changes, typed
   messages and events, entity-scoped operations, batch spawning, and authored
-  custom commands. `WorldMut` has an immediate batch-spawn path as well.
+  custom commands. It also registers and queues typed system execution, and
+  entity command handles can clear components while preserving the entity.
+  `WorldMut` has an immediate batch-spawn path as well.
 - `WorldRef`/`WorldMut` and checked `EntityRef`/`EntityMut` provide immediate
   typed world access when a host or authored command already has exclusive
   world access. Entity mutation can insert either the default table component
@@ -47,6 +51,8 @@ This repository develops a USF-owned authoring surface over Bevy ECS/App
   USF labels and host methods, including system-set assignment and run
   conditions composed together. System tuples can be added with strict,
   deferred-command-ignoring, or weak chain ordering.
+- App and sub-app schedule inspection returns a USF-owned snapshot with system
+  count and initialized execution order, without exposing backend graph IDs.
 
 The example under `examples/content` exercises these surfaces without importing
 Bevy. It intentionally stays small so changes to the content-facing contract

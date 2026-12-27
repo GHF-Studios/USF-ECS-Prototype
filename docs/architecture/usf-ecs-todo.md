@@ -27,7 +27,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 
 ### Close the Bevy boundary
 
-- [ ] Remove public authoring requirements that force content to name or implement Bevy traits. The `SystemParam` marker still reflects the backend trait as a hidden supertrait; ordinary source need not name that trait.
+- [x] Remove ordinary authoring requirements that force content to name or implement Bevy traits. Authored system parameters use the USF derive; `SystemParam` retains a hidden backend supertrait in its Rust bound because the chosen scheduler requires it, but ordinary source neither names nor implements it manually.
 - [x] Add a USF-owned `#[derive(SystemParam)]` for custom composed parameters. It generates access/state/fetch delegation through the hidden backend path without a direct content dependency on `bevy_ecs`, and `#[system_param(builder)]` delegates custom builder state through its fields. `ParamBuilder::of` supports ordinary field initialization.
 - [x] Give `Local<T>` a USF-owned `LocalState` initialization contract. `Default` is automatic and custom initialization receives `WorldMut`.
 - [x] Match Bevy's `SystemInput` associated types and wrapping contract, with USF forms of `In`, `InRef`, `InMut`, `StaticSystemInput`, optional/tuple inputs, and a derive for single-field custom input wrappers.
@@ -36,7 +36,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [x] Derive named query views by composing supported USF query fields. `#[derive(QueryData)]` emits the read mapping, and `#[query_data(mutable)]` also emits mutable item mapping; content does not name backend traits.
 - [x] Keep backend-associated types off the ordinary `QueryData`/`MutableQueryData` marker traits. The derive and built-in shapes implement explicitly hidden bridge traits; advanced custom fetch/access semantics still require that bridge and its substrate types.
 - [ ] Audit every public trait, generic bound, associated type, derive expansion, and rustdoc signature for backend types. Keep necessary backend bridges private or explicitly hidden and prove content can use the mechanism without a Bevy path.
-- [ ] Keep the distinction explicit: Bevy is the chosen substrate; no promise of swapping engines is being made.
+- [x] Keep the distinction explicit: Bevy is the chosen substrate; no promise of swapping engines is being made. This is stated in the repository README and the surface boundary contract.
 
 ### Components, resources, and identity
 
