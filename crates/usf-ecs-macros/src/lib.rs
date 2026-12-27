@@ -530,6 +530,9 @@ pub fn derive_bundle(input: TokenStream) -> TokenStream {
             fn command_insert(self, commands: &mut ::usf_ecs::Commands<'_, '_>, entity: ::usf_ecs::Entity) {
                 commands.insert(entity, #bundle);
             }
+            fn command_try_insert_if_new(self, commands: &mut ::usf_ecs::Commands<'_, '_>, entity: ::usf_ecs::Entity) {
+                <#tuple_type as ::usf_ecs::Bundle>::command_try_insert_if_new(#bundle, commands, entity);
+            }
         }
     };
     expanded.into()
@@ -545,6 +548,32 @@ pub fn derive_system_set(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(ScheduleLabel)]
 pub fn derive_schedule_label(input: TokenStream) -> TokenStream {
     derive_label(input, "ScheduleLabel")
+}
+
+/// Defines a typed application/sub-application label using the USF namespace.
+#[proc_macro_derive(AppLabel)]
+pub fn derive_app_label(input: TokenStream) -> TokenStream {
+    let input = parse_macro_input!(input as DeriveInput);
+    if !matches!(input.data, syn::Data::Struct(ref data) if matches!(data.fields, syn::Fields::Unit))
+        || !input.generics.params.is_empty()
+    {
+        return syn::Error::new_spanned(
+            input,
+            "AppLabel can only be derived for a non-generic unit struct",
+        )
+        .to_compile_error()
+        .into();
+    }
+
+    let name = &input.ident;
+    quote! {
+        impl ::usf_app::AppLabel for #name {
+            fn app_label_key(&self) -> ::std::string::String {
+                ::std::format!("type:{}", ::core::any::type_name::<Self>())
+            }
+        }
+    }
+    .into()
 }
 
 /// Implements a custom system parameter using the USF-facing parameter fields.

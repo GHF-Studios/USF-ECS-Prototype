@@ -4,7 +4,14 @@ use core::{
     ops::{Deref, DerefMut},
 };
 
-/// A Rust data type that can be stored as a USF component.
+/// A Rust payload type that can be stored as a USF component.
+///
+/// The ECS identity is the carrier pair `Component<T, S>`: one payload type
+/// `T` stored with one strategy `S`. The same payload type may therefore be
+/// registered separately in table and sparse storage, but those are distinct
+/// component identities and query data must name the intended storage. The
+/// payload does not implement a Bevy component trait; the private carrier
+/// implements that backend contract and owns lifecycle registration.
 pub trait ComponentType: Send + Sync + 'static {
     const CLONE_BEHAVIOR: PayloadCloneBehavior = PayloadCloneBehavior::Default;
     const ON_ADD: Option<ComponentHook> = None;

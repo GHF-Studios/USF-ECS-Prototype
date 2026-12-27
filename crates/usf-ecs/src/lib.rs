@@ -38,8 +38,8 @@ pub use observer::ObserverId;
 pub use query::{
     Added, AnyOf, BatchingStrategy, Changed, Has, MutableQueryData, Or, Query,
     QueryCardinalityError, QueryCombinationsMut, QueryData, QueryEntityError, QueryFilter,
-    QueryManyMut, QueryParIter, QueryParIterMut, QueryParManyIter, QueryParManyUniqueIter,
-    QueryParManyUniqueIterMut, With, Without,
+    QueryLens, QueryManyMut, QueryParIter, QueryParIterMut, QueryParManyIter,
+    QueryParManyUniqueIter, QueryParManyUniqueIterMut, With, Without,
 };
 pub use query_builder::{QueryBuilder, QueryParamBuilder};
 pub use query_param::{Populated, Single};
@@ -69,6 +69,12 @@ pub use usf_ecs_macros::{
 /// public USF names and does not need to name these backend items.
 #[doc(hidden)]
 pub mod __private {
+    /// Access the backend world for USF app scheduling bridges.
+    pub fn backend_world_mut<'a, 'w>(
+        world: &'a mut crate::WorldMut<'w>,
+    ) -> &'a mut bevy_ecs::world::World {
+        world.inner
+    }
     pub use crate::query::{MutableQueryDataBackend, QueryDataBackend};
     pub use crate::relationship::{source_discard, source_insert, target_despawn, target_discard};
     // Narrow backend bridges required by derive expansion. Do not expose the
@@ -125,7 +131,7 @@ pub mod prelude {
         MessageId, MessageReader, MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut,
         ObserverId, Or, ParamBuilder, ParamSet, PayloadCloneBehavior, Populated, Query,
         QueryBuilder, QueryCardinalityError, QueryCombinationsMut, QueryData, QueryEntityError,
-        QueryFilter, QueryManyMut, QueryParIter, QueryParIterMut, QueryParManyIter,
+        QueryFilter, QueryLens, QueryManyMut, QueryParIter, QueryParIterMut, QueryParManyIter,
         QueryParManyUniqueIter, QueryParManyUniqueIterMut, QueryParamBuilder, QueryState,
         ReadOnlySystem, ReadOnlySystemParam, ReadQueryState, Ref, RegisteredSystemError,
         Relationship, RelationshipSources, RelationshipTarget, RemovedComponents, RemovedSystem,

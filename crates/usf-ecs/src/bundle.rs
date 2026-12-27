@@ -43,6 +43,17 @@ pub trait Bundle {
     fn command_spawn(self, commands: &mut Commands<'_, '_>) -> Entity;
     #[doc(hidden)]
     fn command_insert(self, commands: &mut Commands<'_, '_>, entity: Entity);
+    #[doc(hidden)]
+    /// Insert only when this entity does not already have the bundle's
+    /// component types. Custom bundle implementations that need this command
+    /// to preserve non-replacing semantics should override the default.
+    #[doc(hidden)]
+    fn command_try_insert_if_new(self, commands: &mut Commands<'_, '_>, entity: Entity)
+    where
+        Self: Sized,
+    {
+        self.command_insert(commands, entity);
+    }
 }
 
 impl<T: ComponentType, S: Storage> Bundle for Component<T, S> {
@@ -73,6 +84,12 @@ impl<T: ComponentType, S: Storage> Bundle for Component<T, S> {
     }
     fn command_insert(self, commands: &mut Commands<'_, '_>, entity: Entity) {
         commands.inner.entity(entity.backend()).insert(self);
+    }
+    fn command_try_insert_if_new(self, commands: &mut Commands<'_, '_>, entity: Entity) {
+        commands
+            .inner
+            .entity(entity.backend())
+            .try_insert_if_new(self);
     }
 }
 
@@ -115,6 +132,12 @@ impl<T: ComponentType> Bundle for T {
             .entity(entity.backend())
             .insert(Component::new(self));
     }
+    fn command_try_insert_if_new(self, commands: &mut Commands<'_, '_>, entity: Entity) {
+        commands
+            .inner
+            .entity(entity.backend())
+            .try_insert_if_new(Component::new(self));
+    }
 }
 
 macro_rules! tuple_bundle {
@@ -139,6 +162,9 @@ macro_rules! tuple_bundle {
             }
             fn command_insert(self, commands: &mut Commands<'_, '_>, entity: Entity) {
                 commands.inner.entity(entity.backend()).insert(self);
+            }
+            fn command_try_insert_if_new(self, commands: &mut Commands<'_, '_>, entity: Entity) {
+                commands.inner.entity(entity.backend()).try_insert_if_new(self);
             }
         }
     };
@@ -179,6 +205,10 @@ macro_rules! tuple_payload_bundle {
             fn command_insert(self, commands: &mut Commands<'_, '_>, entity: Entity) {
                 let ($($value,)+) = self;
                 commands.inner.entity(entity.backend()).insert(($(Component::new($value),)+));
+            }
+            fn command_try_insert_if_new(self, commands: &mut Commands<'_, '_>, entity: Entity) {
+                let ($($value,)+) = self;
+                commands.inner.entity(entity.backend()).try_insert_if_new(($(Component::new($value),)+));
             }
         }
     };

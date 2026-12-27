@@ -14,3 +14,4 @@ bevy_app = { version = "=0.20.1", default-features = false }
 usf-ecs = { path = "crates/usf-ecs", default-features = false }
 usf-app = { path = "crates/usf-app", default-features = false }
 usf-ecs-macros = { path = "crates/usf-ecs-macros" }
+variadics_please = "2.0.0"

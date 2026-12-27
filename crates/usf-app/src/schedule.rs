@@ -115,6 +115,24 @@ pub struct ScheduleInspection {
     pub conflicting_system_pairs: Option<usize>,
 }
 
+/// Opaque identity for a schedule accepted by [`App`](crate::App).
+///
+/// This lets the app surface bridge built-in and authored labels without
+/// making the backend's interned-label type part of a public signature.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct ScheduleIdentity(bevy_ecs::schedule::InternedScheduleLabel);
+
+impl ScheduleIdentity {
+    pub(crate) fn new(label: bevy_ecs::schedule::InternedScheduleLabel) -> Self {
+        Self(label)
+    }
+
+    pub(crate) fn backend(self) -> bevy_ecs::schedule::InternedScheduleLabel {
+        self.0
+    }
+}
+
 impl ScheduleInspection {
     pub(crate) fn from_backend(schedule: &bevy_ecs::schedule::Schedule) -> Self {
         let systems = schedule.systems().ok();
@@ -186,10 +204,76 @@ pub(crate) fn backend_build_settings(
     }
 }
 
-/// Built-in application schedules. These names represent distinct phases of
-/// one app update; use `FixedUpdate` for fixed-step simulation work.
+/// A custom schedule constructed from a USF label. Scheduling operations are
+/// available here and on `App`; the backend schedule stays private.
+pub struct Schedule {
+    pub(crate) inner: bevy_ecs::schedule::Schedule,
+}
+
+impl Schedule {
+    pub fn new<L: usf_ecs::ScheduleLabel>(label: L) -> Self {
+        Self {
+            inner: bevy_ecs::schedule::Schedule::new(usf_ecs::BackendScheduleLabel(label)),
+        }
+    }
+
+    /// Add systems and their fluent configuration to this schedule.
+    pub fn add_systems<M>(&mut self, systems: impl crate::IntoSystemConfigs<M>) -> &mut Self {
+        self.inner.add_systems(systems.into_usf_configs().inner);
+        self
+    }
+
+    /// Configure authored system-set labels in this schedule.
+    pub fn configure_sets(&mut self, sets: impl crate::IntoSystemSetConfigs) -> &mut Self {
+        self.inner.configure_sets(sets.into_usf_set_configs().inner);
+        self
+    }
+
+    /// Apply schedule validation and deferred synchronization settings.
+    pub fn set_build_settings(&mut self, settings: usf_ecs::ScheduleBuildSettings) -> &mut Self {
+        self.inner
+            .set_build_settings(crate::schedule::backend_build_settings(settings));
+        self
+    }
+
+    /// Choose how ready systems execute.
+    pub fn set_executor(
+        &mut self,
+        executor: ScheduleExecutor,
+    ) -> Result<&mut Self, ScheduleExecutorError> {
+        executor.validate()?;
+        executor.apply(&mut self.inner);
+        Ok(self)
+    }
+
+    /// Build this schedule against the supplied world if it has not already
+    /// been initialized. A schedule initialized here must later run against
+    /// that same world instance; create a fresh schedule for another world.
+    pub fn initialize(
+        &mut self,
+        world: &mut usf_ecs::WorldMut<'_>,
+    ) -> Result<(), ScheduleEditError> {
+        self.inner
+            .initialize(usf_ecs::__private::backend_world_mut(world))
+            .map(|_| ())
+            .map_err(|_| ScheduleEditError::ScheduleBuildFailed)
+    }
+
+    /// Run this schedule directly against the supplied world. If initialized
+    /// already, the supplied world must be the same world instance.
+    pub fn run(&mut self, world: &mut usf_ecs::WorldMut<'_>) {
+        self.inner.run(usf_ecs::__private::backend_world_mut(world));
+    }
+
+    pub(crate) fn into_backend(self) -> bevy_ecs::schedule::Schedule {
+        self.inner
+    }
+}
+
+/// Built-in application schedule phases. These names represent distinct
+/// phases of one app update; use `FixedUpdate` for fixed-step simulation work.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Schedule {
+pub enum BuiltInSchedule {
     PreStartup,
     Startup,
     PostStartup,
@@ -210,40 +294,40 @@ pub enum Schedule {
 // Match Bevy's convenient `add_systems(Update, ...)` value names while keeping
 // one USF-owned schedule identity and conversion point.
 #[allow(non_upper_case_globals)]
-pub const PreStartup: Schedule = Schedule::PreStartup;
+pub const PreStartup: BuiltInSchedule = BuiltInSchedule::PreStartup;
 #[allow(non_upper_case_globals)]
-pub const Startup: Schedule = Schedule::Startup;
+pub const Startup: BuiltInSchedule = BuiltInSchedule::Startup;
 #[allow(non_upper_case_globals)]
-pub const PostStartup: Schedule = Schedule::PostStartup;
+pub const PostStartup: BuiltInSchedule = BuiltInSchedule::PostStartup;
 #[allow(non_upper_case_globals)]
-pub const First: Schedule = Schedule::First;
+pub const First: BuiltInSchedule = BuiltInSchedule::First;
 #[allow(non_upper_case_globals)]
-pub const PreUpdate: Schedule = Schedule::PreUpdate;
+pub const PreUpdate: BuiltInSchedule = BuiltInSchedule::PreUpdate;
 #[allow(non_upper_case_globals)]
-pub const RunFixedMainLoop: Schedule = Schedule::RunFixedMainLoop;
+pub const RunFixedMainLoop: BuiltInSchedule = BuiltInSchedule::RunFixedMainLoop;
 #[allow(non_upper_case_globals)]
-pub const FixedFirst: Schedule = Schedule::FixedFirst;
+pub const FixedFirst: BuiltInSchedule = BuiltInSchedule::FixedFirst;
 #[allow(non_upper_case_globals)]
-pub const FixedPreUpdate: Schedule = Schedule::FixedPreUpdate;
+pub const FixedPreUpdate: BuiltInSchedule = BuiltInSchedule::FixedPreUpdate;
 #[allow(non_upper_case_globals)]
-pub const Update: Schedule = Schedule::Update;
+pub const Update: BuiltInSchedule = BuiltInSchedule::Update;
 #[allow(non_upper_case_globals)]
-pub const FixedUpdate: Schedule = Schedule::FixedUpdate;
+pub const FixedUpdate: BuiltInSchedule = BuiltInSchedule::FixedUpdate;
 #[allow(non_upper_case_globals)]
-pub const FixedPostUpdate: Schedule = Schedule::FixedPostUpdate;
+pub const FixedPostUpdate: BuiltInSchedule = BuiltInSchedule::FixedPostUpdate;
 #[allow(non_upper_case_globals)]
-pub const FixedLast: Schedule = Schedule::FixedLast;
+pub const FixedLast: BuiltInSchedule = BuiltInSchedule::FixedLast;
 #[allow(non_upper_case_globals)]
-pub const SpawnScene: Schedule = Schedule::SpawnScene;
+pub const SpawnScene: BuiltInSchedule = BuiltInSchedule::SpawnScene;
 #[allow(non_upper_case_globals)]
-pub const PostUpdate: Schedule = Schedule::PostUpdate;
+pub const PostUpdate: BuiltInSchedule = BuiltInSchedule::PostUpdate;
 #[allow(non_upper_case_globals)]
-pub const Last: Schedule = Schedule::Last;
+pub const Last: BuiltInSchedule = BuiltInSchedule::Last;
 
-impl Schedule {
-    pub(crate) fn backend_label(self) -> bevy_ecs::schedule::InternedScheduleLabel {
+impl BuiltInSchedule {
+    pub(crate) fn backend_label(self) -> ScheduleIdentity {
         use bevy_ecs::schedule::ScheduleLabel as _;
-        match self {
+        ScheduleIdentity::new(match self {
             Self::PreStartup => bevy_app::PreStartup.intern(),
             Self::Startup => bevy_app::Startup.intern(),
             Self::PostStartup => bevy_app::PostStartup.intern(),
@@ -259,6 +343,6 @@ impl Schedule {
             Self::SpawnScene => bevy_app::SpawnScene.intern(),
             Self::PostUpdate => bevy_app::PostUpdate.intern(),
             Self::Last => bevy_app::Last.intern(),
-        }
+        })
     }
 }

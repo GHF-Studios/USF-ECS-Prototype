@@ -16,7 +16,7 @@ debug = ["usf-ecs/debug"]
 serialize = ["usf-ecs/serialize"]
 detailed_trace = ["usf-ecs/detailed_trace"]
 track_location = ["usf-ecs/track_location"]
-debug_stepping = ["bevy_app/bevy_debug_stepping"]
+debug_stepping = ["bevy_app/bevy_debug_stepping", "bevy_ecs/bevy_debug_stepping"]
 critical-section = ["bevy_app/critical-section", "usf-ecs/critical-section"]
 error_panic_hook = ["bevy_app/error_panic_hook"]
 hotpatching = ["bevy_app/hotpatching", "usf-ecs/hotpatching"]
@@ -29,3 +29,5 @@ web = ["bevy_app/web"]
 bevy_app.workspace = true
 bevy_ecs.workspace = true
 usf-ecs = { workspace = true, default-features = false }
+variadics_please.workspace = true
+usf-ecs-macros = { path = "../usf-ecs-macros" }

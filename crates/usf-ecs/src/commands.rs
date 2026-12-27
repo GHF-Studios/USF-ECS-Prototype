@@ -41,11 +41,65 @@ impl<B: Bundle + Send + 'static> Command for InsertBatch<B> {
     }
 }
 
+struct TryInsert<B> {
+    entity: Entity,
+    bundle: B,
+}
+impl<B: Bundle + Send + 'static> Command for TryInsert<B> {
+    fn apply(self, world: &mut WorldMut<'_>) {
+        self.bundle.insert_into(world, self.entity);
+    }
+}
+
+struct TryRemove<T, S: Storage> {
+    entity: Entity,
+    marker: core::marker::PhantomData<(T, S)>,
+}
+impl<T: ComponentType, S: Storage> Command for TryRemove<T, S> {
+    fn apply(self, world: &mut WorldMut<'_>) {
+        world.remove::<T, S>(self.entity);
+    }
+}
+
 struct RemoveBatch<T, S: Storage>(Vec<Entity>, core::marker::PhantomData<(T, S)>);
 impl<T: ComponentType, S: Storage> Command for RemoveBatch<T, S> {
     fn apply(self, world: &mut WorldMut<'_>) {
         for entity in self.0 {
             world.remove::<T, S>(entity);
+        }
+    }
+}
+
+struct DespawnAll<F>(core::marker::PhantomData<F>);
+impl<F: crate::QueryFilter> Command for DespawnAll<F> {
+    fn apply(self, world: &mut WorldMut<'_>) {
+        world.despawn_all::<F>();
+    }
+}
+
+struct InitResource<T>(core::marker::PhantomData<T>);
+impl<T: Default + Send + Sync + 'static> Command for InitResource<T> {
+    fn apply(self, world: &mut WorldMut<'_>) {
+        world.init_resource::<T>();
+    }
+}
+
+struct InitResourceWith<T, F>(F, core::marker::PhantomData<T>);
+impl<T, F> Command for InitResourceWith<T, F>
+where
+    T: Send + Sync + 'static,
+    F: FnOnce(&mut WorldMut<'_>) -> T + Send + 'static,
+{
+    fn apply(self, world: &mut WorldMut<'_>) {
+        world.init_resource_with(self.0);
+    }
+}
+
+struct InsertResourceIfNeq<T>(T);
+impl<T: PartialEq + Send + Sync + 'static> Command for InsertResourceIfNeq<T> {
+    fn apply(self, world: &mut WorldMut<'_>) {
+        if world.get_resource::<T>() != Some(&self.0) {
+            world.insert_resource(self.0);
         }
     }
 }
@@ -91,6 +145,12 @@ impl<'w, 's> Commands<'w, 's> {
             entities.into_iter().collect(),
             core::marker::PhantomData,
         ));
+    }
+    /// Queue despawning entities that match a USF query filter. An empty
+    /// filter matches every entity in the underlying world, including app
+    /// internals; prefer an authored `With<T>` filter for content entities.
+    pub fn despawn_all<F: crate::QueryFilter>(&mut self) {
+        self.queue(DespawnAll::<F>(core::marker::PhantomData));
     }
     pub fn insert<B: Bundle>(&mut self, entity: Entity, bundle: B) {
         bundle.command_insert(self, entity);
@@ -195,6 +255,26 @@ impl<'w, 's> Commands<'w, 's> {
     pub fn insert_resource<T: Send + Sync + 'static>(&mut self, resource: T) {
         self.inner.insert_resource(Resource::new(resource));
     }
+    /// Initialize a resource at command-application time if it is still absent.
+    pub fn init_resource<T: Default + Send + Sync + 'static>(&mut self) {
+        self.queue(InitResource::<T>(core::marker::PhantomData));
+    }
+    /// Initialize a resource at command-application time if it is still absent.
+    /// The initializer receives USF world access at that time.
+    pub fn init_resource_with<T, F>(&mut self, initialize: F)
+    where
+        T: Send + Sync + 'static,
+        F: FnOnce(&mut WorldMut<'_>) -> T + Send + 'static,
+    {
+        self.queue(InitResourceWith::<T, F>(
+            initialize,
+            core::marker::PhantomData,
+        ));
+    }
+    /// Queue an insertion only if the resource differs when the command is applied.
+    pub fn insert_resource_if_neq<T: PartialEq + Send + Sync + 'static>(&mut self, resource: T) {
+        self.queue(InsertResourceIfNeq(resource));
+    }
     pub fn remove_resource<T: Send + Sync + 'static>(&mut self) {
         self.inner.remove_resource::<Resource<T>>();
     }
@@ -236,11 +316,61 @@ impl EntityCommands<'_, '_, '_> {
         bundle.command_insert(self.commands, self.entity);
         self
     }
+    /// Queue a bundle insertion that silently does nothing if the entity has
+    /// been despawned before this command is applied.
+    pub fn try_insert<B: Bundle + Send + 'static>(&mut self, bundle: B) -> &mut Self {
+        self.commands.queue(TryInsert {
+            entity: self.entity,
+            bundle,
+        });
+        self
+    }
+    /// Queue an insertion only when `condition` is true. The condition is
+    /// evaluated now; the entity lookup and insertion remain deferred.
+    pub fn try_insert_if<B: Bundle + Send + 'static>(
+        &mut self,
+        bundle: B,
+        condition: impl FnOnce() -> bool,
+    ) -> &mut Self {
+        if condition() {
+            self.try_insert(bundle)
+        } else {
+            self
+        }
+    }
+    /// Queue a bundle insertion without replacing components already present
+    /// on the entity. Missing entities are ignored when the command is applied.
+    pub fn try_insert_if_new<B: Bundle>(&mut self, bundle: B) -> &mut Self {
+        bundle.command_try_insert_if_new(self.commands, self.entity);
+        self
+    }
+    /// Queue a non-replacing insertion when `condition` is true. The
+    /// condition is evaluated now; insertion remains deferred.
+    pub fn try_insert_if_new_and<B: Bundle>(
+        &mut self,
+        bundle: B,
+        condition: impl FnOnce() -> bool,
+    ) -> &mut Self {
+        if condition() {
+            self.try_insert_if_new(bundle)
+        } else {
+            self
+        }
+    }
     pub fn remove<T: ComponentType, S: Storage>(&mut self) -> &mut Self {
         self.commands
             .inner
             .entity(self.entity.backend())
             .remove::<Component<T, S>>();
+        self
+    }
+    /// Queue removal that silently does nothing if the entity has been
+    /// despawned before this command is applied.
+    pub fn try_remove<T: ComponentType, S: Storage>(&mut self) -> &mut Self {
+        self.commands.queue(TryRemove::<T, S> {
+            entity: self.entity,
+            marker: core::marker::PhantomData,
+        });
         self
     }
     /// Queue removal of every component while keeping the entity alive.

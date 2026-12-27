@@ -23,6 +23,15 @@ impl<D: QueryData<S>, S: crate::Storage, F: QueryFilter> ReadQueryState<D, S, F>
         }
     }
 
+    /// Attempt to create query state using only an existing world registry.
+    /// This returns `None` when the query's component types are not registered.
+    pub fn try_new(world: &WorldRef<'_>) -> Option<Self> {
+        Some(Self {
+            inner: world.inner.try_query_filtered::<D::Backend, F::Backend>()?,
+            marker: PhantomData,
+        })
+    }
+
     pub fn iter<'w, 's>(
         &'s mut self,
         world: &'w WorldRef<'_>,
@@ -63,6 +72,21 @@ impl<D: QueryData<S>, S: crate::Storage, F: QueryFilter> ReadQueryState<D, S, F>
         let mut items: Vec<_> = self.iter(world).collect();
         items.sort_by_key(|item| key(item));
         items.into_iter()
+    }
+
+    /// Iterate over every unique combination of `K` matching entities.
+    /// Combinations are not returned in a stable order. `K` must be greater
+    /// than zero; zero-sized combinations are rejected by the ECS backend.
+    pub fn iter_combinations<'w, 's, const K: usize>(
+        &'s mut self,
+        world: &'w WorldRef<'_>,
+    ) -> impl Iterator<Item = [D::Item<'w>; K]> + 's
+    where
+        'w: 's,
+    {
+        self.inner
+            .iter_combinations::<K>(world.inner)
+            .map(|items| items.map(D::map_read))
     }
 
     /// Iterate without refreshing the cached archetypes. Call
@@ -216,6 +240,57 @@ impl<D: MutableQueryData<S>, S: crate::Storage, F: QueryFilter> QueryState<D, S,
         'w: 's,
     {
         self.inner.iter_mut(world.inner).map(D::map_mut)
+    }
+
+    /// Iterate over this query's values without mutating the world.
+    pub fn iter<'w, 's>(
+        &'s mut self,
+        world: &'w WorldRef<'_>,
+    ) -> impl Iterator<Item = D::Item<'w>> + 's
+    where
+        'w: 's,
+    {
+        self.inner.iter(world.inner).map(D::map_read)
+    }
+
+    /// Fetch one matching entity through a read-only world view.
+    pub fn get<'w>(
+        &mut self,
+        world: &'w WorldRef<'_>,
+        entity: Entity,
+    ) -> Result<D::Item<'w>, QueryEntityError> {
+        self.inner
+            .get(world.inner, entity.backend())
+            .map(D::map_read)
+            .map_err(QueryEntityError::from_backend)
+    }
+
+    /// Iterate over all unique combinations without mutating the world.
+    pub fn iter_combinations<'w, 's, const K: usize>(
+        &'s mut self,
+        world: &'w WorldRef<'_>,
+    ) -> impl Iterator<Item = [D::Item<'w>; K]> + 's
+    where
+        'w: 's,
+    {
+        self.inner
+            .iter_combinations::<K>(world.inner)
+            .map(|items| items.map(D::map_read))
+    }
+
+    /// Iterate over every unique mutable combination of `K` matching
+    /// entities. Each yielded combination contains distinct entities.
+    pub fn iter_combinations_mut<'w, 's, const K: usize>(
+        &'s mut self,
+        world: &'w mut WorldMut<'_>,
+    ) -> crate::QueryCombinationsMut<'w, 's, D, S, F, K>
+    where
+        'w: 's,
+    {
+        crate::QueryCombinationsMut {
+            inner: self.inner.iter_combinations_mut::<K>(world.inner),
+            marker: PhantomData,
+        }
     }
 
     pub fn get_mut<'w, 's>(

@@ -28,6 +28,12 @@ struct OptionalReport;
 #[derive(Default)]
 struct PendingReport(bool);
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, ScheduleLabel)]
+struct Inspection;
+
+#[derive(AppLabel)]
+struct RenderApp;
+
 impl FromWorld for PendingReport {
     fn from_world(_: &mut WorldMut<'_>) -> Self {
         Self::default()
@@ -83,16 +89,16 @@ fn advance(mut bodies: Query<(&'static mut Position, &'static Velocity)>, mut ti
 }
 
 fn report(
-    bodies: Query<&'static Position>,
+    mut bodies: Query<(&'static Position, &'static Velocity)>,
     tick: Res<Tick>,
     optional_report: Option<Res<OptionalReport>>,
     run: SystemChangeTick,
     _name: SystemName,
 ) {
-    let positions: Vec<_> = bodies
-        .iter_sorted_by(|left, right| left.0.total_cmp(&right.0))
-        .map(|position| position.0)
-        .collect();
+    let positions = {
+        let lens = bodies.transmute_lens::<&'static Position>();
+        collect_positions(&lens)
+    };
     println!(
         "at {:?} (previous {:?}): tick {} positions {positions:?}",
         run.this_run(),
@@ -102,6 +108,13 @@ fn report(
     if optional_report.is_some() {
         println!("optional report is enabled");
     }
+}
+
+fn collect_positions(lens: &QueryLens<&'static Position>) -> Vec<f64> {
+    lens.query_inner()
+        .iter_sorted_by(|left, right| left.0.total_cmp(&right.0))
+        .map(|position| position.0)
+        .collect()
 }
 
 // `If` preserves Bevy's skipped-system behavior using only USF imports.
@@ -201,17 +214,42 @@ fn verify_relationship_lifecycle() {
     );
 }
 
+fn initialize_tick(app: &mut App) {
+    app.init_resource::<Tick>();
+}
+
+plugin_group! {
+    struct ExamplePlugins {
+        :TaskPoolPlugin,
+    }
+}
+
 fn main() {
     verify_relationship_lifecycle();
     let mut app = App::new();
-    app.add_plugin(TaskPoolPlugin::default());
-    app.insert_resource(Tick::default())
+    app.insert_sub_app(RenderApp, SubApp::new())
+        .insert_sub_app("tools", SubApp::new());
+    println!(
+        "typed render sub-app registered: {}",
+        app.sub_app_world(RenderApp).is_some()
+    );
+    let mut inspection = Schedule::new(Inspection);
+    inspection
+        .set_build_settings(usf_ecs::ScheduleBuildSettings::default())
+        .add_systems(report);
+    app.add_plugins((ExamplePlugins, initialize_tick))
+        .add_schedule(inspection)
+        .init_resource::<Stepping>()
         .add_systems(Startup, spawn_bodies)
         .add_systems(FixedUpdate, advance.in_set(MotionSet))
         .add_systems(Update, report)
         .add_systems(Update, report_when_configured)
         .add_systems(Update, request_report)
         .add_systems(Last, exclusive_system(report_world_entity_count));
+    app.world_mut()
+        .resource_mut::<Stepping>()
+        .add_schedule(FixedUpdate)
+        .always_run(FixedUpdate, report);
 
     let parent = app.world_mut().spawn_empty().id();
     let child = app.world_mut().spawn_empty().id();
@@ -230,6 +268,16 @@ fn main() {
         app.run_schedule(FixedUpdate);
         app.run_schedule(Update);
     }
+    app.run_schedule(Inspection);
+
+    let mut positions = app.world_mut().query::<&Position>();
+    println!(
+        "manual query positions: {:?}",
+        positions
+            .iter(&app.world())
+            .map(|position| position.0)
+            .collect::<Vec<_>>()
+    );
 
     if let Some(schedule) = app.inspect_schedule(FixedUpdate) {
         println!("FixedUpdate inspection: {schedule:?}");

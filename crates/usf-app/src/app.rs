@@ -3,8 +3,8 @@ use usf_ecs::{BackendWorldExt, Message};
 
 use crate::sub_app::NamedSubApp;
 use crate::{
-    AppExit, ErrorPolicy, IntoSystemSetConfigs, Plugin, PluginGroup, Schedule, ScheduleExecutor,
-    ScheduleExecutorError, ScheduleTarget, SubApp, SystemFunction,
+    AppExit, AppLabel, BuiltInSchedule, ErrorPolicy, IntoSystemSetConfigs, Plugin, Schedule,
+    ScheduleExecutor, ScheduleExecutorError, ScheduleTarget, SubApp, SystemFunction,
 };
 
 /// Observable lifecycle state for the USF-authored plugin set.
@@ -35,10 +35,11 @@ pub struct App {
 impl App {
     pub(crate) fn add_backend_systems<M>(
         &mut self,
-        schedule: Schedule,
+        schedule: BuiltInSchedule,
         systems: impl bevy_ecs::schedule::IntoScheduleConfigs<bevy_ecs::system::ScheduleSystem, M>,
     ) {
-        self.inner.add_systems(schedule.backend_label(), systems);
+        self.inner
+            .add_systems(schedule.backend_label().backend(), systems);
     }
 
     /// Create an app with the standard main schedule and lifecycle resources.
@@ -49,6 +50,12 @@ impl App {
     /// Create an app with an empty world and no default schedules.
     pub fn empty() -> Self {
         Self::from_backend(bevy_app::App::empty())
+    }
+
+    /// Add or replace a custom schedule constructed from an authored label.
+    pub fn add_schedule(&mut self, schedule: Schedule) -> &mut Self {
+        self.inner.add_schedule(schedule.into_backend());
+        self
     }
 
     fn from_backend(mut inner: bevy_app::App) -> Self {
@@ -85,8 +92,8 @@ impl App {
         self
     }
 
-    pub fn add_plugins<G: PluginGroup>(&mut self, group: G) -> &mut Self {
-        group.build().finish(self);
+    pub fn add_plugins<M>(&mut self, plugins: impl crate::Plugins<M>) -> &mut Self {
+        crate::plugin::private::Plugins::add_to_app(plugins, self);
         self
     }
 
@@ -415,21 +422,21 @@ impl App {
         self.inner.world_mut().write_message(exit);
     }
 
-    /// Attach a separately scheduled world under a stable app-local name.
-    pub fn insert_sub_app(&mut self, name: impl Into<String>, sub_app: SubApp) -> &mut Self {
+    /// Attach a separately scheduled world under a typed or string label.
+    pub fn insert_sub_app(&mut self, label: impl AppLabel, sub_app: SubApp) -> &mut Self {
         self.inner
-            .insert_sub_app(NamedSubApp::new(name), sub_app.inner);
+            .insert_sub_app(NamedSubApp::new(label.app_label_key()), sub_app.inner);
         self
     }
 
-    pub fn remove_sub_app(&mut self, name: &str) -> Option<SubApp> {
+    pub fn remove_sub_app(&mut self, label: impl AppLabel) -> Option<SubApp> {
         self.inner
-            .remove_sub_app(NamedSubApp::new(name))
+            .remove_sub_app(NamedSubApp::new(label.app_label_key()))
             .map(|inner| SubApp { inner })
     }
 
-    pub fn update_sub_app(&mut self, name: &str) -> bool {
-        let label = NamedSubApp::new(name);
+    pub fn update_sub_app(&mut self, label: impl AppLabel) -> bool {
+        let label = NamedSubApp::new(label.app_label_key());
         if self.inner.get_sub_app(label.clone()).is_none() {
             return false;
         }
@@ -437,15 +444,15 @@ impl App {
         true
     }
 
-    pub fn sub_app_world(&self, name: &str) -> Option<usf_ecs::WorldRef<'_>> {
+    pub fn sub_app_world(&self, label: impl AppLabel) -> Option<usf_ecs::WorldRef<'_>> {
         self.inner
-            .get_sub_app(NamedSubApp::new(name))
+            .get_sub_app(NamedSubApp::new(label.app_label_key()))
             .map(|sub_app| sub_app.world().usf_view())
     }
 
-    pub fn sub_app_world_mut(&mut self, name: &str) -> Option<usf_ecs::WorldMut<'_>> {
+    pub fn sub_app_world_mut(&mut self, label: impl AppLabel) -> Option<usf_ecs::WorldMut<'_>> {
         self.inner
-            .get_sub_app_mut(NamedSubApp::new(name))
+            .get_sub_app_mut(NamedSubApp::new(label.app_label_key()))
             .map(|sub_app| sub_app.world_mut().usf_view_mut())
     }
 

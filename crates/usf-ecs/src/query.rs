@@ -730,6 +730,34 @@ impl<'w, 's, D: QueryData<S>, F: QueryFilter, S: Storage> Query<'w, 's, D, F, S>
         QueryBuilder { inner: builder }
     }
 
+    /// Create a restricted query view that may use only access already
+    /// declared by this query. The resulting lens can be passed to helpers
+    /// without giving them the caller's full query authority.
+    pub fn transmute_lens<NewD>(&mut self) -> QueryLens<'_, NewD, S, ()>
+    where
+        NewD: QueryData<S>,
+        NewD::Backend: bevy_ecs::query::SingleEntityQueryData,
+    {
+        self.transmute_lens_filtered::<NewD, ()>()
+    }
+
+    /// Create a restricted query view while retaining or narrowing the
+    /// query's filters. Both its data access and filter access must fit inside
+    /// the access already declared by this query.
+    pub fn transmute_lens_filtered<NewD, NewF>(&mut self) -> QueryLens<'_, NewD, S, NewF>
+    where
+        NewD: QueryData<S>,
+        NewD::Backend: bevy_ecs::query::SingleEntityQueryData,
+        NewF: QueryFilter,
+    {
+        QueryLens {
+            inner: self
+                .inner
+                .transmute_lens_filtered::<NewD::Backend, NewF::Backend>(),
+            marker: PhantomData,
+        }
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = D::Item<'_>> + '_ {
         self.inner.iter().map(D::map_read)
     }
@@ -874,6 +902,47 @@ impl<'w, 's, D: QueryData<S>, F: QueryFilter, S: Storage> Query<'w, 's, D, F, S>
     }
 }
 
+/// A borrowed, restricted view of a query's declared component access.
+///
+/// A lens cannot add access that the original query did not declare. Mutable
+/// access is reborrowed through [`query`](Self::query); read-only lenses also
+/// support [`query_inner`](Self::query_inner) for a longer-lived shared view.
+pub struct QueryLens<'w, D, S: Storage = TableStorage, F: QueryFilter = ()>
+where
+    D: QueryData<S>,
+    D::Backend: bevy_ecs::query::SingleEntityQueryData,
+{
+    inner: bevy_ecs::system::QueryLens<'w, D::Backend, F::Backend>,
+    marker: PhantomData<(D, S, F)>,
+}
+
+impl<'w, D, S: Storage, F: QueryFilter> QueryLens<'w, D, S, F>
+where
+    D: QueryData<S>,
+    D::Backend: bevy_ecs::query::SingleEntityQueryData,
+{
+    /// Reborrow the lens as a query for the duration of this borrow.
+    pub fn query(&mut self) -> Query<'_, '_, D, F, S> {
+        Query {
+            inner: self.inner.query(),
+        }
+    }
+}
+
+impl<'w, D, S: Storage, F: QueryFilter> QueryLens<'w, D, S, F>
+where
+    D: QueryData<S>,
+    D::Backend: bevy_ecs::query::ReadOnlyQueryData + bevy_ecs::query::SingleEntityQueryData,
+{
+    /// Reborrow a read-only lens while retaining the world's original
+    /// lifetime. This is safe because the query cannot mutate world data.
+    pub fn query_inner(&self) -> Query<'w, '_, D, F, S> {
+        Query {
+            inner: self.inner.query_inner(),
+        }
+    }
+}
+
 impl<'w, 's, D: MutableQueryData<S>, F: QueryFilter, S: Storage> Query<'w, 's, D, F, S> {
     pub fn iter_mut(&mut self) -> impl Iterator<Item = D::MutItem<'_>> + '_ {
         self.inner.iter_mut().map(D::map_mut)
@@ -978,14 +1047,14 @@ pub struct QueryCombinationsMut<'q, 's, D, S: Storage, F: QueryFilter, const K: 
 where
     D: MutableQueryData<S>,
 {
-    inner: bevy_ecs::query::QueryCombinationIter<
+    pub(crate) inner: bevy_ecs::query::QueryCombinationIter<
         'q,
         's,
         <D as QueryDataBackend<S>>::Backend,
         <F as QueryFilter>::Backend,
         K,
     >,
-    marker: PhantomData<(D, S, F)>,
+    pub(crate) marker: PhantomData<(D, S, F)>,
 }
 impl<D, S: Storage, F: QueryFilter, const K: usize> QueryCombinationsMut<'_, '_, D, S, F, K>
 where

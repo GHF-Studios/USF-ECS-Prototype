@@ -1,6 +1,7 @@
 use crate::{
     BackendCommandsExt, Bundle, Commands, Component, ComponentMut, ComponentRef, ComponentType,
-    Entity, EntityEvent, Event, Resource, Storage, System, TableStorage, WorldLocalResourceMut,
+    Entity, EntityEvent, Event, MutableQueryData, QueryData, QueryFilter, QueryState,
+    ReadQueryState, Resource, Storage, System, TableStorage, WorldLocalResourceMut,
     WorldResourceMut, WorldResourceRef,
 };
 
@@ -96,6 +97,22 @@ impl<'w> WorldRef<'w> {
     fn new(inner: &'w bevy_ecs::world::World) -> Self {
         Self { inner }
     }
+
+    /// Attempt to create persistent read-only query state without registering
+    /// missing component types. Returns `None` when the world lacks a required
+    /// query registration.
+    pub fn try_query<D: QueryData<TableStorage>>(&self) -> Option<ReadQueryState<D>> {
+        ReadQueryState::try_new(self)
+    }
+
+    /// Filtered form of [`try_query`](Self::try_query).
+    pub fn try_query_filtered<D, F>(&self) -> Option<ReadQueryState<D, TableStorage, F>>
+    where
+        D: QueryData<TableStorage>,
+        F: QueryFilter,
+    {
+        ReadQueryState::try_new(self)
+    }
     pub fn entity_count(&self) -> u32 {
         self.inner.entity_count()
     }
@@ -186,6 +203,40 @@ impl<'w> WorldMut<'w> {
     /// Borrow the current world through its read-only view.
     pub fn as_ref(&self) -> WorldRef<'_> {
         WorldRef::new(self.inner)
+    }
+
+    /// Create persistent query state for manual world access. The query may
+    /// fetch mutable values later through `QueryState::iter_mut` or read-only
+    /// values through `QueryState::iter`.
+    pub fn query<D: MutableQueryData<TableStorage>>(&mut self) -> QueryState<D> {
+        QueryState::new(self)
+    }
+
+    /// Filtered form of [`query`](Self::query).
+    pub fn query_filtered<D, F>(&mut self) -> QueryState<D, TableStorage, F>
+    where
+        D: MutableQueryData<TableStorage>,
+        F: QueryFilter,
+    {
+        QueryState::new(self)
+    }
+
+    /// Create a query state for a non-default component storage policy.
+    pub fn query_with_storage<D, S: Storage>(&mut self) -> QueryState<D, S>
+    where
+        D: MutableQueryData<S>,
+    {
+        QueryState::new(self)
+    }
+
+    /// Storage-explicit filtered form of [`query_with_storage`](Self::query_with_storage).
+    pub fn query_filtered_with_storage<D, S, F>(&mut self) -> QueryState<D, S, F>
+    where
+        S: Storage,
+        D: MutableQueryData<S>,
+        F: QueryFilter,
+    {
+        QueryState::new(self)
     }
     /// Run periodic change-detection maintenance when due and return its
     /// world-issued token for manually managed systems.

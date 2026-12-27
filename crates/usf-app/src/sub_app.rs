@@ -7,6 +7,30 @@ use usf_ecs::{
     WorldRef,
 };
 
+/// Stable identity used to look up a sub-application. Derive this for a
+/// unit struct to get a type-scoped label, or pass a string label directly.
+pub trait AppLabel {
+    fn app_label_key(&self) -> String;
+}
+
+impl AppLabel for String {
+    fn app_label_key(&self) -> String {
+        format!("string:{self}")
+    }
+}
+
+impl AppLabel for &str {
+    fn app_label_key(&self) -> String {
+        format!("string:{self}")
+    }
+}
+
+impl AppLabel for &String {
+    fn app_label_key(&self) -> String {
+        format!("string:{self}")
+    }
+}
+
 /// A separately scheduled world attached to a parent [`crate::App`].
 pub struct SubApp {
     pub(crate) inner: bevy_app::SubApp,
@@ -27,6 +51,12 @@ impl SubApp {
     }
     pub fn world_mut(&mut self) -> WorldMut<'_> {
         self.inner.world_mut().usf_view_mut()
+    }
+
+    /// Add or replace a custom schedule constructed from an authored label.
+    pub fn add_schedule(&mut self, schedule: crate::Schedule) -> &mut Self {
+        self.inner.add_schedule(schedule.into_backend());
+        self
     }
 
     pub fn insert_resource<T: Send + Sync + 'static>(&mut self, resource: T) -> &mut Self {

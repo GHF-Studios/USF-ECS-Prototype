@@ -1,6 +1,6 @@
 use crate::{
-    App, Schedule, ScheduleCleanupPolicy, ScheduleEditError, ScheduleExecutor,
-    ScheduleExecutorError, ScheduleInspection,
+    App, BuiltInSchedule, ScheduleCleanupPolicy, ScheduleEditError, ScheduleExecutor,
+    ScheduleExecutorError, ScheduleIdentity, ScheduleInspection,
 };
 use usf_ecs::{BackendScheduleLabel, BackendSystemSet, SystemSet};
 
@@ -8,7 +8,7 @@ use usf_ecs::{BackendScheduleLabel, BackendSystemSet, SystemSet};
 /// Backend scheduling conversion stays in this module.
 pub trait SystemFunction<Marker> {
     #[doc(hidden)]
-    fn register(self, app: &mut App, schedule: Schedule);
+    fn register(self, app: &mut App, schedule: BuiltInSchedule);
     #[doc(hidden)]
     fn register_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L);
     #[doc(hidden)]
@@ -18,7 +18,7 @@ pub trait SystemFunction<Marker> {
         schedule: L,
     );
     #[doc(hidden)]
-    fn register_sub_app_schedule(self, app: &mut crate::SubApp, schedule: Schedule);
+    fn register_sub_app_schedule(self, app: &mut crate::SubApp, schedule: BuiltInSchedule);
 }
 
 /// A whole-world system authored against [`usf_ecs::WorldMut`] rather than a
@@ -58,7 +58,7 @@ impl<F> SystemFunction<ExclusiveSystemMarker> for ExclusiveSystem<F>
 where
     F: for<'w> FnMut(&mut usf_ecs::WorldMut<'w>) + Send + Sync + 'static,
 {
-    fn register(self, app: &mut App, schedule: Schedule) {
+    fn register(self, app: &mut App, schedule: BuiltInSchedule) {
         self.into_usf_configs().register(app, schedule);
     }
 
@@ -75,7 +75,7 @@ where
             .register_sub_app_label(app, schedule);
     }
 
-    fn register_sub_app_schedule(self, app: &mut crate::SubApp, schedule: Schedule) {
+    fn register_sub_app_schedule(self, app: &mut crate::SubApp, schedule: BuiltInSchedule) {
         self.into_usf_configs()
             .register_sub_app_schedule(app, schedule);
     }
@@ -84,6 +84,8 @@ where
 /// A built-in or authored schedule accepted by one `add_systems` method.
 #[doc(hidden)]
 pub trait ScheduleTarget: Sized {
+    #[doc(hidden)]
+    fn backend_label(self) -> ScheduleIdentity;
     fn add_to_app<Marker, F: SystemFunction<Marker>>(self, app: &mut App, systems: F);
     fn add_to_sub_app<Marker, F: SystemFunction<Marker>>(self, app: &mut crate::SubApp, systems: F);
     fn configure_app(self, app: &mut App, sets: SystemSetConfigs);
@@ -126,7 +128,11 @@ pub trait ScheduleTarget: Sized {
     fn inspect_sub_app(self, app: &crate::SubApp) -> Option<ScheduleInspection>;
 }
 
-impl ScheduleTarget for Schedule {
+impl ScheduleTarget for BuiltInSchedule {
+    fn backend_label(self) -> ScheduleIdentity {
+        BuiltInSchedule::backend_label(self)
+    }
+
     fn add_to_app<Marker, F: SystemFunction<Marker>>(self, app: &mut App, systems: F) {
         systems.register(app, self);
     }
@@ -140,16 +146,18 @@ impl ScheduleTarget for Schedule {
     }
 
     fn configure_app(self, app: &mut App, sets: SystemSetConfigs) {
-        app.inner.configure_sets(self.backend_label(), sets.inner);
+        app.inner
+            .configure_sets(self.backend_label().backend(), sets.inner);
     }
 
     fn configure_sub_app(self, app: &mut crate::SubApp, sets: SystemSetConfigs) {
-        app.inner.configure_sets(self.backend_label(), sets.inner);
+        app.inner
+            .configure_sets(self.backend_label().backend(), sets.inner);
     }
 
     fn ignore_ambiguity_in_app<A: SystemSet, B: SystemSet>(self, app: &mut App, a: A, b: B) {
         app.inner.ignore_ambiguity(
-            self.backend_label(),
+            self.backend_label().backend(),
             BackendSystemSet(a),
             BackendSystemSet(b),
         );
@@ -162,7 +170,7 @@ impl ScheduleTarget for Schedule {
         b: B,
     ) {
         app.inner.ignore_ambiguity(
-            self.backend_label(),
+            self.backend_label().backend(),
             BackendSystemSet(a),
             BackendSystemSet(b),
         );
@@ -176,7 +184,7 @@ impl ScheduleTarget for Schedule {
     ) -> Result<usize, ScheduleEditError> {
         app.inner
             .remove_systems_in_set(
-                self.backend_label(),
+                self.backend_label().backend(),
                 BackendSystemSet(set),
                 policy.backend(),
             )
@@ -191,7 +199,7 @@ impl ScheduleTarget for Schedule {
     ) -> Result<usize, ScheduleEditError> {
         app.inner
             .remove_systems_in_set(
-                self.backend_label(),
+                self.backend_label().backend(),
                 BackendSystemSet(set),
                 policy.backend(),
             )
@@ -199,15 +207,19 @@ impl ScheduleTarget for Schedule {
     }
 
     fn init_app(self, app: &mut App) {
-        app.inner.init_schedule(self.backend_label());
+        app.inner.init_schedule(self.backend_label().backend());
     }
 
     fn run_app(self, app: &mut App) {
-        app.inner.world_mut().run_schedule(self.backend_label());
+        app.inner
+            .world_mut()
+            .run_schedule(self.backend_label().backend());
     }
 
     fn run_sub_app(self, app: &mut crate::SubApp) {
-        app.inner.world_mut().run_schedule(self.backend_label());
+        app.inner
+            .world_mut()
+            .run_schedule(self.backend_label().backend());
     }
 
     fn set_executor_app(
@@ -215,12 +227,18 @@ impl ScheduleTarget for Schedule {
         app: &mut App,
         executor: ScheduleExecutor,
     ) -> Result<(), ScheduleExecutorError> {
-        if app.inner.get_schedule(self.backend_label()).is_none() {
+        if app
+            .inner
+            .get_schedule(self.backend_label().backend())
+            .is_none()
+        {
             return Err(ScheduleExecutorError::ScheduleNotFound);
         }
         executor.validate()?;
         app.inner
-            .edit_schedule(self.backend_label(), |schedule| executor.apply(schedule));
+            .edit_schedule(self.backend_label().backend(), |schedule| {
+                executor.apply(schedule)
+            });
         Ok(())
     }
 
@@ -229,29 +247,40 @@ impl ScheduleTarget for Schedule {
         app: &mut crate::SubApp,
         executor: ScheduleExecutor,
     ) -> Result<(), ScheduleExecutorError> {
-        if app.inner.get_schedule(self.backend_label()).is_none() {
+        if app
+            .inner
+            .get_schedule(self.backend_label().backend())
+            .is_none()
+        {
             return Err(ScheduleExecutorError::ScheduleNotFound);
         }
         executor.validate()?;
         app.inner
-            .edit_schedule(self.backend_label(), |schedule| executor.apply(schedule));
+            .edit_schedule(self.backend_label().backend(), |schedule| {
+                executor.apply(schedule)
+            });
         Ok(())
     }
 
     fn inspect_app(self, app: &App) -> Option<ScheduleInspection> {
         app.inner
-            .get_schedule(self.backend_label())
+            .get_schedule(self.backend_label().backend())
             .map(ScheduleInspection::from_backend)
     }
 
     fn inspect_sub_app(self, app: &crate::SubApp) -> Option<ScheduleInspection> {
         app.inner
-            .get_schedule(self.backend_label())
+            .get_schedule(self.backend_label().backend())
             .map(ScheduleInspection::from_backend)
     }
 }
 
 impl<L: usf_ecs::ScheduleLabel> ScheduleTarget for L {
+    fn backend_label(self) -> ScheduleIdentity {
+        use bevy_ecs::schedule::ScheduleLabel as _;
+        ScheduleIdentity::new(BackendScheduleLabel(self).intern())
+    }
+
     fn add_to_app<Marker, F: SystemFunction<Marker>>(self, app: &mut App, systems: F) {
         systems.register_label(app, self);
     }
@@ -397,13 +426,13 @@ impl<L: usf_ecs::ScheduleLabel> ScheduleTarget for L {
 /// A system or group of systems with fluent USF scheduling configuration.
 #[must_use]
 pub struct SystemConfigs {
-    inner: bevy_ecs::schedule::ScheduleConfigs<bevy_ecs::system::ScheduleSystem>,
+    pub(crate) inner: bevy_ecs::schedule::ScheduleConfigs<bevy_ecs::system::ScheduleSystem>,
 }
 
 /// A system-set configuration ready to register in a schedule.
 #[must_use]
 pub struct SystemSetConfigs {
-    inner: bevy_ecs::schedule::ScheduleConfigs<bevy_ecs::schedule::InternedSystemSet>,
+    pub(crate) inner: bevy_ecs::schedule::ScheduleConfigs<bevy_ecs::schedule::InternedSystemSet>,
 }
 
 /// Compose ordering and run conditions on authored system-set labels.
@@ -708,7 +737,7 @@ impl IntoSystemConfigs<()> for SystemConfigs {
 }
 
 impl SystemFunction<()> for SystemConfigs {
-    fn register(self, app: &mut App, schedule: Schedule) {
+    fn register(self, app: &mut App, schedule: BuiltInSchedule) {
         app.add_backend_systems(schedule, self.inner);
     }
     fn register_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L) {
@@ -723,8 +752,9 @@ impl SystemFunction<()> for SystemConfigs {
         app.inner
             .add_systems(BackendScheduleLabel(schedule), self.inner);
     }
-    fn register_sub_app_schedule(self, app: &mut crate::SubApp, schedule: Schedule) {
-        app.inner.add_systems(schedule.backend_label(), self.inner);
+    fn register_sub_app_schedule(self, app: &mut crate::SubApp, schedule: BuiltInSchedule) {
+        app.inner
+            .add_systems(schedule.backend_label().backend(), self.inner);
     }
 }
 
@@ -732,7 +762,7 @@ impl<S, Marker> SystemFunction<Marker> for S
 where
     S: bevy_ecs::schedule::IntoScheduleConfigs<bevy_ecs::system::ScheduleSystem, Marker>,
 {
-    fn register(self, app: &mut App, schedule: Schedule) {
+    fn register(self, app: &mut App, schedule: BuiltInSchedule) {
         app.add_backend_systems(schedule, self);
     }
     fn register_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L) {
@@ -745,7 +775,8 @@ where
     ) {
         app.inner.add_systems(BackendScheduleLabel(schedule), self);
     }
-    fn register_sub_app_schedule(self, app: &mut crate::SubApp, schedule: Schedule) {
-        app.inner.add_systems(schedule.backend_label(), self);
+    fn register_sub_app_schedule(self, app: &mut crate::SubApp, schedule: BuiltInSchedule) {
+        app.inner
+            .add_systems(schedule.backend_label().backend(), self);
     }
 }
