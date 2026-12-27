@@ -25,7 +25,7 @@ pub use bundle::Bundle;
 pub use change_detection::{
     ChangeTick, CheckChangeTicks, ComponentRef, Mut, Ref, RemovedComponents,
 };
-pub use commands::{BackendCommandsExt, Command, Commands, EntityCommands};
+pub use commands::{BackendCommandsExt, Command, Commands, EntityCommands, ParallelCommands};
 pub use component::{
     Component, ComponentHook, ComponentLifecycleKind, ComponentMut, ComponentType, Disabled,
     PayloadCloneBehavior, RequiredComponentsBuilder, SparseStorage, Storage, StorageKind,
@@ -129,7 +129,7 @@ pub mod prelude {
         EntitySpawnError, Event, FromInput, FromWorld, Has, If, In, InMut, InRef, IntoSystem,
         Local, LocalResourceMut, LocalResourceRef, LocalState, LogLevel, MapEntities, Message,
         MessageId, MessageReader, MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut,
-        ObserverId, Or, ParamBuilder, ParamSet, PayloadCloneBehavior, Populated,
+        ObserverId, Or, ParallelCommands, ParamBuilder, ParamSet, PayloadCloneBehavior, Populated,
         PopulatedMessageReader, Query, QueryBuilder, QueryCardinalityError, QueryCombinationsMut,
         QueryData, QueryEntityError, QueryFilter, QueryLens, QueryManyMut, QueryParIter,
         QueryParIterMut, QueryParManyIter, QueryParManyUniqueIter, QueryParManyUniqueIterMut,

@@ -26,7 +26,8 @@ This repository develops a USF-owned authoring surface over Bevy ECS/App
   thread.
 - `Commands` supports deferred entity/component/resource changes, typed
   messages and events, entity-scoped operations, batch spawning, and authored
-  custom commands. It also registers and queues typed system execution, and
+  custom commands. `ParallelCommands` exposes the same operations from
+  parallel system workers. It also registers and queues typed system execution, and
   entity command handles can clear components while preserving the entity.
   `WorldMut` has an immediate batch-spawn path as well.
 - `WorldRef`/`WorldMut` and checked `EntityRef`/`EntityMut` provide immediate

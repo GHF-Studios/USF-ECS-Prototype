@@ -303,6 +303,24 @@ impl<'w, 's> Commands<'w, 's> {
     }
 }
 
+/// Deferred commands available to systems that process work in parallel.
+///
+/// Each [`command_scope`](Self::command_scope) receives the ordinary USF
+/// command surface for the current worker. The backend merges those queues at
+/// its normal deferred-application point.
+#[derive(bevy_ecs::system::SystemParam)]
+pub struct ParallelCommands<'w, 's> {
+    inner: bevy_ecs::system::ParallelCommands<'w, 's>,
+}
+
+impl ParallelCommands<'_, '_> {
+    /// Queue USF commands from the current parallel worker.
+    pub fn command_scope<R>(&self, f: impl FnOnce(Commands<'_, '_>) -> R) -> R {
+        self.inner
+            .command_scope(|commands| f(commands.usf_commands()))
+    }
+}
+
 /// Scoped deferred operations for one entity.
 pub struct EntityCommands<'a, 'w, 's> {
     pub(crate) commands: &'a mut Commands<'w, 's>,
