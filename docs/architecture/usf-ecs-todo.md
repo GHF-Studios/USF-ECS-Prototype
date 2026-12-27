@@ -1,6 +1,6 @@
 # USF ECS and App TODO
 
-This is a coverage checklist, not an implementation sequence. A checked item means the content-facing mechanism exists in the current `usf-ecs` / `usf-app` surface. The small content example covers representative use, not every checked method. Open items are still to be designed and implemented. Backend memory-management internals remain private unless a safe content-facing need is identified.
+This is a coverage checklist, not an implementation sequence. A checked item means the content-facing mechanism exists in the current `usf-ecs` / `usf-app` surface. The semantic content example covers one vertical scenario, not every checked substrate method. Open items are still to be designed and implemented. Backend memory-management internals remain private unless a safe content-facing need is identified.
 
 ## Current completion target
 
@@ -27,7 +27,7 @@ The near-term target is a clean USF-import replacement for ordinary ECS/app auth
 - [x] Define schedules and system-set labels with USF derives; use generic `add_systems`, `init_schedule`, and `run_schedule` paths for built-in or authored labels; expose Bevy-shaped built-in label values such as `Update`; compose strict/weak/deferred-ignoring chains, assign sets, add before/after ordering and run conditions, and configure schedules and sets in apps and sub-apps. Include Bevy's common run-once, resource, message, removal, and query-presence conditions. Removed duplicate “add chained / add to set / add if” methods in favor of fluent composition.
 - [x] Use `ParamSet`, `SystemState`, and `StaticSystemParam` for current conflict sequencing and manual parameter access. Persistent read and mutable query states also expose unique combinations, including a borrow-scoped mutable cursor.
 - [x] Build USF apps and plugins/plugin groups, access their USF world, update/run schedules, request exit, install a runner, and create/update named sub-apps. `add_plugins` accepts one plugin, one group, or nested tuples of plugins/groups; plugin names can borrow state; `PluginGroupBuilder` keeps group identity and supports start/add/nested-group/replace/enable/disable and before/after insertion with overwrite and non-overwrite variants; `plugin_group!` follows Bevy's colon-path, nested-group, feature-gated, and function-plugin syntax for default-constructed members.
-- [x] Compile, document, and run a small content example using only USF imports; it defines a bundle, inserts a resource, advances two bodies through a query, and directly invokes schedules for a deterministic run.
+- [x] Compile, document, and run a semantic content example using only USF imports; it installs two typed Phenomenon realizations with independent property components, samples procedural Mass and Gravity Fields, runs a stateful Classifier and Kernel in one content-owned transition, and stores accepted classification separately from classifier memory. The example has a single writer, but this authority remains a content convention rather than an enforced ECS contract.
 
 ## Still to do
 

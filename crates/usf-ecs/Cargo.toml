@@ -25,3 +25,4 @@ track_location = ["bevy_ecs/track_location"]
 [dependencies]
 bevy_ecs.workspace = true
 usf-ecs-macros.workspace = true
+usf-core.workspace = true

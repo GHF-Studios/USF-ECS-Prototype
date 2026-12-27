@@ -66,9 +66,14 @@ This repository develops a USF-owned authoring surface over Bevy ECS/App
   count, initialized execution order, graph edge counts, and detected conflict
   count, without exposing backend graph IDs.
 
-The example under `examples/content` exercises these surfaces without importing
-Bevy. It intentionally stays small so changes to the content-facing contract
-are easy to review.
+The example under `examples/content` exercises the semantic import surface
+without importing Bevy directly. It installs two typed Phenomenon realizations
+with independent physical components, samples analytical Mass and Gravity
+Fields, runs a stateful orbital Classifier and a Gravity Kernel, and commits
+their results through one content-owned transition. In this example, that
+system is the sole writer for the participating state; the API does not yet
+enforce that authority rule for arbitrary content. Generic ECS mechanics
+remain available through `usf_ecs::substrate::prelude`.
 
 ## Coverage status
 

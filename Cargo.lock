@@ -1546,10 +1546,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "usf-core"
+version = "0.0.13"
+source = "git+https://github.com/GHF-Studios/USF-Prototype?rev=ba5ed60b54710ade9740299de05dc56b56390887#ba5ed60b54710ade9740299de05dc56b56390887"
+
+[[package]]
 name = "usf-ecs"
 version = "0.1.0"
 dependencies = [
  "bevy_ecs",
+ "usf-core",
  "usf-ecs-macros",
 ]
 
