@@ -53,7 +53,11 @@ This repository develops a USF-owned authoring surface over Bevy ECS/App
   Standard app phases and authored schedules/system sets are available through
   USF labels and host methods, including system-set assignment and run
   conditions composed together. System tuples can be added with strict,
-  deferred-command-ignoring, or weak chain ordering.
+  deferred-command-ignoring, or weak chain ordering. Whole-world systems use
+  `exclusive_system` and receive a USF `WorldMut` while remaining schedulable.
+- Query parameters support parallel whole-query and selected-entity visits,
+  with USF batching controls and per-task initialization. Mutable selected-
+  entity visits require a deduplicated `UniqueEntities` collection.
 - App and sub-app schedule inspection returns a USF-owned snapshot with system
   count, initialized execution order, graph edge counts, and detected conflict
   count, without exposing backend graph IDs.

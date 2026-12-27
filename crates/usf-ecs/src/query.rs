@@ -5,6 +5,287 @@ use crate::{
 use core::cmp::Ordering;
 use core::marker::PhantomData;
 
+/// Controls how USF parallel query visits divide matching entities into work
+/// batches. The values describe scheduling granularity only; they do not
+/// change query matching or result ordering.
+#[derive(Clone, Debug)]
+pub struct BatchingStrategy {
+    batch_size_limits: core::ops::Range<usize>,
+    batches_per_thread: usize,
+}
+
+impl Default for BatchingStrategy {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl BatchingStrategy {
+    /// Create an unconstrained strategy and let the task pool choose a batch
+    /// size from the largest matching storage group.
+    pub const fn new() -> Self {
+        Self {
+            batch_size_limits: 1..usize::MAX,
+            batches_per_thread: 1,
+        }
+    }
+
+    /// Process exactly this many entities per batch, except for the final
+    /// partial batch.
+    pub const fn fixed(batch_size: usize) -> Self {
+        Self {
+            batch_size_limits: batch_size..batch_size,
+            batches_per_thread: 1,
+        }
+    }
+
+    /// Set the minimum batch size used by automatic batching.
+    pub const fn min_batch_size(mut self, batch_size: usize) -> Self {
+        self.batch_size_limits.start = batch_size;
+        self
+    }
+
+    /// Set the maximum batch size used by automatic batching.
+    pub const fn max_batch_size(mut self, batch_size: usize) -> Self {
+        self.batch_size_limits.end = batch_size;
+        self
+    }
+
+    /// Set how many batches each worker should receive. More batches can
+    /// improve load balance for uneven work at the cost of scheduling overhead.
+    pub fn batches_per_thread(mut self, count: usize) -> Self {
+        assert!(count > 0, "batches per thread must be non-zero");
+        self.batches_per_thread = count;
+        self
+    }
+
+    fn backend(self) -> bevy_ecs::batching::BatchingStrategy {
+        bevy_ecs::batching::BatchingStrategy {
+            batch_size_limits: self.batch_size_limits,
+            batches_per_thread: self.batches_per_thread,
+        }
+    }
+}
+
+/// A chainable parallel visit over read-only query items.
+pub struct QueryParIter<'w, 's, D, S: Storage, F: QueryFilter>
+where
+    D: QueryData<S>,
+{
+    inner: bevy_ecs::query::QueryParIter<
+        'w,
+        's,
+        <<D as QueryDataBackend<S>>::Backend as bevy_ecs::query::QueryData>::ReadOnly,
+        F::Backend,
+    >,
+    marker: PhantomData<(D, S)>,
+}
+
+impl<'w, 's, D: QueryData<S>, S: Storage, F: QueryFilter> QueryParIter<'w, 's, D, S, F> {
+    /// Configure work distribution for this visit.
+    pub fn batching_strategy(mut self, strategy: BatchingStrategy) -> Self {
+        self.inner = self.inner.batching_strategy(strategy.backend());
+        self
+    }
+
+    /// Visit every matching item in parallel. Order and worker assignment are
+    /// unspecified. Without the multithreaded feature this remains sequential.
+    pub fn for_each(self, func: impl Fn(D::Item<'w>) + Send + Sync + Clone) {
+        self.inner.for_each(|item| func(D::map_read(item)));
+    }
+
+    /// Visit items in parallel while giving each work task its own initialized
+    /// accumulator. Initialization can happen more than once per worker; this
+    /// is not an ordered parallel fold.
+    pub fn for_each_init<T>(
+        self,
+        init: impl Fn() -> T + Send + Sync + Clone,
+        func: impl Fn(&mut T, D::Item<'w>) + Send + Sync + Clone,
+    ) {
+        self.inner
+            .for_each_init(init, |local, item| func(local, D::map_read(item)));
+    }
+}
+
+/// A chainable parallel visit over mutable query items.
+pub struct QueryParIterMut<'w, 's, D, S: Storage, F: QueryFilter>
+where
+    D: MutableQueryData<S>,
+{
+    inner: bevy_ecs::query::QueryParIter<'w, 's, D::Backend, F::Backend>,
+    marker: PhantomData<(D, S)>,
+}
+
+impl<'w, 's, D: MutableQueryData<S>, S: Storage, F: QueryFilter> QueryParIterMut<'w, 's, D, S, F> {
+    /// Configure work distribution for this visit.
+    pub fn batching_strategy(mut self, strategy: BatchingStrategy) -> Self {
+        self.inner = self.inner.batching_strategy(strategy.backend());
+        self
+    }
+
+    /// Visit every matching item in parallel. Order and worker assignment are
+    /// unspecified. Without the multithreaded feature this remains sequential.
+    pub fn for_each(self, func: impl Fn(D::MutItem<'w>) + Send + Sync + Clone) {
+        self.inner.for_each(|item| func(D::map_mut(item)));
+    }
+
+    /// Visit items in parallel while giving each work task its own initialized
+    /// accumulator. Initialization can happen more than once per worker; this
+    /// is not an ordered parallel fold.
+    pub fn for_each_init<T>(
+        self,
+        init: impl Fn() -> T + Send + Sync + Clone,
+        func: impl Fn(&mut T, D::MutItem<'w>) + Send + Sync + Clone,
+    ) {
+        self.inner
+            .for_each_init(init, |local, item| func(local, D::map_mut(item)));
+    }
+}
+
+/// A parallel read-only visit over a supplied entity list. Missing entities
+/// and query mismatches are delivered as per-item errors.
+pub struct QueryParManyIter<'w, 's, D, S: Storage, F: QueryFilter>
+where
+    D: QueryData<S>,
+{
+    inner: bevy_ecs::query::QueryParManyIter<
+        'w,
+        's,
+        <<D as QueryDataBackend<S>>::Backend as bevy_ecs::query::QueryData>::ReadOnly,
+        F::Backend,
+        bevy_ecs::entity::Entity,
+    >,
+    marker: PhantomData<(D, S)>,
+}
+
+impl<'w, 's, D: QueryData<S>, S: Storage, F: QueryFilter> QueryParManyIter<'w, 's, D, S, F> {
+    pub fn batching_strategy(mut self, strategy: BatchingStrategy) -> Self {
+        self.inner = self.inner.batching_strategy(strategy.backend());
+        self
+    }
+
+    pub fn for_each(
+        self,
+        func: impl Fn(Result<D::Item<'w>, QueryEntityError>) + Send + Sync + Clone,
+    ) {
+        self.inner.for_each(|item| {
+            func(
+                item.map(D::map_read)
+                    .map_err(QueryEntityError::from_backend),
+            )
+        });
+    }
+
+    pub fn for_each_init<T>(
+        self,
+        init: impl Fn() -> T + Send + Sync + Clone,
+        func: impl Fn(&mut T, Result<D::Item<'w>, QueryEntityError>) + Send + Sync + Clone,
+    ) {
+        self.inner.for_each_init(init, |local, item| {
+            func(
+                local,
+                item.map(D::map_read)
+                    .map_err(QueryEntityError::from_backend),
+            )
+        });
+    }
+}
+
+/// A parallel read-only visit over a deduplicated entity collection.
+pub struct QueryParManyUniqueIter<'w, 's, 'e, D, S: Storage, F: QueryFilter>
+where
+    D: QueryData<S>,
+{
+    inner: bevy_ecs::query::QueryParManyUniqueIter<
+        'w,
+        's,
+        <<D as QueryDataBackend<S>>::Backend as bevy_ecs::query::QueryData>::ReadOnly,
+        F::Backend,
+        &'e bevy_ecs::entity::Entity,
+    >,
+    marker: PhantomData<(D, S)>,
+}
+
+impl<'w, 's, 'e, D: QueryData<S>, S: Storage, F: QueryFilter>
+    QueryParManyUniqueIter<'w, 's, 'e, D, S, F>
+{
+    pub fn batching_strategy(mut self, strategy: BatchingStrategy) -> Self {
+        self.inner = self.inner.batching_strategy(strategy.backend());
+        self
+    }
+
+    pub fn for_each(
+        self,
+        func: impl Fn(Result<D::Item<'w>, QueryEntityError>) + Send + Sync + Clone,
+    ) {
+        self.inner.for_each(|item| {
+            func(
+                item.map(D::map_read)
+                    .map_err(QueryEntityError::from_backend),
+            )
+        });
+    }
+
+    pub fn for_each_init<T>(
+        self,
+        init: impl Fn() -> T + Send + Sync + Clone,
+        func: impl Fn(&mut T, Result<D::Item<'w>, QueryEntityError>) + Send + Sync + Clone,
+    ) {
+        self.inner.for_each_init(init, |local, item| {
+            func(
+                local,
+                item.map(D::map_read)
+                    .map_err(QueryEntityError::from_backend),
+            )
+        });
+    }
+}
+
+/// A parallel mutable visit over a deduplicated entity collection.
+pub struct QueryParManyUniqueIterMut<'w, 's, 'e, D, S: Storage, F: QueryFilter>
+where
+    D: MutableQueryData<S>,
+{
+    inner: bevy_ecs::query::QueryParManyUniqueIter<
+        'w,
+        's,
+        D::Backend,
+        F::Backend,
+        &'e bevy_ecs::entity::Entity,
+    >,
+    marker: PhantomData<(D, S)>,
+}
+
+impl<'w, 's, 'e, D: MutableQueryData<S>, S: Storage, F: QueryFilter>
+    QueryParManyUniqueIterMut<'w, 's, 'e, D, S, F>
+{
+    pub fn batching_strategy(mut self, strategy: BatchingStrategy) -> Self {
+        self.inner = self.inner.batching_strategy(strategy.backend());
+        self
+    }
+
+    pub fn for_each(
+        self,
+        func: impl Fn(Result<D::MutItem<'w>, QueryEntityError>) + Send + Sync + Clone,
+    ) {
+        self.inner
+            .for_each(|item| func(item.map(D::map_mut).map_err(QueryEntityError::from_backend)));
+    }
+
+    pub fn for_each_init<T>(
+        self,
+        init: impl Fn() -> T + Send + Sync + Clone,
+        func: impl Fn(&mut T, Result<D::MutItem<'w>, QueryEntityError>) + Send + Sync + Clone,
+    ) {
+        self.inner.for_each_init(init, |local, item| {
+            func(
+                local,
+                item.map(D::map_mut).map_err(QueryEntityError::from_backend),
+            )
+        });
+    }
+}
+
 /// A safe query predicate. Content names these USF filters; the backend filter
 /// type is an implementation detail.
 pub trait QueryFilter: Send + Sync + 'static {
@@ -484,13 +765,41 @@ impl<'w, 's, D: QueryData<S>, F: QueryFilter, S: Storage> Query<'w, 's, D, F, S>
             .iter_combinations::<K>()
             .map(|items| items.map(D::map_read))
     }
-    /// Visit read-only query results in parallel. Work distribution and
-    /// iteration order are unspecified; the operation remains sequential when
-    /// the ECS crate is built without its multithreaded feature.
-    pub fn par_for_each(&self, func: impl Fn(D::Item<'_>) + Send + Sync) {
-        self.inner
-            .par_iter()
-            .for_each(|item| func(D::map_read(item)));
+    /// Begin a configurable parallel visit over read-only query results.
+    pub fn par_iter(&self) -> QueryParIter<'_, 's, D, S, F> {
+        QueryParIter {
+            inner: self.inner.par_iter(),
+            marker: PhantomData,
+        }
+    }
+
+    /// Begin a parallel read-only visit over these requested entities.
+    /// Duplicate identities are allowed because the query is read-only.
+    pub fn par_iter_many(&self, entities: &[Entity]) -> QueryParManyIter<'_, 's, D, S, F> {
+        QueryParManyIter {
+            inner: self
+                .inner
+                .par_iter_many(entities.iter().copied().map(Entity::backend)),
+            marker: PhantomData,
+        }
+    }
+
+    /// Begin a parallel read-only visit over each entity in the unique set at
+    /// most once.
+    pub fn par_iter_many_unique<'e>(
+        &self,
+        entities: &'e UniqueEntities,
+    ) -> QueryParManyUniqueIter<'_, 's, 'e, D, S, F> {
+        QueryParManyUniqueIter {
+            inner: self.inner.par_iter_many_unique(entities.backend()),
+            marker: PhantomData,
+        }
+    }
+
+    /// Visit read-only query results in parallel using the default batching
+    /// strategy. Work distribution and iteration order are unspecified.
+    pub fn par_for_each(&self, func: impl Fn(D::Item<'_>) + Send + Sync + Clone) {
+        self.par_iter().for_each(func);
     }
     /// Fetch one entity, distinguishing an absent entity from a query mismatch.
     /// This returns `Result` so callers can inspect that distinction.
@@ -570,10 +879,30 @@ impl<'w, 's, D: MutableQueryData<S>, F: QueryFilter, S: Storage> Query<'w, 's, D
         self.inner.iter_mut().map(D::map_mut)
     }
 
-    pub fn par_for_each_mut(&mut self, func: impl Fn(D::MutItem<'_>) + Send + Sync) {
-        self.inner
-            .par_iter_mut()
-            .for_each(|item| func(D::map_mut(item)));
+    /// Begin a configurable parallel visit over mutable query results.
+    pub fn par_iter_mut(&mut self) -> QueryParIterMut<'_, 's, D, S, F> {
+        QueryParIterMut {
+            inner: self.inner.par_iter_mut(),
+            marker: PhantomData,
+        }
+    }
+
+    /// Begin a parallel mutable visit over each entity in the unique set at
+    /// most once. The unique set is required to rule out mutable aliasing.
+    pub fn par_iter_many_unique_mut<'e>(
+        &mut self,
+        entities: &'e UniqueEntities,
+    ) -> QueryParManyUniqueIterMut<'_, 's, 'e, D, S, F> {
+        QueryParManyUniqueIterMut {
+            inner: self.inner.par_iter_many_unique_mut(entities.backend()),
+            marker: PhantomData,
+        }
+    }
+
+    /// Visit mutable query results in parallel using the default batching
+    /// strategy. Work distribution and iteration order are unspecified.
+    pub fn par_for_each_mut(&mut self, func: impl Fn(D::MutItem<'_>) + Send + Sync + Clone) {
+        self.par_iter_mut().for_each(func);
     }
 
     pub fn iter_combinations_mut<const K: usize>(

@@ -36,8 +36,10 @@ pub use event::{EntityEvent, Event};
 pub use message::{Message, MessageId, MessageReader, MessageWriter};
 pub use observer::ObserverId;
 pub use query::{
-    Added, AnyOf, Changed, Has, MutableQueryData, Or, Query, QueryCardinalityError,
-    QueryCombinationsMut, QueryData, QueryEntityError, QueryFilter, QueryManyMut, With, Without,
+    Added, AnyOf, BatchingStrategy, Changed, Has, MutableQueryData, Or, Query,
+    QueryCardinalityError, QueryCombinationsMut, QueryData, QueryEntityError, QueryFilter,
+    QueryManyMut, QueryParIter, QueryParIterMut, QueryParManyIter, QueryParManyUniqueIter,
+    QueryParManyUniqueIterMut, With, Without,
 };
 pub use query_builder::{QueryBuilder, QueryParamBuilder};
 pub use query_param::{Populated, Single};
@@ -69,7 +71,15 @@ pub use usf_ecs_macros::{
 pub mod __private {
     pub use crate::query::{MutableQueryDataBackend, QueryDataBackend};
     pub use crate::relationship::{source_discard, source_insert, target_despawn, target_discard};
-    pub use bevy_ecs;
+    // Narrow backend bridges required by derive expansion. Do not expose the
+    // whole Bevy crate here: ordinary content should have no route to author
+    // against arbitrary backend APIs through this support module.
+    pub use bevy_ecs::change_detection::Tick as BackendTick;
+    pub use bevy_ecs::query::QueryData as BackendQueryData;
+    pub use bevy_ecs::system::{SystemMeta, SystemParamValidationError};
+    pub use bevy_ecs::world::FromWorld as BackendFromWorldTrait;
+    pub use bevy_ecs::world::unsafe_world_cell::UnsafeWorldCell as BackendUnsafeWorldCell;
+    pub use bevy_ecs::world::{DeferredWorld as BackendDeferredWorld, World as BackendWorld};
     /// Bounds satisfied by a USF `FromWorld` payload whose derive emitted the
     /// backend bridge required by system initialization.
     pub trait BackendFromWorld:
@@ -106,23 +116,24 @@ pub const SUBSTRATE_VERSION: &str = "0.20.1";
 /// Common USF ECS authoring imports.
 pub mod prelude {
     pub use crate::{
-        Added, AnyOf, Bundle, ChangeTick, Changed, CheckChangeTicks, Command, Commands, Component,
-        ComponentHook, ComponentHookContext, ComponentLifecycleKind, ComponentMut, ComponentType,
-        Deferred, DeferredWorld, Disabled, Entity, EntityCommands, EntityEvent, EntityMap,
-        EntityMapper, EntityMut, EntityNotSpawned, EntityRef, EntitySpawnError, Event, FromInput,
-        FromWorld, Has, If, In, InMut, InRef, IntoSystem, Local, LocalResourceMut,
-        LocalResourceRef, LocalState, LogLevel, MapEntities, Message, MessageId, MessageReader,
-        MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut, ObserverId, Or, ParamBuilder,
-        ParamSet, PayloadCloneBehavior, Populated, Query, QueryBuilder, QueryCardinalityError,
-        QueryCombinationsMut, QueryData, QueryEntityError, QueryFilter, QueryManyMut,
-        QueryParamBuilder, QueryState, ReadOnlySystem, ReadOnlySystemParam, ReadQueryState, Ref,
-        RegisteredSystemError, Relationship, RelationshipSources, RelationshipTarget,
-        RemovedComponents, RemovedSystem, Res, ResMut, Resource, ResourceMut, ResourceRef,
-        ScheduleBuildSettings, ScheduleLabel, Single, SparseStorage, StaticSystemInput,
-        StaticSystemParam, Storage, StorageKind, System, SystemBuffer, SystemChangeTick,
-        SystemFlags, SystemHandle, SystemId, SystemIn, SystemInput, SystemName, SystemParam,
-        SystemParamBuilder, SystemParamError, SystemRunError, SystemSet, SystemState,
-        SystemStateFlags, TableStorage, UniqueEntities, With, Without, WorldLocalResourceMut,
-        WorldMut, WorldRef, WorldResourceMut, WorldResourceRef,
+        Added, AnyOf, BatchingStrategy, Bundle, ChangeTick, Changed, CheckChangeTicks, Command,
+        Commands, Component, ComponentHook, ComponentHookContext, ComponentLifecycleKind,
+        ComponentMut, ComponentType, Deferred, DeferredWorld, Disabled, Entity, EntityCommands,
+        EntityEvent, EntityMap, EntityMapper, EntityMut, EntityNotSpawned, EntityRef,
+        EntitySpawnError, Event, FromInput, FromWorld, Has, If, In, InMut, InRef, IntoSystem,
+        Local, LocalResourceMut, LocalResourceRef, LocalState, LogLevel, MapEntities, Message,
+        MessageId, MessageReader, MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut,
+        ObserverId, Or, ParamBuilder, ParamSet, PayloadCloneBehavior, Populated, Query,
+        QueryBuilder, QueryCardinalityError, QueryCombinationsMut, QueryData, QueryEntityError,
+        QueryFilter, QueryManyMut, QueryParIter, QueryParIterMut, QueryParManyIter,
+        QueryParManyUniqueIter, QueryParManyUniqueIterMut, QueryParamBuilder, QueryState,
+        ReadOnlySystem, ReadOnlySystemParam, ReadQueryState, Ref, RegisteredSystemError,
+        Relationship, RelationshipSources, RelationshipTarget, RemovedComponents, RemovedSystem,
+        Res, ResMut, Resource, ResourceMut, ResourceRef, ScheduleBuildSettings, ScheduleLabel,
+        Single, SparseStorage, StaticSystemInput, StaticSystemParam, Storage, StorageKind, System,
+        SystemBuffer, SystemChangeTick, SystemFlags, SystemHandle, SystemId, SystemIn, SystemInput,
+        SystemName, SystemParam, SystemParamBuilder, SystemParamError, SystemRunError, SystemSet,
+        SystemState, SystemStateFlags, TableStorage, UniqueEntities, With, Without,
+        WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut, WorldResourceRef,
     };
 }

@@ -131,43 +131,39 @@ pub fn any_match_filter<F: QueryFilter>(query: Query<(), F>) -> bool {
 /// Negates another read-only system condition.
 pub fn not<Condition, Marker>(
     condition: Condition,
-) -> usf_ecs::__private::bevy_ecs::schedule::NotSystem<Condition::System>
+) -> bevy_ecs::schedule::NotSystem<Condition::System>
 where
     Condition: usf_ecs::IntoSystem<(), bool, Marker>,
     Condition::System: usf_ecs::ReadOnlySystem,
 {
-    usf_ecs::__private::bevy_ecs::schedule::common_conditions::not(condition)
+    bevy_ecs::schedule::common_conditions::not(condition)
 }
 
 /// Runs when another condition's result changes from its previous evaluation.
 pub fn condition_changed<Condition, Marker, Input>(
     condition: Condition,
-) -> impl usf_ecs::__private::bevy_ecs::schedule::SystemCondition<(), Input>
+) -> impl bevy_ecs::schedule::SystemCondition<(), Input>
 where
     Input: usf_ecs::SystemInput,
-    for<'i> Input: usf_ecs::__private::bevy_ecs::system::SystemInput<
-            Inner<'i> = <Input as usf_ecs::SystemInput>::Inner<'i>,
-        >,
+    for<'i> Input:
+        bevy_ecs::system::SystemInput<Inner<'i> = <Input as usf_ecs::SystemInput>::Inner<'i>>,
     Condition: usf_ecs::IntoSystem<Input, bool, Marker>,
     Condition::System: usf_ecs::ReadOnlySystem,
 {
-    usf_ecs::__private::bevy_ecs::schedule::common_conditions::condition_changed(condition)
+    bevy_ecs::schedule::common_conditions::condition_changed(condition)
 }
 
 /// Runs when another condition changes to the requested boolean value.
 pub fn condition_changed_to<Condition, Marker, Input>(
     value: bool,
     condition: Condition,
-) -> impl usf_ecs::__private::bevy_ecs::schedule::SystemCondition<(), Input>
+) -> impl bevy_ecs::schedule::SystemCondition<(), Input>
 where
     Input: usf_ecs::SystemInput,
-    for<'i> Input: usf_ecs::__private::bevy_ecs::system::SystemInput<
-            Inner<'i> = <Input as usf_ecs::SystemInput>::Inner<'i>,
-        >,
+    for<'i> Input:
+        bevy_ecs::system::SystemInput<Inner<'i> = <Input as usf_ecs::SystemInput>::Inner<'i>>,
     Condition: usf_ecs::IntoSystem<Input, bool, Marker>,
     Condition::System: usf_ecs::ReadOnlySystem,
 {
-    usf_ecs::__private::bevy_ecs::schedule::common_conditions::condition_changed_to(
-        value, condition,
-    )
+    bevy_ecs::schedule::common_conditions::condition_changed_to(value, condition)
 }

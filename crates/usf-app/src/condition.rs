@@ -11,7 +11,7 @@ where
     fn and_then<Other, OtherMarker>(
         self,
         other: Other,
-    ) -> usf_ecs::__private::bevy_ecs::schedule::AndThen<
+    ) -> bevy_ecs::schedule::AndThen<
         <Self as usf_ecs::__private::IntoSystem<(), bool, Marker>>::System,
         <Other as usf_ecs::__private::IntoSystem<(), bool, OtherMarker>>::System,
     >
@@ -22,13 +22,13 @@ where
     {
         let first = usf_ecs::IntoSystem::into_system(self);
         let second = usf_ecs::IntoSystem::into_system(other);
-        usf_ecs::__private::bevy_ecs::schedule::SystemCondition::and_then(first, second)
+        bevy_ecs::schedule::SystemCondition::and_then(first, second)
     }
 
     fn and_eager<Other, OtherMarker>(
         self,
         other: Other,
-    ) -> usf_ecs::__private::bevy_ecs::schedule::AndEager<
+    ) -> bevy_ecs::schedule::AndEager<
         <Self as usf_ecs::__private::IntoSystem<(), bool, Marker>>::System,
         <Other as usf_ecs::__private::IntoSystem<(), bool, OtherMarker>>::System,
     >
@@ -39,13 +39,13 @@ where
     {
         let first = usf_ecs::IntoSystem::into_system(self);
         let second = usf_ecs::IntoSystem::into_system(other);
-        usf_ecs::__private::bevy_ecs::schedule::SystemCondition::and_eager(first, second)
+        bevy_ecs::schedule::SystemCondition::and_eager(first, second)
     }
 
     fn nand_then<Other, OtherMarker>(
         self,
         other: Other,
-    ) -> usf_ecs::__private::bevy_ecs::schedule::NandThen<
+    ) -> bevy_ecs::schedule::NandThen<
         <Self as usf_ecs::__private::IntoSystem<(), bool, Marker>>::System,
         <Other as usf_ecs::__private::IntoSystem<(), bool, OtherMarker>>::System,
     >
@@ -56,13 +56,13 @@ where
     {
         let first = usf_ecs::IntoSystem::into_system(self);
         let second = usf_ecs::IntoSystem::into_system(other);
-        usf_ecs::__private::bevy_ecs::schedule::SystemCondition::nand_then(first, second)
+        bevy_ecs::schedule::SystemCondition::nand_then(first, second)
     }
 
     fn nand_eager<Other, OtherMarker>(
         self,
         other: Other,
-    ) -> usf_ecs::__private::bevy_ecs::schedule::NandEager<
+    ) -> bevy_ecs::schedule::NandEager<
         <Self as usf_ecs::__private::IntoSystem<(), bool, Marker>>::System,
         <Other as usf_ecs::__private::IntoSystem<(), bool, OtherMarker>>::System,
     >
@@ -73,13 +73,13 @@ where
     {
         let first = usf_ecs::IntoSystem::into_system(self);
         let second = usf_ecs::IntoSystem::into_system(other);
-        usf_ecs::__private::bevy_ecs::schedule::SystemCondition::nand_eager(first, second)
+        bevy_ecs::schedule::SystemCondition::nand_eager(first, second)
     }
 
     fn or_else<Other, OtherMarker>(
         self,
         other: Other,
-    ) -> usf_ecs::__private::bevy_ecs::schedule::OrElse<
+    ) -> bevy_ecs::schedule::OrElse<
         <Self as usf_ecs::__private::IntoSystem<(), bool, Marker>>::System,
         <Other as usf_ecs::__private::IntoSystem<(), bool, OtherMarker>>::System,
     >
@@ -90,13 +90,13 @@ where
     {
         let first = usf_ecs::IntoSystem::into_system(self);
         let second = usf_ecs::IntoSystem::into_system(other);
-        usf_ecs::__private::bevy_ecs::schedule::SystemCondition::or_else(first, second)
+        bevy_ecs::schedule::SystemCondition::or_else(first, second)
     }
 
     fn or_eager<Other, OtherMarker>(
         self,
         other: Other,
-    ) -> usf_ecs::__private::bevy_ecs::schedule::OrEager<
+    ) -> bevy_ecs::schedule::OrEager<
         <Self as usf_ecs::__private::IntoSystem<(), bool, Marker>>::System,
         <Other as usf_ecs::__private::IntoSystem<(), bool, OtherMarker>>::System,
     >
@@ -107,13 +107,13 @@ where
     {
         let first = usf_ecs::IntoSystem::into_system(self);
         let second = usf_ecs::IntoSystem::into_system(other);
-        usf_ecs::__private::bevy_ecs::schedule::SystemCondition::or_eager(first, second)
+        bevy_ecs::schedule::SystemCondition::or_eager(first, second)
     }
 
     fn nor_else<Other, OtherMarker>(
         self,
         other: Other,
-    ) -> usf_ecs::__private::bevy_ecs::schedule::NorElse<
+    ) -> bevy_ecs::schedule::NorElse<
         <Self as usf_ecs::__private::IntoSystem<(), bool, Marker>>::System,
         <Other as usf_ecs::__private::IntoSystem<(), bool, OtherMarker>>::System,
     >
@@ -124,13 +124,13 @@ where
     {
         let first = usf_ecs::IntoSystem::into_system(self);
         let second = usf_ecs::IntoSystem::into_system(other);
-        usf_ecs::__private::bevy_ecs::schedule::SystemCondition::nor_else(first, second)
+        bevy_ecs::schedule::SystemCondition::nor_else(first, second)
     }
 
     fn nor_eager<Other, OtherMarker>(
         self,
         other: Other,
-    ) -> usf_ecs::__private::bevy_ecs::schedule::NorEager<
+    ) -> bevy_ecs::schedule::NorEager<
         <Self as usf_ecs::__private::IntoSystem<(), bool, Marker>>::System,
         <Other as usf_ecs::__private::IntoSystem<(), bool, OtherMarker>>::System,
     >
@@ -141,13 +141,13 @@ where
     {
         let first = usf_ecs::IntoSystem::into_system(self);
         let second = usf_ecs::IntoSystem::into_system(other);
-        usf_ecs::__private::bevy_ecs::schedule::SystemCondition::nor_eager(first, second)
+        bevy_ecs::schedule::SystemCondition::nor_eager(first, second)
     }
 
     fn xnor<Other, OtherMarker>(
         self,
         other: Other,
-    ) -> usf_ecs::__private::bevy_ecs::schedule::Xnor<
+    ) -> bevy_ecs::schedule::Xnor<
         <Self as usf_ecs::__private::IntoSystem<(), bool, Marker>>::System,
         <Other as usf_ecs::__private::IntoSystem<(), bool, OtherMarker>>::System,
     >
@@ -158,13 +158,13 @@ where
     {
         let first = usf_ecs::IntoSystem::into_system(self);
         let second = usf_ecs::IntoSystem::into_system(other);
-        usf_ecs::__private::bevy_ecs::schedule::SystemCondition::xnor(first, second)
+        bevy_ecs::schedule::SystemCondition::xnor(first, second)
     }
 
     fn xor<Other, OtherMarker>(
         self,
         other: Other,
-    ) -> usf_ecs::__private::bevy_ecs::schedule::Xor<
+    ) -> bevy_ecs::schedule::Xor<
         <Self as usf_ecs::__private::IntoSystem<(), bool, Marker>>::System,
         <Other as usf_ecs::__private::IntoSystem<(), bool, OtherMarker>>::System,
     >
@@ -175,7 +175,7 @@ where
     {
         let first = usf_ecs::IntoSystem::into_system(self);
         let second = usf_ecs::IntoSystem::into_system(other);
-        usf_ecs::__private::bevy_ecs::schedule::SystemCondition::xor(first, second)
+        bevy_ecs::schedule::SystemCondition::xor(first, second)
     }
 }
 

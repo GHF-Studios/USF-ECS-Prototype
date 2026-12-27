@@ -183,7 +183,7 @@ pub fn derive(input: DeriveInput) -> TokenStream {
             {
                 type MutItem<#item_lifetime> = #mutable_item_type;
                 fn map_mut<'__world, '__state>(
-                    item: <Self::Backend as ::usf_ecs::__private::bevy_ecs::query::QueryData>::Item<'__world, '__state>,
+                    item: <Self::Backend as ::usf_ecs::__private::BackendQueryData>::Item<'__world, '__state>,
                 ) -> Self::MutItem<'__world>
                 where Self::Backend: '__world + '__state {
                     let (#(#backend_locals,)*) = item;
@@ -204,7 +204,7 @@ pub fn derive(input: DeriveInput) -> TokenStream {
             type Backend = #backend_tuple;
             type Item<#item_lifetime> = #query_item_type;
             fn map_read<'__world, '__state>(
-                item: <<Self::Backend as ::usf_ecs::__private::bevy_ecs::query::QueryData>::ReadOnly as ::usf_ecs::__private::bevy_ecs::query::QueryData>::Item<'__world, '__state>,
+                item: <<Self::Backend as ::usf_ecs::__private::BackendQueryData>::ReadOnly as ::usf_ecs::__private::BackendQueryData>::Item<'__world, '__state>,
             ) -> Self::Item<'__world>
             where Self::Backend: '__world + '__state {
                 #map_read

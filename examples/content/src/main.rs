@@ -73,9 +73,12 @@ fn spawn_bodies(mut commands: Commands) {
 }
 
 fn advance(mut bodies: Query<(&'static mut Position, &'static Velocity)>, mut tick: ResMut<Tick>) {
-    for (mut position, velocity) in bodies.iter_mut() {
-        position.0 += velocity.0;
-    }
+    bodies
+        .par_iter_mut()
+        .batching_strategy(BatchingStrategy::fixed(1))
+        .for_each(|(mut position, velocity)| {
+            position.0 += velocity.0;
+        });
     tick.0 += 1;
 }
 
@@ -109,6 +112,10 @@ fn report_when_configured(report: If<Res<OptionalReport>>) {
 
 fn request_report(mut pending: Deferred<PendingReport>) {
     pending.0 = true;
+}
+
+fn report_world_entity_count(world: &mut WorldMut<'_>) {
+    println!("exclusive world entity count: {}", world.entity_count());
 }
 
 #[derive(SystemInput, FromInput)]
@@ -203,7 +210,8 @@ fn main() {
         .add_systems(FixedUpdate, advance.in_set(MotionSet))
         .add_systems(Update, report)
         .add_systems(Update, report_when_configured)
-        .add_systems(Update, request_report);
+        .add_systems(Update, request_report)
+        .add_systems(Last, exclusive_system(report_world_entity_count));
 
     let parent = app.world_mut().spawn_empty().id();
     let child = app.world_mut().spawn_empty().id();

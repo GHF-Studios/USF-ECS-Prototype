@@ -206,7 +206,7 @@ where
     fn set_last_run(&mut self, last_run: crate::ChangeTick) {
         crate::__private::System::set_last_run(
             self,
-            crate::__private::bevy_ecs::change_detection::Tick::new(last_run.get()),
+            crate::__private::BackendTick::new(last_run.get()),
         );
     }
 }

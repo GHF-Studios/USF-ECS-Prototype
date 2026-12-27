@@ -11,9 +11,24 @@ pub enum ScheduleExecutor {
 /// A requested schedule execution strategy is unavailable in this build.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScheduleExecutorError {
+    /// The requested schedule has not been initialized in this app.
+    ScheduleNotFound,
     /// The app was built without the `multi_threaded` feature.
     MultiThreadedUnavailable,
 }
+
+impl core::fmt::Display for ScheduleExecutorError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::ScheduleNotFound => f.write_str("schedule was not found in the app"),
+            Self::MultiThreadedUnavailable => {
+                f.write_str("multi-threaded schedule execution is unavailable in this build")
+            }
+        }
+    }
+}
+
+impl core::error::Error for ScheduleExecutorError {}
 
 /// How much schedule structure to remove with a system set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

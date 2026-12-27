@@ -21,6 +21,66 @@ pub trait SystemFunction<Marker> {
     fn register_sub_app_schedule(self, app: &mut crate::SubApp, schedule: Schedule);
 }
 
+/// A whole-world system authored against [`usf_ecs::WorldMut`] rather than a
+/// set of individual system parameters. This is the USF form of an exclusive
+/// ECS system; it participates in ordinary schedule composition and ordering.
+pub struct ExclusiveSystem<F>(F);
+
+/// Adapt a whole-world function for use with `App::add_systems` or
+/// `SubApp::add_systems`.
+pub fn exclusive_system<F>(system: F) -> ExclusiveSystem<F>
+where
+    F: for<'w> FnMut(&mut usf_ecs::WorldMut<'w>) + Send + Sync + 'static,
+{
+    ExclusiveSystem(system)
+}
+
+#[doc(hidden)]
+pub struct ExclusiveSystemMarker;
+
+impl<F> IntoSystemConfigs<ExclusiveSystemMarker> for ExclusiveSystem<F>
+where
+    F: for<'w> FnMut(&mut usf_ecs::WorldMut<'w>) + Send + Sync + 'static,
+{
+    fn into_usf_configs(self) -> SystemConfigs {
+        let mut system = self.0;
+        let backend_system = move |world: &mut bevy_ecs::world::World| {
+            let mut view = usf_ecs::__private::world_mut_from_backend(world);
+            system(&mut view);
+        };
+        SystemConfigs {
+            inner: bevy_ecs::schedule::IntoScheduleConfigs::into_configs(backend_system),
+        }
+    }
+}
+
+impl<F> SystemFunction<ExclusiveSystemMarker> for ExclusiveSystem<F>
+where
+    F: for<'w> FnMut(&mut usf_ecs::WorldMut<'w>) + Send + Sync + 'static,
+{
+    fn register(self, app: &mut App, schedule: Schedule) {
+        self.into_usf_configs().register(app, schedule);
+    }
+
+    fn register_label<L: usf_ecs::ScheduleLabel>(self, app: &mut App, schedule: L) {
+        self.into_usf_configs().register_label(app, schedule);
+    }
+
+    fn register_sub_app_label<L: usf_ecs::ScheduleLabel>(
+        self,
+        app: &mut crate::SubApp,
+        schedule: L,
+    ) {
+        self.into_usf_configs()
+            .register_sub_app_label(app, schedule);
+    }
+
+    fn register_sub_app_schedule(self, app: &mut crate::SubApp, schedule: Schedule) {
+        self.into_usf_configs()
+            .register_sub_app_schedule(app, schedule);
+    }
+}
+
 /// A built-in or authored schedule accepted by one `add_systems` method.
 #[doc(hidden)]
 pub trait ScheduleTarget: Sized {
@@ -155,6 +215,9 @@ impl ScheduleTarget for Schedule {
         app: &mut App,
         executor: ScheduleExecutor,
     ) -> Result<(), ScheduleExecutorError> {
+        if app.inner.get_schedule(self.backend_label()).is_none() {
+            return Err(ScheduleExecutorError::ScheduleNotFound);
+        }
         executor.validate()?;
         app.inner
             .edit_schedule(self.backend_label(), |schedule| executor.apply(schedule));
@@ -166,6 +229,9 @@ impl ScheduleTarget for Schedule {
         app: &mut crate::SubApp,
         executor: ScheduleExecutor,
     ) -> Result<(), ScheduleExecutorError> {
+        if app.inner.get_schedule(self.backend_label()).is_none() {
+            return Err(ScheduleExecutorError::ScheduleNotFound);
+        }
         executor.validate()?;
         app.inner
             .edit_schedule(self.backend_label(), |schedule| executor.apply(schedule));
@@ -280,6 +346,13 @@ impl<L: usf_ecs::ScheduleLabel> ScheduleTarget for L {
         app: &mut App,
         executor: ScheduleExecutor,
     ) -> Result<(), ScheduleExecutorError> {
+        if app
+            .inner
+            .get_schedule(BackendScheduleLabel(self.clone()))
+            .is_none()
+        {
+            return Err(ScheduleExecutorError::ScheduleNotFound);
+        }
         executor.validate()?;
         app.inner
             .edit_schedule(BackendScheduleLabel(self), |schedule| {
@@ -293,6 +366,13 @@ impl<L: usf_ecs::ScheduleLabel> ScheduleTarget for L {
         app: &mut crate::SubApp,
         executor: ScheduleExecutor,
     ) -> Result<(), ScheduleExecutorError> {
+        if app
+            .inner
+            .get_schedule(BackendScheduleLabel(self.clone()))
+            .is_none()
+        {
+            return Err(ScheduleExecutorError::ScheduleNotFound);
+        }
         executor.validate()?;
         app.inner
             .edit_schedule(BackendScheduleLabel(self), |schedule| {

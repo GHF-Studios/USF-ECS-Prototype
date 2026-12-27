@@ -103,9 +103,10 @@ fn expand(tokens: TokenStream2, input: DeriveInput) -> syn::Result<TokenStream2>
     let system_param_generics = generics.clone();
     let mut read_only_generics = generics.clone();
     for field_type in &field_types {
-        read_only_generics.make_where_clause().predicates.push(
-            parse_quote!(#field_type: ::usf_ecs::__private::bevy_ecs::system::ReadOnlySystemParam),
-        );
+        read_only_generics
+            .make_where_clause()
+            .predicates
+            .push(parse_quote!(#field_type: ::usf_ecs::__private::ReadOnlySystemParam));
     }
 
     let non_lifetime_params: Vec<&GenericParam> = generics
@@ -198,9 +199,9 @@ fn expand(tokens: TokenStream2, input: DeriveInput) -> syn::Result<TokenStream2>
             {
                 fn build(
                     self,
-                    world: &mut ::usf_ecs::__private::bevy_ecs::world::World,
+                    world: &mut ::usf_ecs::__private::BackendWorld,
                 ) -> <#name #param_ty_generics as
-                    ::usf_ecs::__private::bevy_ecs::system::SystemParam>::State
+                    ::usf_ecs::__private::SystemParam>::State
                 {
                     let #builder_pattern = self;
                     #state_name {
@@ -233,74 +234,74 @@ fn expand(tokens: TokenStream2, input: DeriveInput) -> syn::Result<TokenStream2>
             #[doc(hidden)]
             #state_visibility struct #state_name<#state_generic_declarations> #state_where {
                 state: <#field_alias<'static, 'static, #state_generic_arguments> as
-                    ::usf_ecs::__private::bevy_ecs::system::SystemParam>::State,
+                    ::usf_ecs::__private::SystemParam>::State,
             }
 
             unsafe impl #param_impl_generics
-                ::usf_ecs::__private::bevy_ecs::system::SystemParam
+                ::usf_ecs::__private::SystemParam
                 for #name #param_ty_generics #param_where
             {
                 type State = #state_name<#state_generic_arguments>;
                 type Item<'world, 'state> = #name<#item_arguments>;
 
-                fn init_state(world: &mut ::usf_ecs::__private::bevy_ecs::world::World) -> Self::State {
+                fn init_state(world: &mut ::usf_ecs::__private::BackendWorld) -> Self::State {
                     #state_name {
                         state: <#field_alias<'_, '_, #state_generic_arguments> as
-                            ::usf_ecs::__private::bevy_ecs::system::SystemParam>::init_state(world),
+                            ::usf_ecs::__private::SystemParam>::init_state(world),
                     }
                 }
 
                 fn init_access(
                     state: &Self::State,
-                    system_meta: &mut ::usf_ecs::__private::bevy_ecs::system::SystemMeta,
-                    system_access: &mut ::usf_ecs::__private::bevy_ecs::system::SystemAccess,
-                    world: &mut ::usf_ecs::__private::bevy_ecs::world::World,
+                    system_meta: &mut ::usf_ecs::__private::SystemMeta,
+                    system_access: &mut ::usf_ecs::__private::SystemAccess,
+                    world: &mut ::usf_ecs::__private::BackendWorld,
                 ) {
                     <#field_alias<'_, '_, #state_generic_arguments> as
-                        ::usf_ecs::__private::bevy_ecs::system::SystemParam>::init_access(
+                        ::usf_ecs::__private::SystemParam>::init_access(
                             &state.state, system_meta, system_access, world,
                         );
                 }
 
                 fn apply(
                     state: &mut Self::State,
-                    system_meta: &::usf_ecs::__private::bevy_ecs::system::SystemMeta,
-                    world: &mut ::usf_ecs::__private::bevy_ecs::world::World,
+                    system_meta: &::usf_ecs::__private::SystemMeta,
+                    world: &mut ::usf_ecs::__private::BackendWorld,
                 ) {
                     <#field_alias<'_, '_, #state_generic_arguments> as
-                        ::usf_ecs::__private::bevy_ecs::system::SystemParam>::apply(
+                        ::usf_ecs::__private::SystemParam>::apply(
                             &mut state.state, system_meta, world,
                         );
                 }
 
                 fn queue(
                     state: &mut Self::State,
-                    system_meta: &::usf_ecs::__private::bevy_ecs::system::SystemMeta,
-                    world: ::usf_ecs::__private::bevy_ecs::world::DeferredWorld,
+                    system_meta: &::usf_ecs::__private::SystemMeta,
+                    world: ::usf_ecs::__private::BackendDeferredWorld,
                 ) {
                     <#field_alias<'_, '_, #state_generic_arguments> as
-                        ::usf_ecs::__private::bevy_ecs::system::SystemParam>::queue(
+                        ::usf_ecs::__private::SystemParam>::queue(
                             &mut state.state, system_meta, world,
                         );
                 }
 
                 unsafe fn get_param<'world, 'state>(
                     state: &'state mut Self::State,
-                    system_meta: &::usf_ecs::__private::bevy_ecs::system::SystemMeta,
-                    world: ::usf_ecs::__private::bevy_ecs::world::unsafe_world_cell::UnsafeWorldCell<'world>,
-                    change_tick: ::usf_ecs::__private::bevy_ecs::change_detection::Tick,
+                    system_meta: &::usf_ecs::__private::SystemMeta,
+                    world: ::usf_ecs::__private::BackendUnsafeWorldCell<'world>,
+                    change_tick: ::usf_ecs::__private::BackendTick,
                 ) -> ::core::result::Result<
                     Self::Item<'world, 'state>,
-                    ::usf_ecs::__private::bevy_ecs::system::SystemParamValidationError,
+                    ::usf_ecs::__private::SystemParamValidationError,
                 > {
                     let #field_pattern = &mut state.state;
                     #(
                         let #locals = unsafe {
-                            <#field_types as ::usf_ecs::__private::bevy_ecs::system::SystemParam>::get_param(
+                            <#field_types as ::usf_ecs::__private::SystemParam>::get_param(
                                 #locals, system_meta, world, change_tick,
                             )
                         }.map_err(|err| {
-                            ::usf_ecs::__private::bevy_ecs::system::SystemParamValidationError::new::<Self>(
+                            ::usf_ecs::__private::SystemParamValidationError::new::<Self>(
                                 err.skipped, #validation_messages, #field_names,
                             )
                         })?;
@@ -310,7 +311,7 @@ fn expand(tokens: TokenStream2, input: DeriveInput) -> syn::Result<TokenStream2>
             }
 
             unsafe impl #read_only_impl_generics
-                ::usf_ecs::__private::bevy_ecs::system::ReadOnlySystemParam
+                ::usf_ecs::__private::ReadOnlySystemParam
                 for #name #read_only_ty_generics #read_only_where
             {}
 

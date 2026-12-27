@@ -27,7 +27,10 @@ pub use schedule::{
 pub use sub_app::SubApp;
 #[doc(hidden)]
 pub use system::ScheduleTarget;
-pub use system::{IntoSystemConfigs, IntoSystemSetConfigs, SystemConfigs, SystemFunction};
+pub use system::{
+    ExclusiveSystem, IntoSystemConfigs, IntoSystemSetConfigs, SystemConfigs, SystemFunction,
+    exclusive_system,
+};
 pub use task_pool::{TaskPoolOptions, TaskPoolPlugin, TaskPoolThreadAssignmentPolicy};
 
 pub const SUBSTRATE_VERSION: &str = "0.20.1";
@@ -39,14 +42,15 @@ pub mod prelude {
         resource_changed_or_removed, resource_equals, resource_exists, resource_exists_and,
         resource_exists_and_changed, resource_exists_and_equals, resource_removed, run_once,
     };
+    pub use crate::exclusive_system;
     pub use crate::{
-        App, AppExit, AppLifecycleState, ErrorPolicy, First, FixedFirst, FixedLast,
-        FixedPostUpdate, FixedPreUpdate, FixedUpdate, IntoSystemConfigs, IntoSystemSetConfigs,
-        Last, Plugin, PluginGroup, PluginGroupBuilder, PostStartup, PostUpdate, PreStartup,
-        PreUpdate, RunFixedMainLoop, Schedule, ScheduleCleanupPolicy, ScheduleEditError,
-        ScheduleExecutor, ScheduleExecutorError, ScheduleInspection, SpawnScene, Startup, SubApp,
-        SystemCondition, SystemConfigs, SystemFunction, TaskPoolOptions, TaskPoolPlugin,
-        TaskPoolThreadAssignmentPolicy, Update,
+        App, AppExit, AppLifecycleState, ErrorPolicy, ExclusiveSystem, First, FixedFirst,
+        FixedLast, FixedPostUpdate, FixedPreUpdate, FixedUpdate, IntoSystemConfigs,
+        IntoSystemSetConfigs, Last, Plugin, PluginGroup, PluginGroupBuilder, PostStartup,
+        PostUpdate, PreStartup, PreUpdate, RunFixedMainLoop, Schedule, ScheduleCleanupPolicy,
+        ScheduleEditError, ScheduleExecutor, ScheduleExecutorError, ScheduleInspection, SpawnScene,
+        Startup, SubApp, SystemCondition, SystemConfigs, SystemFunction, TaskPoolOptions,
+        TaskPoolPlugin, TaskPoolThreadAssignmentPolicy, Update,
     };
     pub use usf_ecs::prelude::*;
 }
