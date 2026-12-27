@@ -17,6 +17,24 @@ struct Tick(u32);
 
 struct OptionalReport;
 
+#[derive(Default)]
+struct PendingReport(bool);
+
+impl FromWorld for PendingReport {
+    fn from_world(_: &mut WorldMut<'_>) -> Self {
+        Self::default()
+    }
+}
+
+impl SystemBuffer for PendingReport {
+    fn queue(&mut self, _: &mut DeferredWorld<'_>) {
+        if self.0 {
+            println!("custom deferred buffer applied");
+            self.0 = false;
+        }
+    }
+}
+
 #[derive(FromWorld)]
 struct PositionThreshold {
     minimum: f64,
@@ -58,15 +76,14 @@ fn report(
     tick: Res<Tick>,
     optional_report: Option<Res<OptionalReport>>,
     run: SystemChangeTick,
-    name: SystemName,
+    _name: SystemName,
 ) {
     let positions: Vec<_> = bodies
         .iter_sorted_by(|left, right| left.0.total_cmp(&right.0))
         .map(|position| position.0)
         .collect();
     println!(
-        "{} at {:?} (previous {:?}): tick {} positions {positions:?}",
-        name,
+        "at {:?} (previous {:?}): tick {} positions {positions:?}",
         run.this_run(),
         run.last_run(),
         tick.0,
@@ -80,6 +97,10 @@ fn report(
 fn report_when_configured(report: If<Res<OptionalReport>>) {
     let _ = report;
     println!("optional report is enabled");
+}
+
+fn request_report(mut pending: Deferred<PendingReport>) {
+    pending.0 = true;
 }
 
 #[derive(SystemInput, FromInput)]
@@ -120,7 +141,8 @@ fn main() {
         .add_systems(Startup, spawn_bodies)
         .add_systems(FixedUpdate, advance.in_set(MotionSet))
         .add_systems(Update, report)
-        .add_systems(Update, report_when_configured);
+        .add_systems(Update, report_when_configured)
+        .add_systems(Update, request_report);
 
     // Direct schedule calls are useful for a deterministic content example.
     // A real host normally calls app.update(), which runs the main schedule

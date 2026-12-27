@@ -1,5 +1,6 @@
 use crate::{WorldMut, WorldRef};
 
+mod deferred;
 mod from_world;
 mod input;
 mod local;
@@ -7,6 +8,7 @@ mod metadata;
 mod param;
 mod registry;
 
+pub use deferred::{Deferred, SystemBuffer};
 pub use from_world::FromWorld;
 /// A value accepted as a system parameter by the USF scheduling surface.
 /// Backend scheduling and access analysis are implemented by the ECS substrate.

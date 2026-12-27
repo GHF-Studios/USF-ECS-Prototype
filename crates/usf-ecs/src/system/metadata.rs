@@ -25,7 +25,8 @@ pub struct SystemName {
 }
 
 impl SystemName {
-    /// Return the system name as a borrowed string.
+    /// Return the system name as a borrowed string. Without the USF ECS
+    /// `debug` feature, the substrate may return a placeholder name.
     pub fn as_str(&self) -> &str {
         self.inner.as_str()
     }

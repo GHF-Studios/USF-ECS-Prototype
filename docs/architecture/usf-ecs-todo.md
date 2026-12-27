@@ -15,6 +15,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [x] Use exact-one and non-empty query parameters, read/write combinations, ordered many-entity access with structured errors, fixed-size many-fetches, read-only and mutable persistent query states, and parallel whole-query visits. Mutable many-entity iteration is a borrow-shrinking cursor because the backend does not expose it as an ordinary iterator.
 - [x] Access thread-safe resources and thread-affine local resources from systems.
 - [x] Use optional `Option<P>` parameters, skipped-system `If<P>`, and system name/change-tick metadata through USF imports.
+- [x] Define custom deferred system buffers through `SystemBuffer` and `Deferred<T>`, initialized with the USF `FromWorld` contract and applied through USF `WorldMut` / `DeferredWorld`.
 - [x] Queue common entity/component/resource changes, custom commands, batch spawns, hierarchy changes, messages, and triggered events. `Commands::spawn(...).insert(...).id()` and checked `Commands::get_entity` are supported; deferred batch spawn still returns no per-entity handles.
 - [x] Register typed buffered messages, global and entity-targeted triggered events, and app-level observer callbacks. Readers expose unread length/emptiness and cursor clearing; writers support batches.
 - [x] Track added/changed component and resource state, read component removals with independent per-system cursors, and explicitly mark values changed. `Ref`/`Mut` and resource handles expose last-change ticks through USF `ChangeTick` values.
