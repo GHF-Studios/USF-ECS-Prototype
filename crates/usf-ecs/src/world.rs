@@ -750,6 +750,27 @@ impl EntityRef<'_> {
             .get_ref::<Component<T, S>>()
             .map(|component| ComponentRef::new(component.map(Component::as_inner)))
     }
+
+    /// Fetch several components from this entity as one authored query-data
+    /// item. The result is tied to this read borrow and reports either an
+    /// unregistered component type or a live entity that does not match the
+    /// requested data shape.
+    pub fn get_components<D>(&self) -> Result<D::Item<'_>, crate::QueryEntityError>
+    where
+        D: crate::__private::EntityQueryDataBackend<TableStorage>,
+    {
+        self.get_components_with_storage::<D, TableStorage>()
+    }
+
+    /// Storage-explicit form of [`get_components`](Self::get_components).
+    pub fn get_components_with_storage<D, S>(&self) -> Result<D::Item<'_>, crate::QueryEntityError>
+    where
+        S: Storage,
+        D: crate::__private::EntityQueryDataBackend<S>,
+    {
+        <D as crate::__private::EntityQueryDataBackend<S>>::get_components(&self.inner)
+            .map_err(|error| crate::QueryEntityError::from_component_access(self.id(), error))
+    }
 }
 
 /// A checked mutable view of one entity.
@@ -772,10 +793,57 @@ impl<'w> EntityMut<'w> {
             .get_ref::<Component<T, S>>()
             .map(|component| ComponentRef::new(component.map(Component::as_inner)))
     }
+    /// Fetch several components from this entity as one read-only authored
+    /// query-data item.
+    pub fn get_components<D>(&self) -> Result<D::Item<'_>, crate::QueryEntityError>
+    where
+        D: crate::__private::EntityQueryDataBackend<TableStorage>,
+    {
+        <D as crate::__private::EntityQueryDataBackend<TableStorage>>::get_components_from_mutable_entity(
+            &self.inner,
+        )
+        .map_err(|error| crate::QueryEntityError::from_component_access(self.id(), error))
+    }
+    /// Storage-explicit form of [`get_components`](Self::get_components).
+    pub fn get_components_with_storage<D, S>(&self) -> Result<D::Item<'_>, crate::QueryEntityError>
+    where
+        S: Storage,
+        D: crate::__private::EntityQueryDataBackend<S>,
+    {
+        <D as crate::__private::EntityQueryDataBackend<S>>::get_components_from_mutable_entity(
+            &self.inner,
+        )
+        .map_err(|error| crate::QueryEntityError::from_component_access(self.id(), error))
+    }
     pub fn get_mut<T: ComponentType, S: Storage>(&mut self) -> Option<ComponentMut<'_, T, S>> {
         self.inner
             .get_mut::<Component<T, S>>()
             .map(ComponentMut::new)
+    }
+
+    /// Fetch several components from this entity as one authored mutable
+    /// query-data item. Bevy checks the requested shape for mutable aliases
+    /// before returning access. The result is tied to this mutable borrow.
+    pub fn get_components_mut<D>(&mut self) -> Result<D::MutItem<'_>, crate::QueryEntityError>
+    where
+        D: crate::__private::MutableEntityQueryDataBackend<TableStorage>,
+    {
+        self.get_components_mut_with_storage::<D, TableStorage>()
+    }
+
+    /// Storage-explicit form of [`get_components_mut`](Self::get_components_mut).
+    pub fn get_components_mut_with_storage<D, S>(
+        &mut self,
+    ) -> Result<D::MutItem<'_>, crate::QueryEntityError>
+    where
+        S: Storage,
+        D: crate::__private::MutableEntityQueryDataBackend<S>,
+    {
+        let entity = self.id();
+        <D as crate::__private::MutableEntityQueryDataBackend<S>>::get_components_mut(
+            &mut self.inner,
+        )
+        .map_err(|error| crate::QueryEntityError::from_component_access(entity, error))
     }
     pub fn insert<T: ComponentType>(&mut self, value: T) -> &mut Self {
         self.insert_component(Component::<T, TableStorage>::new(value))
@@ -792,6 +860,11 @@ impl<'w> EntityMut<'w> {
         value: Component<T, S>,
     ) -> &mut Self {
         self.inner.insert(value);
+        self
+    }
+    /// Insert all components represented by a bundle into this entity.
+    pub fn insert_bundle<B: Bundle>(&mut self, bundle: B) -> &mut Self {
+        self.inner.insert(bundle.into_backend());
         self
     }
     pub fn remove<T: ComponentType, S: Storage>(&mut self) -> Option<T> {

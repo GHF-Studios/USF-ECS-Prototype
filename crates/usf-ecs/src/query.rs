@@ -312,6 +312,9 @@ pub struct Has<T>(PhantomData<T>);
 pub enum QueryEntityError {
     /// The entity ID is not currently alive in the queried world.
     NotSpawned(Entity),
+    /// At least one component in a direct entity-data access was never
+    /// registered in the world.
+    ComponentNotRegistered,
     /// The entity is alive but does not satisfy the query data or filter.
     QueryDoesNotMatch(Entity),
     /// A mutable multi-fetch requested the same entity more than once.
@@ -332,12 +335,29 @@ impl QueryEntityError {
             }
         }
     }
+
+    pub(crate) fn from_component_access(
+        entity: Entity,
+        error: bevy_ecs::query::QueryAccessError,
+    ) -> Self {
+        match error {
+            bevy_ecs::query::QueryAccessError::ComponentNotRegistered => {
+                Self::ComponentNotRegistered
+            }
+            bevy_ecs::query::QueryAccessError::EntityDoesNotMatch => {
+                Self::QueryDoesNotMatch(entity)
+            }
+        }
+    }
 }
 
 impl core::fmt::Display for QueryEntityError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::NotSpawned(entity) => write!(f, "entity {entity:?} is not spawned"),
+            Self::ComponentNotRegistered => {
+                f.write_str("a component in the requested entity data is not registered")
+            }
             Self::QueryDoesNotMatch(entity) => {
                 write!(f, "entity {entity:?} does not match the query")
             }
@@ -439,6 +459,48 @@ pub trait QueryDataBackend<S: Storage>: Send + Sync + 'static {
         Self::Backend: 'w + 's;
 }
 
+/// Entity-local query access bridge. The bounds live behind this trait so
+/// authored APIs can stay in USF query-data terms instead of naming Bevy's
+/// fetch traits.
+#[doc(hidden)]
+pub trait EntityQueryDataBackend<S: Storage>: QueryDataBackend<S> {
+    fn get_components<'a>(
+        entity: &bevy_ecs::world::EntityRef<'a>,
+    ) -> Result<Self::Item<'a>, bevy_ecs::query::QueryAccessError>
+    where
+        Self: Sized;
+
+    fn get_components_from_mutable_entity<'a, 'world>(
+        entity: &'a bevy_ecs::world::EntityWorldMut<'world>,
+    ) -> Result<Self::Item<'a>, bevy_ecs::query::QueryAccessError>
+    where
+        Self: Sized;
+}
+
+impl<S, D> EntityQueryDataBackend<S> for D
+where
+    S: Storage,
+    D: QueryDataBackend<S>,
+    <D::Backend as bevy_ecs::query::QueryData>::ReadOnly:
+        bevy_ecs::query::ReleaseStateQueryData + bevy_ecs::query::SingleEntityQueryData,
+{
+    fn get_components<'a>(
+        entity: &bevy_ecs::world::EntityRef<'a>,
+    ) -> Result<Self::Item<'a>, bevy_ecs::query::QueryAccessError> {
+        entity
+            .get_components::<<Self::Backend as bevy_ecs::query::QueryData>::ReadOnly>()
+            .map(Self::map_read)
+    }
+
+    fn get_components_from_mutable_entity<'a, 'world>(
+        entity: &'a bevy_ecs::world::EntityWorldMut<'world>,
+    ) -> Result<Self::Item<'a>, bevy_ecs::query::QueryAccessError> {
+        entity
+            .get_components::<<Self::Backend as bevy_ecs::query::QueryData>::ReadOnly>()
+            .map(Self::map_read)
+    }
+}
+
 /// A query-data shape accepted by USF queries.
 pub trait QueryData<S: Storage>: QueryDataBackend<S> {}
 impl<S: Storage, D: QueryDataBackend<S>> QueryData<S> for D {}
@@ -455,6 +517,32 @@ pub trait MutableQueryDataBackend<S: Storage>: QueryDataBackend<S> {
     ) -> Self::MutItem<'w>
     where
         Self::Backend: 'w + 's;
+}
+
+/// Mutable entity-local access bridge, kept separate from ordinary query
+/// iteration so only mutable query-data shapes can request the operation.
+#[doc(hidden)]
+pub trait MutableEntityQueryDataBackend<S: Storage>: MutableQueryDataBackend<S> {
+    fn get_components_mut<'a, 'world>(
+        entity: &'a mut bevy_ecs::world::EntityWorldMut<'world>,
+    ) -> Result<Self::MutItem<'a>, bevy_ecs::query::QueryAccessError>
+    where
+        Self: Sized;
+}
+
+impl<S, D> MutableEntityQueryDataBackend<S> for D
+where
+    S: Storage,
+    D: MutableQueryDataBackend<S>,
+    D::Backend: bevy_ecs::query::ReleaseStateQueryData + bevy_ecs::query::SingleEntityQueryData,
+{
+    fn get_components_mut<'a, 'world>(
+        entity: &'a mut bevy_ecs::world::EntityWorldMut<'world>,
+    ) -> Result<Self::MutItem<'a>, bevy_ecs::query::QueryAccessError> {
+        entity
+            .get_components_mut::<Self::Backend>()
+            .map(Self::map_mut)
+    }
 }
 
 /// A query-data shape accepted by operations that support mutable fetching.

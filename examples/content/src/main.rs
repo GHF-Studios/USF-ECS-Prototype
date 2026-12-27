@@ -6,6 +6,13 @@ struct Position(f64);
 #[derive(Component)]
 struct Velocity(f64);
 
+#[derive(Default)]
+struct TotalImpact(f64);
+
+struct Impact(f64);
+
+struct TargetedImpact(f64);
+
 #[derive(Component)]
 #[relationship(relationship_target = Children)]
 struct ChildOf(#[entities] Entity);
@@ -88,6 +95,26 @@ fn advance(mut bodies: Query<(&'static mut Position, &'static Velocity)>, mut ti
     tick.0 += 1;
 }
 
+fn observe_impact(
+    impact: On<Impact>,
+    mut total: ResMut<TotalImpact>,
+    mut positions: Query<&'static mut Position>,
+) {
+    total.0 += impact.as_inner().0;
+    for mut position in positions.iter_mut() {
+        position.0 += impact.as_inner().0;
+    }
+}
+
+fn observe_targeted_impact(
+    impact: OnEntity<TargetedImpact>,
+    mut positions: Query<&'static mut Position>,
+) {
+    if let Ok(mut position) = positions.get_mut(impact.target()) {
+        position.0 += impact.as_inner().0;
+    }
+}
+
 fn report(
     mut bodies: Query<(&'static Position, &'static Velocity)>,
     tick: Res<Tick>,
@@ -165,6 +192,13 @@ fn count_above_world_threshold(
 
 fn verify_relationship_lifecycle() {
     let mut app = App::new();
+    app.init_resource::<TotalImpact>()
+        .add_observer_system(observe_impact)
+        .add_entity_observer_system(observe_targeted_impact);
+    let impact_target = app.world_mut().spawn(Position(0.0)).id();
+    app.world_mut().trigger(Impact(0.25));
+    app.world_mut()
+        .trigger_for(impact_target, TargetedImpact(0.5));
     let first_target = app.world_mut().spawn_empty().id();
     let second_target = app.world_mut().spawn_empty().id();
     let source = app.world_mut().spawn_empty().id();
@@ -214,6 +248,28 @@ fn verify_relationship_lifecycle() {
     );
 }
 
+fn demonstrate_entity_component_access(app: &mut App) {
+    let mut world = app.world_mut();
+    let mut entity = world.spawn((Position(1.0), Velocity(2.0)));
+    let (position, velocity) = entity
+        .get_components::<(&'static Position, &'static Velocity)>()
+        .expect("new entity has both components");
+    println!(
+        "entity grouped read: position={}, velocity={}",
+        position.0, velocity.0
+    );
+
+    let (mut position, mut velocity) = entity
+        .get_components_mut::<(&'static mut Position, &'static mut Velocity)>()
+        .expect("distinct components permit grouped mutable access");
+    position.0 += velocity.0;
+    velocity.0 = 0.0;
+    let updated = (Position(position.0), Velocity(velocity.0));
+    drop((position, velocity));
+
+    entity.insert_bundle(updated);
+}
+
 fn initialize_tick(app: &mut App) {
     app.init_resource::<Tick>();
 }
@@ -227,6 +283,7 @@ plugin_group! {
 fn main() {
     verify_relationship_lifecycle();
     let mut app = App::new();
+    demonstrate_entity_component_access(&mut app);
     app.insert_sub_app(RenderApp, SubApp::new())
         .insert_sub_app("tools", SubApp::new());
     println!(

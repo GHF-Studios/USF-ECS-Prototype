@@ -511,6 +511,10 @@ pub fn derive_bundle(input: TokenStream) -> TokenStream {
     let tuple_type = quote!((#(#tuple_types,)*));
     let expanded = quote! {
         impl #impl_generics ::usf_ecs::Bundle for #name #type_generics #where_clause {
+            type Backend = #tuple_type;
+            fn into_backend(self) -> Self::Backend {
+                #bundle
+            }
             fn spawn_many_into<I>(bundles: I, world: &mut ::usf_ecs::WorldMut<'_>) -> ::std::vec::Vec<::usf_ecs::Entity>
             where I: ::std::iter::IntoIterator<Item = Self> {
                 <#tuple_type as ::usf_ecs::Bundle>::spawn_many_into(

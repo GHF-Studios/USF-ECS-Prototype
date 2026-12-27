@@ -1,8 +1,51 @@
-use usf_ecs::{Commands, Entity, ObserverId};
+use usf_ecs::{Commands, Entity, IntoEntityObserverSystem, IntoObserverSystem, ObserverId};
 
 use crate::{App, SubApp};
 
 impl App {
+    /// Register a system for globally triggered event payloads of type `T`.
+    /// The system takes `usf_ecs::On<T>` first, then any supported USF system
+    /// parameters.
+    pub fn add_observer_system<T, Marker, S>(&mut self, observer: S) -> &mut Self
+    where
+        T: Send + Sync + 'static,
+        S: IntoObserverSystem<T, Marker> + 'static,
+    {
+        self.add_observer_system_with_id(observer);
+        self
+    }
+
+    /// Register a global observer system and return its identity for removal.
+    pub fn add_observer_system_with_id<T, Marker, S>(&mut self, observer: S) -> ObserverId
+    where
+        T: Send + Sync + 'static,
+        S: IntoObserverSystem<T, Marker> + 'static,
+    {
+        self.world_mut().add_observer_system(observer)
+    }
+
+    /// Register a system for entity-targeted event payloads of type `T`.
+    /// The system takes `usf_ecs::OnEntity<T>` first, then any supported USF
+    /// system parameters.
+    pub fn add_entity_observer_system<T, Marker, S>(&mut self, observer: S) -> &mut Self
+    where
+        T: Send + Sync + 'static,
+        S: IntoEntityObserverSystem<T, Marker> + 'static,
+    {
+        self.add_entity_observer_system_with_id(observer);
+        self
+    }
+
+    /// Register an entity-event observer system and return its identity for
+    /// removal.
+    pub fn add_entity_observer_system_with_id<T, Marker, S>(&mut self, observer: S) -> ObserverId
+    where
+        T: Send + Sync + 'static,
+        S: IntoEntityObserverSystem<T, Marker> + 'static,
+    {
+        self.world_mut().add_entity_observer_system(observer)
+    }
+
     /// Register a callback for a globally triggered event payload.
     pub fn add_observer<T, F>(&mut self, observer: F) -> &mut Self
     where
@@ -99,6 +142,49 @@ impl App {
 }
 
 impl SubApp {
+    /// Register a system for globally triggered event payloads of type `T`.
+    /// The system takes `usf_ecs::On<T>` first, then any supported USF system
+    /// parameters.
+    pub fn add_observer_system<T, Marker, S>(&mut self, observer: S) -> &mut Self
+    where
+        T: Send + Sync + 'static,
+        S: IntoObserverSystem<T, Marker> + 'static,
+    {
+        self.add_observer_system_with_id(observer);
+        self
+    }
+
+    /// Register a global observer system and return its identity for removal.
+    pub fn add_observer_system_with_id<T, Marker, S>(&mut self, observer: S) -> ObserverId
+    where
+        T: Send + Sync + 'static,
+        S: IntoObserverSystem<T, Marker> + 'static,
+    {
+        self.world_mut().add_observer_system(observer)
+    }
+
+    /// Register a system for entity-targeted event payloads of type `T`.
+    /// The system takes `usf_ecs::OnEntity<T>` first, then any supported USF
+    /// system parameters.
+    pub fn add_entity_observer_system<T, Marker, S>(&mut self, observer: S) -> &mut Self
+    where
+        T: Send + Sync + 'static,
+        S: IntoEntityObserverSystem<T, Marker> + 'static,
+    {
+        self.add_entity_observer_system_with_id(observer);
+        self
+    }
+
+    /// Register an entity-event observer system and return its identity for
+    /// removal.
+    pub fn add_entity_observer_system_with_id<T, Marker, S>(&mut self, observer: S) -> ObserverId
+    where
+        T: Send + Sync + 'static,
+        S: IntoEntityObserverSystem<T, Marker> + 'static,
+    {
+        self.world_mut().add_entity_observer_system(observer)
+    }
+
     /// Register a callback for a globally triggered event payload.
     pub fn add_observer<T, F>(&mut self, observer: F) -> &mut Self
     where

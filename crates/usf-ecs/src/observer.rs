@@ -17,12 +17,12 @@ pub type OnEntity<'w, 't, T> = bevy_ecs::observer::On<'w, 't, crate::EntityEvent
 ///
 /// Observer functions use [`On<T>`] as their first parameter and may request
 /// any other USF system parameters after it.
-pub trait IntoObserverSystem<T, Marker>:
+pub trait IntoObserverSystem<T: Send + Sync + 'static, Marker>:
     crate::__private::IntoObserverSystem<crate::Event<T>, Marker>
 {
 }
 
-impl<T, Marker, S> IntoObserverSystem<T, Marker> for S where
+impl<T: Send + Sync + 'static, Marker, S> IntoObserverSystem<T, Marker> for S where
     S: crate::__private::IntoObserverSystem<crate::Event<T>, Marker>
 {
 }
@@ -31,13 +31,13 @@ impl<T, Marker, S> IntoObserverSystem<T, Marker> for S where
 ///
 /// Entity-event observer functions use [`OnEntity<T>`] as their first
 /// parameter and may request any other USF system parameters after it.
-pub trait IntoEntityObserverSystem<T, Marker>:
-    crate::__private::IntoEntityObserver<crate::EntityEvent<T>, Marker>
+pub trait IntoEntityObserverSystem<T: Send + Sync + 'static, Marker>:
+    crate::__private::IntoObserverSystem<crate::EntityEvent<T>, Marker>
 {
 }
 
-impl<T, Marker, S> IntoEntityObserverSystem<T, Marker> for S where
-    S: crate::__private::IntoEntityObserver<crate::EntityEvent<T>, Marker>
+impl<T: Send + Sync + 'static, Marker, S> IntoEntityObserverSystem<T, Marker> for S where
+    S: crate::__private::IntoObserverSystem<crate::EntityEvent<T>, Marker>
 {
 }
 
@@ -59,6 +59,7 @@ impl WorldMut<'_> {
     /// callback form that only needs the payload and deferred commands.
     pub fn add_observer_system<T, Marker, S>(&mut self, observer: S) -> ObserverId
     where
+        T: Send + Sync + 'static,
         S: IntoObserverSystem<T, Marker> + 'static,
     {
         let entity = self.inner.add_observer(observer).id();
@@ -76,6 +77,7 @@ impl WorldMut<'_> {
     /// target through its event payload.
     pub fn add_entity_observer_system<T, Marker, S>(&mut self, observer: S) -> ObserverId
     where
+        T: Send + Sync + 'static,
         S: IntoEntityObserverSystem<T, Marker> + 'static,
     {
         let entity = self.inner.add_observer(observer).id();

@@ -3,6 +3,12 @@ use crate::{Commands, Component, ComponentType, Entity, Storage, WorldMut};
 /// A group of USF component carriers that can be spawned or inserted together.
 /// Implementations are provided for a single carrier and tuples of carriers.
 pub trait Bundle {
+    /// Opaque backend bundle produced by this authored bundle.
+    #[doc(hidden)]
+    type Backend: crate::__private::BackendBundle;
+    #[doc(hidden)]
+    fn into_backend(self) -> Self::Backend;
+
     /// Materialize a reserved entity with this bundle.
     ///
     /// The default path first creates the empty entity and then inserts the
@@ -57,6 +63,12 @@ pub trait Bundle {
 }
 
 impl<T: ComponentType, S: Storage> Bundle for Component<T, S> {
+    type Backend = Self;
+
+    fn into_backend(self) -> Self::Backend {
+        self
+    }
+
     fn spawn_many_into<I>(bundles: I, world: &mut WorldMut<'_>) -> Vec<Entity>
     where
         I: IntoIterator<Item = Self>,
@@ -97,6 +109,12 @@ impl<T: ComponentType, S: Storage> Bundle for Component<T, S> {
 /// ECS authoring shape: `world.spawn(Position(...))` without spelling the
 /// storage carrier at each call site.
 impl<T: ComponentType> Bundle for T {
+    type Backend = Component<T>;
+
+    fn into_backend(self) -> Self::Backend {
+        Component::new(self)
+    }
+
     fn spawn_many_into<I>(bundles: I, world: &mut WorldMut<'_>) -> Vec<Entity>
     where
         I: IntoIterator<Item = Self>,
@@ -144,6 +162,12 @@ macro_rules! tuple_bundle {
     ($($value:ident : $storage:ident),+ $(,)?) => {
         impl<$($value: ComponentType, $storage: Storage),+> Bundle
             for ($(Component<$value, $storage>,)+) {
+            type Backend = Self;
+
+            fn into_backend(self) -> Self::Backend {
+                self
+            }
+
             fn spawn_many_into<I>(bundles: I, world: &mut WorldMut<'_>) -> Vec<Entity>
             where I: IntoIterator<Item = Self> {
                 world.inner.spawn_batch(bundles).map(Entity::from_backend).collect()
@@ -181,6 +205,13 @@ tuple_bundle!(A: SA, B: SB, C: SC, D: SD, E: SE, F: SF, G: SG, H: SH);
 macro_rules! tuple_payload_bundle {
     ($($type:ident : $value:ident),+ $(,)?) => {
         impl<$($type: ComponentType),+> Bundle for ($($type,)+) {
+            type Backend = ($(Component<$type>,)+);
+
+            fn into_backend(self) -> Self::Backend {
+                let ($($value,)+) = self;
+                ($(Component::new($value),)+)
+            }
+
             fn spawn_many_into<I>(bundles: I, world: &mut WorldMut<'_>) -> Vec<Entity>
             where I: IntoIterator<Item = Self> {
                 world.inner.spawn_batch(bundles.into_iter().map(|($($value,)+)|

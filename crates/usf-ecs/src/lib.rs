@@ -34,7 +34,7 @@ pub use component::{
 pub use entity::{Entity, EntityMap, EntityMapper, EntitySpawnError, MapEntities, UniqueEntities};
 pub use event::{EntityEvent, Event};
 pub use message::{Message, MessageId, MessageReader, MessageWriter, PopulatedMessageReader};
-pub use observer::ObserverId;
+pub use observer::{IntoEntityObserverSystem, IntoObserverSystem, ObserverId, On, OnEntity};
 pub use query::{
     Added, AnyOf, BatchingStrategy, Changed, Has, MutableQueryData, Or, Query,
     QueryCardinalityError, QueryCombinationsMut, QueryData, QueryEntityError, QueryFilter,
@@ -69,13 +69,21 @@ pub use usf_ecs_macros::{
 /// public USF names and does not need to name these backend items.
 #[doc(hidden)]
 pub mod __private {
+    /// Opaque support bound for USF bundle conversions.
+    pub trait BackendBundle: bevy_ecs::bundle::Bundle {}
+
+    impl<B: bevy_ecs::bundle::Bundle> BackendBundle for B {}
+
     /// Access the backend world for USF app scheduling bridges.
     pub fn backend_world_mut<'a, 'w>(
         world: &'a mut crate::WorldMut<'w>,
     ) -> &'a mut bevy_ecs::world::World {
         world.inner
     }
-    pub use crate::query::{MutableQueryDataBackend, QueryDataBackend};
+    pub use crate::query::{
+        EntityQueryDataBackend, MutableEntityQueryDataBackend, MutableQueryDataBackend,
+        QueryDataBackend,
+    };
     pub use crate::relationship::{source_discard, source_insert, target_despawn, target_discard};
     // Narrow backend bridges required by derive expansion. Do not expose the
     // whole Bevy crate here: ordinary content should have no route to author
@@ -96,6 +104,7 @@ pub mod __private {
         T: crate::FromWorld + bevy_ecs::world::FromWorld + Send + Sync + 'static
     {
     }
+    pub use bevy_ecs::system::IntoObserverSystem;
     pub use bevy_ecs::system::{
         BoxedSystem, FromInput, IntoAdapterSystem, IntoPipeSystem, IntoSystem, ParamBuilder,
         ReadOnlySystem, ReadOnlySystemParam, RegisteredSystemError, RunSystemError, System,
@@ -126,10 +135,11 @@ pub mod prelude {
         Commands, Component, ComponentHook, ComponentHookContext, ComponentLifecycleKind,
         ComponentMut, ComponentType, Deferred, DeferredWorld, Disabled, Entity, EntityCommands,
         EntityEvent, EntityMap, EntityMapper, EntityMut, EntityNotSpawned, EntityRef,
-        EntitySpawnError, Event, FromInput, FromWorld, Has, If, In, InMut, InRef, IntoSystem,
-        Local, LocalResourceMut, LocalResourceRef, LocalState, LogLevel, MapEntities, Message,
-        MessageId, MessageReader, MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut,
-        ObserverId, Or, ParallelCommands, ParamBuilder, ParamSet, PayloadCloneBehavior, Populated,
+        EntitySpawnError, Event, FromInput, FromWorld, Has, If, In, InMut, InRef,
+        IntoEntityObserverSystem, IntoObserverSystem, IntoSystem, Local, LocalResourceMut,
+        LocalResourceRef, LocalState, LogLevel, MapEntities, Message, MessageId, MessageReader,
+        MessageWriter, Mut, MutableQueryData, NonSend, NonSendMut, ObserverId, On, OnEntity, Or,
+        ParallelCommands, ParamBuilder, ParamSet, PayloadCloneBehavior, Populated,
         PopulatedMessageReader, Query, QueryBuilder, QueryCardinalityError, QueryCombinationsMut,
         QueryData, QueryEntityError, QueryFilter, QueryLens, QueryManyMut, QueryParIter,
         QueryParIterMut, QueryParManyIter, QueryParManyUniqueIter, QueryParManyUniqueIterMut,
