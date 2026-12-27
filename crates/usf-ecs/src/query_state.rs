@@ -2,6 +2,7 @@ use crate::{
     Entity, MutableQueryData, QueryData, QueryEntityError, QueryFilter, QueryManyMut,
     UniqueEntities, WorldMut, WorldRef,
 };
+use core::cmp::Ordering;
 use core::marker::PhantomData;
 
 /// A persistent read-only query shape for manual access outside a scheduled
@@ -30,6 +31,38 @@ impl<D: QueryData<S>, S: crate::Storage, F: QueryFilter> ReadQueryState<D, S, F>
         'w: 's,
     {
         self.inner.iter(world.inner).map(D::map_read)
+    }
+
+    /// Visit read-only query results sorted by their authored USF values.
+    /// This collects the results into a temporary vector before sorting, and
+    /// equal values may change order.
+    pub fn iter_sorted_by<'w, 's>(
+        &'s mut self,
+        world: &'w WorldRef<'_>,
+        mut compare: impl FnMut(&D::Item<'w>, &D::Item<'w>) -> Ordering,
+    ) -> impl Iterator<Item = D::Item<'w>> + 's
+    where
+        'w: 's,
+    {
+        let mut items: Vec<_> = self.iter(world).collect();
+        items.sort_unstable_by(|left, right| compare(left, right));
+        items.into_iter()
+    }
+
+    /// Visit read-only query results sorted by a key computed from each
+    /// authored USF value. The key must implement [`Ord`]. This collects the
+    /// results into a temporary vector before sorting.
+    pub fn iter_sorted_by_key<'w, 's, K: Ord>(
+        &'s mut self,
+        world: &'w WorldRef<'_>,
+        mut key: impl FnMut(&D::Item<'w>) -> K,
+    ) -> impl Iterator<Item = D::Item<'w>> + 's
+    where
+        'w: 's,
+    {
+        let mut items: Vec<_> = self.iter(world).collect();
+        items.sort_by_key(|item| key(item));
+        items.into_iter()
     }
 
     /// Iterate without refreshing the cached archetypes. Call
