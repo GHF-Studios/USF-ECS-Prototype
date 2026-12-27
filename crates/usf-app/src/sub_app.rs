@@ -1,4 +1,6 @@
-use crate::{IntoSystemSetConfigs, ScheduleTarget, SystemFunction};
+use crate::{
+    IntoSystemSetConfigs, ScheduleExecutor, ScheduleExecutorError, ScheduleTarget, SystemFunction,
+};
 use bevy_ecs::schedule::ScheduleLabel as _;
 use usf_ecs::{BackendScheduleLabel, BackendWorldExt, ScheduleLabel, WorldMut, WorldRef};
 
@@ -91,6 +93,19 @@ impl SubApp {
 
     pub fn run_schedule<L: ScheduleTarget>(&mut self, label: L) {
         label.run_sub_app(self);
+    }
+
+    /// Set the executor for a schedule already present in this sub-app.
+    ///
+    /// Selecting a multi-threaded executor returns an error when this crate
+    /// was built without its `multi_threaded` feature.
+    pub fn set_schedule_executor<L: ScheduleTarget>(
+        &mut self,
+        label: L,
+        executor: ScheduleExecutor,
+    ) -> Result<&mut Self, ScheduleExecutorError> {
+        label.set_executor_sub_app(self, executor)?;
+        Ok(self)
     }
 
     /// Add systems to an authored sub-app schedule.

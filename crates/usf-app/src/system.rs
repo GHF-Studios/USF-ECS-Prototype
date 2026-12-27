@@ -1,4 +1,4 @@
-use crate::{App, Schedule};
+use crate::{App, Schedule, ScheduleExecutor, ScheduleExecutorError};
 use usf_ecs::{BackendScheduleLabel, BackendSystemSet, SystemSet};
 
 /// A system or system composition accepted by the application scheduler.
@@ -28,6 +28,16 @@ pub trait ScheduleTarget: Sized {
     fn init_app(self, app: &mut App);
     fn run_app(self, app: &mut App);
     fn run_sub_app(self, app: &mut crate::SubApp);
+    fn set_executor_app(
+        self,
+        app: &mut App,
+        executor: ScheduleExecutor,
+    ) -> Result<(), ScheduleExecutorError>;
+    fn set_executor_sub_app(
+        self,
+        app: &mut crate::SubApp,
+        executor: ScheduleExecutor,
+    ) -> Result<(), ScheduleExecutorError>;
 }
 
 impl ScheduleTarget for Schedule {
@@ -61,6 +71,28 @@ impl ScheduleTarget for Schedule {
 
     fn run_sub_app(self, app: &mut crate::SubApp) {
         app.inner.world_mut().run_schedule(self.backend_label());
+    }
+
+    fn set_executor_app(
+        self,
+        app: &mut App,
+        executor: ScheduleExecutor,
+    ) -> Result<(), ScheduleExecutorError> {
+        executor.validate()?;
+        app.inner
+            .edit_schedule(self.backend_label(), |schedule| executor.apply(schedule));
+        Ok(())
+    }
+
+    fn set_executor_sub_app(
+        self,
+        app: &mut crate::SubApp,
+        executor: ScheduleExecutor,
+    ) -> Result<(), ScheduleExecutorError> {
+        executor.validate()?;
+        app.inner
+            .edit_schedule(self.backend_label(), |schedule| executor.apply(schedule));
+        Ok(())
     }
 }
 
@@ -101,6 +133,32 @@ impl<L: usf_ecs::ScheduleLabel> ScheduleTarget for L {
         app.inner
             .world_mut()
             .run_schedule(BackendScheduleLabel(self));
+    }
+
+    fn set_executor_app(
+        self,
+        app: &mut App,
+        executor: ScheduleExecutor,
+    ) -> Result<(), ScheduleExecutorError> {
+        executor.validate()?;
+        app.inner
+            .edit_schedule(BackendScheduleLabel(self), |schedule| {
+                executor.apply(schedule)
+            });
+        Ok(())
+    }
+
+    fn set_executor_sub_app(
+        self,
+        app: &mut crate::SubApp,
+        executor: ScheduleExecutor,
+    ) -> Result<(), ScheduleExecutorError> {
+        executor.validate()?;
+        app.inner
+            .edit_schedule(BackendScheduleLabel(self), |schedule| {
+                executor.apply(schedule)
+            });
+        Ok(())
     }
 }
 

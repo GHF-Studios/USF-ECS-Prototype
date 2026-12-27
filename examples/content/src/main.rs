@@ -383,6 +383,8 @@ fn main() {
         ambiguity_detection: LogLevel::Warn,
         ..Default::default()
     });
+    app.set_schedule_executor(Update, ScheduleExecutor::SingleThreaded)
+        .expect("single-threaded execution is always available");
     let mut observer = SubApp::new();
     observer.insert_resource(definitions::SubTicks(0));
     observer.set_extract(|source, target| {
@@ -396,6 +398,9 @@ fn main() {
         ManualSchedule,
         conditional_noop.in_set(ManualStep).run_if(enabled),
     );
+    observer
+        .set_schedule_executor(ManualSchedule, ScheduleExecutor::SingleThreaded)
+        .expect("single-threaded execution is always available");
     observer.set_update_schedule(ManualSchedule);
     app.insert_sub_app("observer", observer);
     let entity = app

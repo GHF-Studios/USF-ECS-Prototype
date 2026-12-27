@@ -1,3 +1,52 @@
+/// Built-in execution strategies for a schedule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScheduleExecutor {
+    /// Run ready systems on the calling thread.
+    SingleThreaded,
+    /// Run independent systems concurrently when the app was built with the
+    /// `multi_threaded` feature.
+    MultiThreaded,
+}
+
+/// A requested schedule execution strategy is unavailable in this build.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScheduleExecutorError {
+    /// The app was built without the `multi_threaded` feature.
+    MultiThreadedUnavailable,
+}
+
+impl ScheduleExecutor {
+    pub(crate) fn validate(self) -> Result<(), ScheduleExecutorError> {
+        match self {
+            Self::SingleThreaded => Ok(()),
+            Self::MultiThreaded => {
+                #[cfg(feature = "multi_threaded")]
+                {
+                    Ok(())
+                }
+                #[cfg(not(feature = "multi_threaded"))]
+                {
+                    Err(ScheduleExecutorError::MultiThreadedUnavailable)
+                }
+            }
+        }
+    }
+
+    pub(crate) fn apply(self, schedule: &mut bevy_ecs::schedule::Schedule) {
+        match self {
+            Self::SingleThreaded => {
+                schedule.set_executor(bevy_ecs::schedule::SingleThreadedExecutor::new());
+            }
+            Self::MultiThreaded => {
+                #[cfg(feature = "multi_threaded")]
+                schedule.set_executor(bevy_ecs::schedule::MultiThreadedExecutor::new());
+                #[cfg(not(feature = "multi_threaded"))]
+                unreachable!("availability is checked before modifying the schedule");
+            }
+        }
+    }
+}
+
 pub(crate) fn backend_build_settings(
     settings: usf_ecs::ScheduleBuildSettings,
 ) -> bevy_ecs::schedule::ScheduleBuildSettings {

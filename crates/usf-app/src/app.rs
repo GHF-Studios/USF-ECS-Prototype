@@ -3,8 +3,8 @@ use usf_ecs::{BackendWorldExt, Message};
 
 use crate::sub_app::NamedSubApp;
 use crate::{
-    AppExit, ErrorPolicy, IntoSystemSetConfigs, Plugin, PluginGroup, Schedule, ScheduleTarget,
-    SubApp, SystemFunction,
+    AppExit, ErrorPolicy, IntoSystemSetConfigs, Plugin, PluginGroup, Schedule, ScheduleExecutor,
+    ScheduleExecutorError, ScheduleTarget, SubApp, SystemFunction,
 };
 
 /// Observable lifecycle state for the USF-authored plugin set.
@@ -111,6 +111,19 @@ impl App {
 
     pub fn run_schedule<L: ScheduleTarget>(&mut self, label: L) {
         label.run_app(self);
+    }
+
+    /// Set the executor for a schedule already present in this app.
+    ///
+    /// Selecting a multi-threaded executor returns an error when this crate
+    /// was built without its `multi_threaded` feature.
+    pub fn set_schedule_executor<L: ScheduleTarget>(
+        &mut self,
+        label: L,
+        executor: ScheduleExecutor,
+    ) -> Result<&mut Self, ScheduleExecutorError> {
+        label.set_executor_app(self, executor)?;
+        Ok(self)
     }
 
     /// Configure authored system-set labels in a built-in or custom schedule.

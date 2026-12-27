@@ -76,7 +76,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [ ] Complete system-parameter families and conflict control without putting every mechanism into one `system/param.rs` owner.
 - [x] Add schedule build settings for ambiguity/hierarchy reporting, deferred insertion policy, short names, and set reporting. Apps and sub-apps apply them only to schedules present at configuration time.
 - [ ] Add equivalent retained/default controls for schedules created later, if a concrete content use case needs that behavior.
-- [ ] Expose executor selection and schedule stepping where supported, with feature-aware single-threaded and multi-threaded behavior.
+- [ ] Expose executor selection and schedule stepping where supported, with feature-aware single-threaded and multi-threaded behavior. Apps and sub-apps can select single-threaded or (when enabled) multi-threaded execution for schedules already present; stepping controls remain open.
 - [x] Support fluent system and set configuration for strict, deferred-ignoring, and weak before/after ordering, ambiguity allowances, shared run conditions, and distributive run conditions.
 - [x] Add Bevy-shaped boolean run-condition composition (`and_then`, eager/short-circuiting AND/OR/NAND/NOR, XOR/XNOR), negation, and changed-result conditions. Common component-presence/removal conditions cover both table and sparse storage.
 - [ ] Expose supported schedule graph diagnostics and execution-order inspection through USF-owned output types.
