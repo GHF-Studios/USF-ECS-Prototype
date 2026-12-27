@@ -32,6 +32,24 @@ impl<B: Bundle + Send + 'static> Command for SpawnBatch<B> {
     }
 }
 
+struct InsertBatch<B>(Vec<(Entity, B)>);
+impl<B: Bundle + Send + 'static> Command for InsertBatch<B> {
+    fn apply(self, world: &mut WorldMut<'_>) {
+        for (entity, bundle) in self.0 {
+            world.insert(entity, bundle);
+        }
+    }
+}
+
+struct RemoveBatch<T, S: Storage>(Vec<Entity>, core::marker::PhantomData<(T, S)>);
+impl<T: ComponentType, S: Storage> Command for RemoveBatch<T, S> {
+    fn apply(self, world: &mut WorldMut<'_>) {
+        for entity in self.0 {
+            world.remove::<T, S>(entity);
+        }
+    }
+}
+
 /// Deferred structural changes available inside systems.
 #[derive(bevy_ecs::system::SystemParam)]
 pub struct Commands<'w, 's> {
@@ -53,6 +71,26 @@ impl<'w, 's> Commands<'w, 's> {
         B: Bundle + Send + 'static,
     {
         self.queue(SpawnBatch(bundles.into_iter().collect()));
+    }
+    /// Queue the same bundle type for multiple entities. Stale entity IDs are
+    /// ignored when the command queue is applied, matching `insert`.
+    pub fn insert_batch<I, B>(&mut self, entities: I)
+    where
+        I: IntoIterator<Item = (Entity, B)>,
+        B: Bundle + Send + 'static,
+    {
+        self.queue(InsertBatch(entities.into_iter().collect()));
+    }
+    /// Queue removal of one component type from multiple entities. Stale
+    /// identities and entities without the component are ignored.
+    pub fn remove_component_batch<T: ComponentType, S: Storage, I: IntoIterator<Item = Entity>>(
+        &mut self,
+        entities: I,
+    ) {
+        self.queue(RemoveBatch::<T, S>(
+            entities.into_iter().collect(),
+            core::marker::PhantomData,
+        ));
     }
     pub fn insert<B: Bundle>(&mut self, entity: Entity, bundle: B) {
         bundle.command_insert(self, entity);

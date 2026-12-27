@@ -19,6 +19,8 @@ mod definitions {
     #[derive(usf_ecs::Component)]
     pub(super) struct Primary;
     #[derive(usf_ecs::Component)]
+    pub(super) struct BatchMarker;
+    #[derive(usf_ecs::Component)]
     pub(super) struct SparseMarker;
     #[derive(usf_ecs::Component, Default)]
     pub(super) struct RequiredMarker;
@@ -169,12 +171,12 @@ fn tick_thread_affine(count: NonSendMut<Rc<Cell<u32>>>) {
 }
 
 fn setup(mut commands: Commands, mut spawned: ResMut<definitions::Spawned>) {
-    spawned.0 = Some(
-        commands
-            .spawn((definitions::Position(10.0), definitions::Velocity(1.0)))
-            .insert(definitions::Primary)
-            .id(),
-    );
+    let primary = commands
+        .spawn((definitions::Position(10.0), definitions::Velocity(1.0)))
+        .insert(definitions::Primary)
+        .id();
+    spawned.0 = Some(primary);
+    commands.insert_batch([(primary, definitions::BatchMarker)]);
     commands.spawn_batch([
         (definitions::Position(20.0), definitions::Velocity(0.0)),
         (definitions::Position(30.0), definitions::Velocity(0.0)),
