@@ -64,7 +64,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 - [x] Place observer registration and built-in hierarchy operations in dedicated concept-owned modules while retaining the convenient `App`, `World`, and command methods. General authored relationship types and their lifecycle behavior remain open below.
 - [ ] Cover safe command-queue operations and common deferred entity operations beyond the current convenience set. Checked deferred entity lookup and batch insert/removal are available; registered-system command operations remain open.
 - [ ] Preserve deferred semantics while adding try/return-value variants for queued operations where callers need success information.
-- [ ] Add event/observer conditions, direct entity-scoped observer registration/removal, observer identity, and supported trigger-target patterns.
+- [ ] Add event/observer conditions, direct entity-scoped observer registration/removal, observer identity, and supported trigger-target patterns. EntityMut and deferred EntityCommands can attach payload callbacks to targeted entity events; observer conditions, IDs/removal, and broader trigger patterns remain open.
 - [x] Complete common message cursor operations, read-with-ID access, typed write IDs, and explicit queue clearing. Readers expose unread length/emptiness and cursor clearing; writers support batches and default values.
 - [ ] Decide and implement general authored relationship types; current hierarchy helpers only cover the built-in parent/child relationship.
 - [ ] Add relationship traversal and propagation contracts and define their behavior on reparenting, despawn, and stale targets.

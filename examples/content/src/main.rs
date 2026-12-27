@@ -9,6 +9,7 @@ use std::{
 use usf_app::prelude::*;
 
 mod definitions {
+    use std::sync::{Arc, atomic::AtomicUsize};
     use usf_ecs::Entity;
 
     #[derive(usf_ecs::Component)]
@@ -46,6 +47,8 @@ mod definitions {
     pub(super) struct Observed(pub(super) u32);
     pub(super) struct Step(pub(super) u32);
     pub(super) struct Pulse(pub(super) u32);
+    pub(super) struct Contact(pub(super) u32);
+    pub(super) struct ContactObservations(pub(super) Arc<AtomicUsize>);
     pub(super) struct PulseSeen(pub(super) u32);
     pub(super) struct ManualCount(pub(super) u32);
     pub(super) struct SubTicks(pub(super) u32);
@@ -228,6 +231,21 @@ fn observe_pulse(pulse: &mut definitions::Pulse, mut commands: Commands<'_, '_>)
     commands.queue(RecordPulse(pulse.0));
 }
 
+fn install_entity_observer(
+    mut commands: Commands,
+    spawned: Res<definitions::Spawned>,
+    observations: Res<definitions::ContactObservations>,
+) {
+    let target = spawned.0.expect("startup setup spawned the target");
+    let observations = Arc::clone(&observations.0);
+    commands.entity(target).observe(
+        move |event: &mut definitions::Contact, _commands: Commands<'_, '_>| {
+            observations.fetch_add(event.0 as usize, Ordering::SeqCst);
+        },
+    );
+    commands.entity(target).trigger(definitions::Contact(2));
+}
+
 fn observe(
     mut messages: MessageReader<definitions::Step>,
     mut observed: ResMut<definitions::Observed>,
@@ -255,6 +273,9 @@ impl Plugin for Content {
         world.insert_resource(definitions::HookAdds(0));
         world.insert_resource(definitions::Observed(0));
         world.insert_resource(definitions::Spawned(None));
+        world.insert_resource(definitions::ContactObservations(Arc::new(
+            AtomicUsize::new(0),
+        )));
         world.insert_resource(definitions::PulseSeen(0));
         world.insert_resource(definitions::ManualCount(0));
         world.insert_local_resource(Rc::new(Cell::new(0u32)));
@@ -263,7 +284,7 @@ impl Plugin for Content {
 
         app.add_message::<definitions::Step>()
             .add_observer::<definitions::Pulse, _>(observe_pulse)
-            .add_systems(Startup, setup)
+            .add_systems(Startup, (setup, install_entity_observer).chain())
             .add_systems(Update, (advance, observe).chain())
             .add_systems(Update, use_mutable_input.with_input(42u32))
             .add_systems(Update, produce_system_input.pipe(consume_system_input))
@@ -407,6 +428,17 @@ fn main() {
         .world_mut()
         .spawn((definitions::Position(0.0), definitions::Velocity(0.5)))
         .id();
+    let direct_observer_calls = Arc::new(AtomicUsize::new(0));
+    let direct_target = app.world_mut().spawn_empty().id();
+    let direct_calls = Arc::clone(&direct_observer_calls);
+    app.world_mut().entity_mut(direct_target).observe(
+        move |event: &mut definitions::Contact, _commands: Commands<'_, '_>| {
+            direct_calls.fetch_add(event.0 as usize, Ordering::SeqCst);
+        },
+    );
+    app.world_mut()
+        .trigger_for(direct_target, definitions::Contact(3));
+    assert_eq!(direct_observer_calls.load(Ordering::SeqCst), 3);
     let batch = app
         .world_mut()
         .spawn_batch([definitions::Position(-1.0), definitions::Position(1.0)])
@@ -465,6 +497,14 @@ fn main() {
     assert_eq!(app.world().children_of(parent).collect::<Vec<_>>(), [child]);
     app.update();
     app.update();
+    assert_eq!(
+        app.world()
+            .get_resource::<definitions::ContactObservations>()
+            .unwrap()
+            .0
+            .load(Ordering::SeqCst),
+        2
+    );
     app.run_schedule(ManualSchedule);
     let mut world = app.world_mut();
     let mut read_positions = ReadQueryState::<&'static definitions::Position>::new(&mut world);

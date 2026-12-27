@@ -470,6 +470,24 @@ impl EntityMut<'_> {
     pub fn despawn(self) {
         self.inner.despawn();
     }
+
+    /// Attach a callback for an event targeted at this entity.
+    pub fn observe<T, F>(&mut self, mut observer: F) -> &mut Self
+    where
+        T: Send + Sync + 'static,
+        F: FnMut(&mut T, Commands<'_, '_>) + Send + Sync + 'static,
+    {
+        self.inner.observe(
+            move |mut event: bevy_ecs::observer::On<EntityEvent<T>>,
+                  commands: bevy_ecs::system::Commands| {
+                observer(
+                    event.event_mut().as_inner_mut(),
+                    Commands { inner: commands },
+                );
+            },
+        );
+        self
+    }
 }
 
 /// A checked world lookup was given an entity identity that is not alive.
