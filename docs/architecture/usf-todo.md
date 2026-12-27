@@ -1,246 +1,171 @@
-# USF TODO — Cross-Prototype Research Draft
+# USF TODO — Object Model and Proof Workstream
 
-**Status:** Candidate research and discussion checklist, 27 December 2026. This is not an approved architecture or implementation sequence. It is intentionally broader than `usf-ecs-todo.md`: that file tracks ordinary ECS/App authoring coverage, while this one tracks whether the USF concepts, content surface, composition, runtime, and neighboring GHF systems fit together.
+**Status:** Proposed revision for human review, 27 December 2026. This is a research-derived candidate TODO, not an approved architecture or implementation order. It is intentionally separate from [`usf-ecs-todo.md`](usf-ecs-todo.md), which tracks Bevy-like ECS/App authoring coverage.
 
-**Progress calibration:** the user’s rough estimate is that the Bevy-facing work is about 95% done and the USF work about 15% done. These are directional judgments, not metrics. The important implication is that substrate coverage is no longer a useful proxy for USF completeness; the remaining center of effort is meaning, authoring, composition, and coherent runtime behavior.
+**Progress calibration:** the user’s rough estimate is that the Bevy work is about 95% done and the USF work about 15% done. These are directional judgments, not metrics. The large substrate checklist must not be used as evidence that the object model or authoring experience is nearly complete.
 
-**Scope calibration:** the near-term simulation work can stay within one active Scale, one timeline, and flat spacetime geometry. Those are operating limits for the proof, not permission to bake them in as universal Core truths. Scale remains a day-one design concern: identity, Field addresses, hierarchy, relation scope, validity, and representation must be examined for what a later multi-scale Universe would require, while actual multi-scale execution can wait. Deep single-scale capability is itself a major goal and may support complex games without portals, branching time, or relativistic geometry.
+**Scope calibration:** start by making the single-scale USF object model coherent. The near-term Universe can have one active Scale, one timeline, and flat spacetime geometry. Those are current proof boundaries, not universal definitions of USF. Scale must be considered from day one so the object model does not quietly make later multi-scale work impossible; actual multi-scale behavior can come later. A sophisticated single-scale system can itself support complex simulations and games.
 
-An item is complete only when its meaning is explicit, the relevant current code and research have been checked, and the user has accepted the resulting decision where it changes USF meaning. A working implementation alone does not close an ontology question. Do not treat later-stage ideas as a mandate to build them now.
+Checkboxes under “Current evidence” record inspected facts. Open checkboxes are candidate research or proof work; they are not user-approved implementation tasks.
 
-## Research basis and current status
+## Audit of the previous draft
 
-- [x] Read the current USF-ECS checklist, semantic dialect, and public-surface boundary contract. The substrate has broad Bevy ECS/App coverage and a semantic example; its remaining reflection items are not a measure of whole-USF completeness.
-- [x] Cross-check the current USF-Core/POC code and the Living Research Map / Proposed Changeset. The current POC composition groups Phenomena, relations, Kernel settings, Classifier configuration, and initial Semantic State, while its inventory and host installation paths remain separately authored. The POC has no explicit Field group in its composition value.
-- [x] Record that the current POC Field route is procedural at its source: a Mass Field exposes sphere procedures and the Gravity Kernel copies their mathematical contribution into a Gravity Field. No fixed visualization grid is part of the Field contract. The general relationship, heterogeneous contribution, dependency, and freshness contracts remain open.
-- [x] Record that current Classifier/Core contracts do not by themselves establish accepted semantic reality: the Core Classifier can retain evidence and emit a result, while POC content owns acceptance, invalidation, persistence, and coordinated publication.
-- [x] Record that the current POC’s one-writer transition is concrete evidence for coherent publication, but it is a content convention, not a Core-wide or USF-ECS-enforced authority guarantee.
-- [x] Inspect the USF-ECS example. It proves a viable authoring direction with typed ECS realizations, separate body-property components, procedural Fields, classifier memory, accepted state, and one transition system. It still hand-wires runtime systems after `UniverseComposition::install`; the semantic wrappers do not yet define the complete USF mechanism lifecycle.
-- [x] Inspect current Loo Cast and Vapor composition from their manifests and source. Vapor’s graph describes versioned software/content artifacts and slots; the USF Universe graph describes participants and mechanisms inside a simulated reality. Those graphs must not be conflated.
-- [x] Record the direct integration mismatch: USF-ECS pins Bevy 0.20.1; Spacetime Engine currently uses Bevy 0.19.1. They cannot directly share Bevy ECS/App types in one Rust process without an explicit version alignment or boundary.
-- [x] Record the current neighboring use of “USF”: Spacetime Engine’s `usf` module owns canonical spatial-number algebra and a fixed S-35…S+35 range; its `spatial` module owns runtime projection and scale-slice realization. USF-Core/POC uses USF for a broader simulation ontology and leaves the Universe scale domain associated and content-defined. This may be a useful layering, a naming collision, or both; do not silently assume either.
-- [x] Record Vapor’s identity distinction: `VaporId` is stable across versions; `ContentVersionId` identifies an exact artifact version; `ContentReference` may be an unresolved selector. A Vapor dependency edge therefore selects/version-binds software content, not a participant or relation inside a USF Universe.
-- [x] Record that Loo Cast presently has both Cargo crate edges and Vapor content edges: Game depends on Engine as Rust code, while the Packagepack composes exact Engine and Game Vapor identities. These are different graphs even when they refer to the same artifacts.
-- [x] Record a content-ownership question in Loo Cast: the public `loo-cast-game` crate installs game plugins, while a large `spacetime-engine::game` module currently contains game systems and domains. Decide whether this is intended Engine-owned reusable gameplay machinery, misplaced Game content, or a staged structure before assigning USF content to either artifact.
-- [ ] Reconcile the current facts and APIs with the dated Living Map / Stage 1 documents, marking stale descriptions without erasing their research history.
+- [x] It covered many real topics, but presented ontology, broad integrations, future spacetime, workbench, code cleanup, and validation as one large flat inventory. That obscured the user’s requested order: object model first, then its interactions, then scale expansion.
+- [x] It did not clearly separate the **current single-scale proof boundary** from the **day-one obligation to pressure-check concepts against future scales**.
+- [x] It named broad research areas but missed several concrete single-scale proof obligations in the Stage 1 proposal: seeded creation/reproducibility, causal propagation, complementary versus alternative effects, representation replacement, unsupported rules, and bounded computation.
+- [x] It failed to call out a material conflict in current evidence: the Living Map records finite causal propagation as the default direction, while the current Newtonian gravity POC evaluates influence without propagation delay. This needs an explicit scope/semantics decision before the demo can stand as proof of field-mediated causality.
+- [x] It treated Vapor/Loo Cast and workbench questions as nearly peers of the core object model. They remain relevant, but belong downstream of a clear single-scale content/runtime contract.
+- [x] It blurred the difference between requirements, open interpretations, and possible implementation mechanisms. This revision groups them and says which claims are evidence versus proposals.
 
-### Coverage map to the Proposed Changeset
+## Current evidence to keep in view
 
-| Changeset area | Candidate TODO coverage |
-| --- | --- |
-| Core boundaries / ECS foundation | 1, 6, 9, 13 |
-| Phenomena | 2, 4 |
-| Fields | 3 |
-| Kernels | 6 |
-| Classifiers | 5 |
-| Semantic State | 1, 5 |
-| Authority and ownership | 2, 6, 9 |
-| Scale | 8 |
-| Composition and execution | 6, 7, 9 |
-| Progressive POC validation | 10 |
+- [x] **Core/POC boundary:** Core has backend-neutral `UniverseDefinition` / `UniverseState` contracts and Field sampling contracts. POC owns the current gravity content and its transition logic. The current composition has grouped Phenomena, relations, Kernel settings, Classifier configuration, and initial Semantic State, but no explicit Field group; a separate inventory and host installation path can drift.
+- [x] **Field path:** the Mass Field exposes sphere procedures and the Gravity Kernel copies their mathematical contribution into a computed Gravity Field. No visualization grid is baked into the Field contract. A general procedure/contribution/dependency/freshness model is still open.
+- [x] **Classification path:** Core does not define the complete lifecycle from classifier evidence to accepted Semantic State. POC content owns the current acceptance, persistence, invalidation, and transition coordination.
+- [x] **Authority:** the POC and USF-ECS examples have one coherent writer in their demonstrated transition, but this is not yet a general USF-enforced authority contract. The USF-ECS example still installs runtime systems separately after `UniverseComposition::install`.
+- [x] **ECS:** USF-ECS has broad Bevy ECS/App authoring coverage. It is a useful implementation substrate and authoring prototype, not proof that the USF ontology is complete.
+- [x] **Scale:** current POC content uses Scale 0. Core makes the Universe’s scale type/domain definition-owned rather than prescribing the old fixed 71-scale range. Spacetime Engine’s separate `usf` module still owns canonical spatial-number algebra over S-35…S+35.
+- [x] **Integration:** Loo Cast has both Rust dependency edges and Vapor content dependency edges. Vapor identity/version graphs select software artifacts; they are not USF Universe identity or in-Universe relations.
+- [x] **Version boundary:** USF-ECS pins Bevy 0.20.1; Spacetime Engine currently uses 0.19.1. Their Bevy ECS/App types cannot directly inhabit one Rust runtime until versions align or a deliberate boundary is chosen.
+- [ ] Reconcile the current facts against the dated Living Map and Stage 1 proposal, preserving their research history while correcting stale implementation descriptions (including the old `FieldKey` / `Field<K>` and old host paths).
 
-This map is a completeness check, not a claim that the Proposed Changeset captures every research question. The long-range map and cross-repository questions add work beyond those ten headings.
+## Pass 1 — Agree the fundamental single-scale object model
 
-## 1. USF meaning and invariants
+*This is the center of the next discussion and architecture work.*
 
-*Priority: Critical — discuss before designing a broad authoring API.*
+### The objects and mechanisms
 
-- [ ] Define the minimum meaning of a Universe, Universe Definition, Universe State, and a Universe instance. Separate authored law/content, mutable accepted state, runtime realization, and an observer’s projection.
-- [ ] Define identity scope and continuity for a Universe, Phenomenon, Field, Semantic State, Classifier, Kernel, relationship, and representation. State which identities survive replacement, reclassification, re-instantiation, scale changes, and history revision.
-- [ ] Define what “accepted reality” means and where acceptance authority lives. Distinguish a measurement, candidate, prediction, request, accepted fact, derived view, and diagnostic.
-- [ ] Decide whether every Semantic State is classification-shaped, and distinguish classifier process, classifier working memory, candidate output, accepted classification, and persisted Semantic State.
-- [ ] Define which Semantic State can be authoritative, derived, descriptive, provisional, stale, invalidated, revised, or historical; specify how observers can tell.
-- [ ] Define whether a classification can apply to one Phenomenon, a relation, a set, a Field region, a whole Universe, or multiple subjects; define stable subject identity when membership changes.
-- [ ] Define when accepted Semantic State may materialize, modify, or remove Phenomena, and how this avoids identity loss or two authorities claiming the same manifestation.
-- [ ] Define “Field,” “Phenomenon,” “Semantic State,” “Classifier,” and “Kernel” by their distinct responsibilities and interaction points. Keep shared technical infrastructure from erasing their different meanings.
-- [ ] Define what counts as a USF-wide guarantee versus a content-owned rule. Require a shared contract only for a shared invariant or behavior that must be enforceable across independently authored content.
-- [ ] Write counterexamples for boundary cases: a derived but never accepted fact; an accepted classification with no Phenomenon; one Phenomenon represented in multiple ways; a field value with no physical actor; a relation that is descriptive but has no causal effect.
+- [ ] State the current candidate ontology plainly: **Fields, Phenomena, and Semantic State are distinct constituents of simulated reality; Classifiers and Kernels are mechanisms that facilitate interaction among them.** Confirm, refine, or reject each part before designing broad APIs.
+- [ ] Define what each constituent means in a single-scale Universe: Fields express quantitative or otherwise typed state over an address/domain; Phenomena are identifiable actors or materializations; Semantic State is persistent semantic reality. Preserve their different meanings even if they share ECS storage or code patterns.
+- [ ] Decide whether every Semantic State is classification-shaped. Keep classifier process, working memory, evidence, candidate result, accepted classification, and persisted Semantic State separate until their relationships are deliberately defined.
+- [ ] Define a Classifier as a mechanism that interprets relevant state and may retain working memory; define what its output means before deciding how it is stored.
+- [ ] Define a Kernel as a mechanism that evaluates or advances interactions; specify what it may observe, propose, and mutate without making it the owner of all participating objects.
+- [ ] Define whether Fields, Phenomena, and Semantic State may each encapsulate both data and behavior. Do not equate “object” with one Rust struct, one ECS entity, or one storage row.
+- [ ] Define a Universe, Universe Definition, Universe State, and runtime instance. Separate authored content/law, mutable accepted state, ECS realization, and observer projection without assuming that each needs a separate framework type.
+- [ ] Clarify whether the three constituent domains have distinct identity/hierarchy relationships, and whether Classifiers/Kernels can themselves have persistent identity/state without becoming constituents of those domains.
 
-## 2. Identity, realization, and relationships
+### Identity, properties, and representation
 
-*Priority: Critical.*
+- [ ] Define logical identity separately from Rust type, source module, Bevy Entity, storage address, Field sample address, representation identity, and visualization identity.
+- [ ] Specify what continuity must survive a representation replacement, reclassification, model switch, or re-instantiation. Leave multiple concurrent and branch-specific realizations as a scale/history pressure question unless the single-scale example needs them.
+- [ ] Decide how Phenomenon properties are authored and associated. Position, velocity, radius/extent, density, mass, collision, and future properties are not automatically intrinsic fields of one monolithic `PointMass` type.
+- [ ] Decide whether a property is a value/component, an independently addressable participant, a relation, or a mixture based on its meaning and interactions—not on a blanket “everything is an entity” rule.
+- [ ] Keep the current POC small and single-scale, but make its body definition concrete enough to derive a mass distribution and a gravity Field from physical extent and density if that remains the chosen model.
+- [ ] Define state versus definition ownership: which facts are initial content, which can evolve, which can be recomputed, and which must persist because their loss changes the accepted Universe.
+- [ ] Define what must be persisted or reconstructible to preserve one shared canonical history. Distinguish state rebuilt from authored definition and accepted state from facts that require recorded causal inputs or effects.
 
-- [ ] Distinguish logical identity from ECS entity identity, storage address, field sample address, representation identity, and visualization identity.
-- [ ] Define whether one logical Phenomenon may have several simultaneous ECS realizations, partial scale-local realizations, or branch-specific manifestations, and how they map back to one identity.
-- [ ] Define the relationship families the first content model needs: hierarchical membership, other intra-domain relations, and inter-domain relations. A relation’s domain membership should add meaning, not forbid cross-domain links.
-- [ ] Define authored relation identity, direction, cardinality, ownership, lifecycle, replacement/removal, stale endpoints, cycles, and whether a relation is state, law, an event, or some combination.
-- [ ] Separate relations from causal influence. A stored association must not imply physical interaction, information propagation, authority, or execution ordering unless the content contract says so.
-- [ ] Define participant communication forms and timing: request, response, event, message, observation, command, and direct read/write. Clarify which are durable, buffered, immediate, retryable, or lossy.
-- [ ] Define their meanings independently of Bevy transport names. Test candidate distinctions such as event-as-occurrence, request-as-possible-action, response-as-resolution, message-as-delivery mechanism, and command-as-authorized state-change request; keep or revise each distinction only if it helps the content contract.
-- [ ] Define how participants can request or influence a transition without being granted authority to publish it. Decide how arbitration, rejection, conflict, and failure are represented.
-- [ ] Define whether accepted relation changes participate in the same coherent transition as Phenomena, Fields, Semantic State, and mechanism memory.
-- [ ] Establish a minimal authored example where independently authored participants communicate through the agreed contracts without knowing each other’s internals.
+### Semantic state and classification
 
-## 3. Fields and procedural mathematics
+- [ ] Define the path from quantitative or procedural Field state to classifier evidence, candidate semantic result, acceptance, persistence, revision, invalidation, and downstream effects.
+- [ ] Decide what a classification can describe: one Phenomenon, a relation, a set, a Field region, a whole Universe, or multiple subjects. Define how a subject remains identifiable when its membership or representation changes.
+- [ ] Distinguish derived labels/diagnostics from accepted semantic facts. Specify whether accepted semantics can influence Fields or Phenomena, and under what authority.
+- [ ] Define how Semantic State may exist without a corresponding Phenomenon and when accepted semantic state is allowed to materialize, transform, merge, or remove Phenomena.
+- [ ] Exercise two deliberately different classification sources: classification of Field state into Semantic State, and orbital classification of actual motion. Do not assume they share one algorithm just because both are Classifiers.
+- [ ] Ensure orbital classification reports the current motion faithfully and does not teleport bodies when selecting a different propagation model. State the continuity/error policy for any handoff.
 
-*Priority: Critical.*
+## Pass 2 — Define relations, interaction, and authority
 
-- [ ] Define the Field contract from address type, value type, sampling cardinality, domain, and failure/absence semantics. Decide what single-address, structured-address, and batched sampling mean without assuming a storage format.
-- [ ] Distinguish zero, absent, undefined, unavailable, invalid, outside-domain, and failed evaluation. Specify which states may be composed or cached.
-- [ ] Define whether and how a Field exposes its current mathematical/procedural composition for reuse, transformation, inspection, and alternate evaluation, independently of sampling a raster or grid.
-- [ ] Define a contribution as a first-class procedural object where needed, while avoiding a universal “contributor owns the Field” model. Clarify identity, state, composition order, scope, activation, and removal for persistent and transient contributions.
-- [ ] Decide how homogeneous and heterogeneous procedures compose, including typed tuples/static composition and any necessary dynamic content boundary. Do not add a dynamic registry merely to anticipate one.
-- [ ] Define Field-to-Field, Phenomenon-to-Field, and Semantic-State-to-Field dependencies, including required/optional/conditional relationships, invalidation, and freshness.
-- [ ] Define which side owns a dependency and how cycles, recursive evaluation, and feedback are discovered or rejected.
-- [ ] Keep sampling algorithms independent from storage/acceleration choices. Establish when a dense grid, sparse grid, tree, cache, or direct procedure evaluator is a representation detail and what behavior it may change.
-- [ ] Define how procedural changes propagate into a derived Field without resampling an image, while specifying how snapshots/caches become coherent after source changes.
-- [ ] Give Field domains, units, coordinate/frame interpretation, scale applicability, temporal evaluation, and precision/approximation explicit content-facing meaning where the example needs them.
-- [ ] Rebuild the POC Mass and Gravity Field example from the agreed contract: physical Phenomena are not stored inside a Field; the mass distribution is derived from their authored properties; gravity is a computed Field with inspectable procedures.
-- [ ] Separate the Field authoring/model contract from display methods. A visualization can request samples at its chosen resolution without turning that sample layout into Field ontology.
-- [ ] Research a USF-facing mathematical/value layer: vectors and coordinate values, units/dimensions, numeric precision, conversions, and reusable mathematical procedures. Decide what should be a Core contract, POC content, an ECS substrate utility, or a wrapped external dependency; do not make `Vec3`/glam/Bevy the default meaning by accident.
-- [ ] Test whether one authored procedure can be reused across Field evaluation, Field contribution transfer, Phenomenon behavior, and classification without forcing those domains into one universal “function node” abstraction.
+*Do this against the object model, not as a generic messaging framework.*
 
-## 4. Phenomena and physical properties
+- [ ] Distinguish hierarchy, other intra-domain relations, and inter-domain relations. A relation may establish meaning without implying causality, ownership, scheduling order, or authority.
+- [ ] Define relation identity, direction, cardinality, ownership, lifecycle, replacement/removal, invalid endpoints, and whether relations are accepted state or derived links.
+- [ ] Decide how Fields, Phenomena, and Semantic State can establish required, optional, conditional, and dynamic dependencies without prescribing one universal information-flow direction.
+- [ ] Separate an interaction’s applicability from responsibility for calculating it, and from authority to publish resulting state.
+- [ ] Distinguish an intent/request, its resolution, an accepted semantic effect, application to current state, and observation. State which boundaries the first POC actually needs; do not make a transport event itself imply a resolved effect or authority.
+- [ ] Define what a Kernel and Classifier can read, what they can propose, how multiple mechanisms compose, and how competing/alternative effects are selected without double-counting.
+- [ ] Define the single authored composition/transition owner that resolves and publishes a coherent accepted change across participating Phenomena, Fields, Semantic State, relations, and mechanism memory.
+- [ ] Define preparation, validation, commit, and failure semantics. A missing/non-unique participant, invalid sample, rejected classification, or failed Kernel must not silently look like a successful no-op unless that is an explicit content outcome.
+- [ ] Compare direct typed dependency, request/response, event, message, observer, and command semantics. Keep Bevy delivery mechanisms separate from USF meaning; no event/message primitive should imply simulation causality or authority by itself.
+- [ ] Distinguish content-level unsupported behavior or canonical fallback from an engine error and from a resource/compute limit. The Living Map records a canonical fallback direction; its domain behavior remains content-authored.
+- [ ] Decide what deterministic/reproducible guarantees the first Universe Definition makes for the same authored content and seed. Do not infer universal determinism from Bevy schedule order.
+- [ ] Keep execution order, physical causal order, and represented time distinct. The POC may use one timeline while still needing an explicit meaning for the order and arrival of influences.
+- [ ] Keep computational cadence distinct from simulated duration and causal propagation. Decide how much simulated time one host update advances and whether cadence changes may alter semantic results.
 
-*Priority: Critical.*
+## Pass 3 — Make Fields and reusable mathematics work in that model
 
-- [ ] Define a Phenomenon type as authored identity/kind and behavior contract, not as a mandatory bundle of all physical quantities.
-- [ ] Decide the intended ECS mapping for a Phenomenon: identity marker, independent property components, associated entities, relations, resources, or a demonstrated mix. Specify when property components should themselves be entities.
-- [ ] Define how position, velocity, extent, density, mass, collision, charge, and other properties become available to a Phenomenon without treating them as inherently embedded in `PointMass`.
-- [ ] Define “point mass” versus a spherical body with extent, density, and an average mass classification. Clarify whether “PointMass” remains the name once a nonzero sphere is modeled.
-- [ ] Define how physical properties produce quantitative Field effects and how Fields can expose more precise local values than a Phenomenon’s aggregate property.
-- [ ] Define creation/materialization and removal semantics, including what happens when the source Semantic State is revised or invalidated.
-- [ ] Keep the POC’s content deliberately small: two body Phenomena at Scale 0, with only the minimum properties required to expose the architecture.
+- [ ] Define the Field contract in terms of address type, value type, domain, and sampling/evaluation result. Decide the meaningful cardinalities (one address, structured address, batch) without tying those semantics to an array or grid.
+- [ ] Specify absent, zero, undefined, unavailable, outside-domain, invalid, approximate, and failed values. Avoid collapsing states that imply different behavior for composition or classification.
+- [ ] Decide how a Field exposes its procedural composition when callers need to transform, reuse, inspect, or transfer mathematical contributions without rasterizing and rereading samples.
+- [ ] Define contribution identity/state/order/scope only to the extent real content needs it. Avoid turning “contributors” into owners of a Field or requiring stored, dense, or heterogeneous contributions in every Field representation.
+- [ ] Establish how multiple and heterogeneous procedures combine, and how dependency changes invalidate or refresh derived Fields. Resolve cycles/feedback only where the chosen model permits them.
+- [ ] Keep procedure semantics independent from optional storage and acceleration (direct evaluation, dense/sparse structures, trees, caches). State what approximation or freshness each representation is allowed to change.
+- [ ] Decide how Mass procedures are derived from Phenomenon properties and how Gravity procedures/values remain coherent through one accepted transition.
+- [ ] Research the shared mathematical/value surface: vectors, coordinate values, frames, units/dimensions, precision, conversion, and reusable procedures. Decide whether each piece belongs in Core, POC content, USF-ECS, or an external dependency; don’t make Bevy/glam types canonical by convenience.
+- [ ] Ensure viewport or other renderers choose their own sampling strategy. A renderer’s sample lattice is not a fundamental Field representation.
 
-## 5. Classifiers and Semantic State
+## Pass 4 — Define the content authoring and installation promise
 
-*Priority: Critical.*
+- [ ] Choose a content-pack layout that makes authorship visible: integrated plumbing in `src/`, focused `usf-content/` modules for Phenomena, Fields, Semantic States, Classifiers, Kernels, and Universe composition. Preserve ordinary Rust compiler/LSP support and avoid a separate content crate unless evidence requires one.
+- [ ] Decide the least opaque way to include focused Rust content modules outside `src/`. Check real IDE navigation, autocomplete, and diagnostics before committing to macros, generated source, or build-script discovery.
+- [ ] Compose one POC Universe as typed/homogeneous collections or nested structures of authored concepts, not a generic heterogeneous unit list or a second hand-maintained inventory.
+- [ ] Make one Universe composition transitively identify both definitions/initial data and runtime behavior that belong to it. Resolve whether install/startup is part of that composition or a separate host concern.
+- [ ] Define how pure data and executable behavior are authored, including stateful mechanisms, without forcing every unit into one arbitrary closure signature or one heavyweight trait.
+- [ ] Keep each authored unit locally readable and independently editable. A content author should be able to add a focused module and include it in the composition without learning host plumbing.
+- [ ] Produce a “copy the POC and add one concept” exercise. Check whether a new Field, Classifier, or Kernel requires edits only where a reader expects, and whether compiler errors point to the authored code.
+- [ ] Make the POC identity-neutral: it is the POC Universe/Definition; gravity is current content, not the identity or framework name.
+- [ ] Keep the Core small and meaningful; move domain rules into POC content and Bevy-specific realization into USF-ECS/host. Extract no abstraction merely because multiple names look similar.
 
-- [ ] Specify the Classifier as a process with declared observations/dependencies, optional persistent working memory, candidate output, and explicit failure/uncertainty behavior.
-- [ ] Specify how a classifier result becomes an accepted classification, including who accepts it, what evidence is retained, and what can cause revision, expiration, or invalidation.
-- [ ] Define whether classifications are stored as Semantic State values, entities, components, relations, or content-specific combinations. Keep the definition independent from the display/inspector representation.
-- [ ] Define classifier scope and concurrency: subsets, overlapping classifications, multiple classifiers, competing candidates, and classifications that coexist or contradict.
-- [ ] Define how downstream Kernels and Fields consume accepted versus candidate classifications and how stale classifications are prevented from silently controlling evolution.
-- [ ] Define classifier cadence separately from simulation cadence and display refresh. Specify whether a classifier may be incremental, event-triggered, continuous, or explicitly scheduled by content.
-- [ ] Revisit orbital behavior with actual state evidence: classification must preserve the current body state; model selection and orbit visualization must not imply an unperformed teleport; unsupported cases remain truthful gravitational trajectories.
-- [ ] Decide whether the POC mass classifier is purely derived quantitative interpretation or accepted Semantic State, and use that to exercise the distinction instead of assuming every named classifier behaves alike.
+## Pass 5 — Prove the object model in one scale, one timeline, flat geometry
 
-## 6. Kernels, transition authority, and execution
+*This is where single-scale depth becomes the goal. The following oracles are adapted from the Stage 1 proposal; they are candidate evidence, not an approved all-at-once feature list.*
 
-*Priority: Critical.*
+- [ ] Reconcile the original POC Scenario A/B with the separate Stage 1 B01–B08 proposal. State which evidence proves the first object model and which later evidence proves broad single-scale capability.
+- [ ] **B01 — Creation and seed:** instantiate an authored Universe without a workbench observer; specify what repeat creation with the same seed must reproduce, and what changing the seed is allowed to alter.
+- [ ] **B02 — Field causality:** determine whether the near-term POC must implement finite propagation now. The Living Map records finite causal propagation by default, while the present gravity POC is effectively instantaneous. Make the discrepancy explicit; do not silently claim field-mediated causality is fully demonstrated either way.
+- [ ] **B03 — Stateful semantic behavior:** exercise classification evidence/hysteresis, accepted Semantic State affecting later behavior, and preservation of that fact through a same-scale representation replacement.
+- [ ] **B04 — Multiple effects:** show complementary interactions compose once, while an alternative Kernel or model for the same responsibility is selected/rejected without double-counting.
+- [ ] **B05 — Identity continuity:** replace a computational representation at the same scale/time and observe the chosen identity, accepted facts, and field effects remain coherent.
+- [ ] **B06 — Constraints and fallback:** decide the outcome for incompatible authored constraints, unsupported domain inputs, and a valid canonical fallback; keep these distinct from engine failure.
+- [ ] **B07 — Bounded computation:** define what happens when authored work exceeds a declared budget, including partial-state/rollback behavior. Physical runaway must not imply unbounded host computation.
+- [ ] **B08 — Substrate evidence:** preserve Core’s ECS independence and show ordinary content authored through USF-ECS. The Stage 1 draft also proposed a second backend; given the chosen Bevy substrate, treat backend equivalence as optional/unapproved unless a concrete need appears.
+- [ ] **Gravity and Fields:** make the two-body case an honest vertical slice: two identifiable body Phenomena, mass distribution and gravity Field procedures, gravity Kernel, one authoritative transition, observations, and no UI-owned physics.
+- [ ] **Field-to-semantic case:** classify a meaningful Field-derived property/region into accepted Semantic State, with explicit subject identity and revision/invalidation behavior.
+- [ ] **Orbit case:** classify actual multi-body gravitational motion and select a suitable evolution model without changing body identity/state discontinuously or inventing a phantom actor.
+- [ ] Decide whether electrostatics (original Scenario C) is needed to show independent interaction composition, or whether another same-scale content case better exposes the authoring boundary.
+- [ ] Later, identify a richer single-scale scenario that exercises complex simulation/game-like content. Keep it separate from and later than the deliberately small two-body POC.
+- [ ] For each selected oracle, record the invariant, starting state, observable result, accepted approximation, failure outcome, and authoring change required. The workbench may visualize evidence but cannot define it.
 
-- [ ] Define a Kernel beyond a label or function: its inputs, state, applicability, proposed effects, scope, and relationship to accepted state.
-- [ ] Separate interaction/effect evaluation, candidate generation, conflict resolution, and authoritative state advancement. Define which steps are required and which may be composed by content.
-- [ ] Establish one authored composition as the explicit owner of a coherent transition, without making one Kernel the owner of all participating concepts.
-- [ ] Specify read/write and dependency declarations needed for correctness; distinguish data dependencies, execution ordering, causal ordering, and authority.
-- [ ] Define how overlapping Kernels contribute, compose, substitute, or conflict when they affect the same underlying state.
-- [ ] Define prepare/validate/commit behavior, including failure atomicity and what observers see when a required participant or Field is missing or invalid.
-- [ ] Define transfer between alternative evolution models: identity/state continuity, handoff point, continuity/error budget, buffering, and fallback when a replacement model is not ready.
-- [ ] Clarify whether Core `UniverseState::step()` remains the authoritative lifecycle or whether the ECS-hosted transition is authoritative; document a non-duplicated relation between the two.
-- [ ] Decide which scheduling semantics USF-ECS provides versus which remain Bevy scheduling mechanics, and make the common content path install the whole authored runtime rather than hand-wire every system.
-- [ ] Demonstrate the same stable content definitions with two possible Kernel strategies without allowing either strategy to claim exclusive ownership of the Phenomena.
+## Pass 6 — Keep the later multiscale and spacetime vision visible without implementing it prematurely
 
-## 7. Universe composition and content authoring
+### Day-one scale awareness; later cross-scale execution
 
-*Priority: Critical.*
+- [ ] Make each `UniverseDefinition` declare its own supported scale domain/range; the current POC can declare only Scale 0. Do not resurrect a universal 71-scale assumption.
+- [ ] Separate Scale from schedule iteration, storage level, display zoom, numeric magnitude, and simulation cadence. Do not decide the complete Scale ontology by picking one integer representation.
+- [ ] For each object-model contract, record its scale-pressure result: what extends unchanged, what needs adaptation, and what assumption would block cross-scale correspondence. This is analysis now, not a demand to implement scale traversal.
+- [ ] Keep identity, address, relations, Field scope, and Semantic State subject continuity reviewable across potential scale representations. Do not force three conceptual domains into identical hierarchies prematurely.
+- [ ] Preserve the research question of parent-first contextual generation and upward feedback; a future child-to-parent aggregation algorithm is not yet chosen.
 
-- [ ] Define the Universe composition as an authored structure of homogeneous, named collections or nested organization (including optional scale buckets), rather than an untyped heterogeneous “content unit” list.
-- [ ] Decide exactly what the Universe Definition must authoritatively include: concept definitions, instances/initial data, relationships, Fields, mechanisms, schedules, scale domain, and policy. State what is discoverable or derived instead.
-- [ ] Make one registration/reference of a Universe composition transitively identify its included content while avoiding a second hand-maintained inventory that can disagree.
-- [ ] Preserve the focused-file authoring goal (`Name.phenomenon.rs`, `Name.field.rs`, `Name.semantic_state.rs`, `Name.classifier.rs`, `Name.kernel.rs`) with regular Rust tooling, diagnostics, navigation, and completion. Validate the build approach against LSP and readable compiler errors.
-- [ ] Define how authored modules enter a Universe: explicit nested references, a typed collection, derive metadata, or another reviewed mechanism. Avoid runtime magic registration and hidden `build.rs` discovery unless the authoring benefit outweighs tooling costs.
-- [ ] Settle the intended content-pack shape: ordinary integrated crate code under `src/`, focused authored concept modules under `usf-content/`, and one Universe composition that nests/references homogeneous collections. Confirm the layout works with ordinary Rust module compilation, LSP navigation, diagnostics, and autocomplete without a separate content crate.
-- [ ] Prototype the least opaque Rust inclusion mechanism for files outside `src/` and inspect actual IDE/compiler diagnostics before choosing it. Reject code generation or procedural macros if they make common errors point away from the authored file or hide ordinary Rust semantics.
-- [ ] Define the minimal authoring interface for pure data definitions and for behavior/stateful closures or objects. Do not force all concepts into one function signature or one trait shape.
-- [ ] Ensure concepts can be added in focused source files and included by composition without editing unrelated runtime/host code or recreating a parallel inventory.
-- [ ] Define how authored content is versioned, selected, seeded, and instantiated, keeping content identity separate from an instance’s mutable Universe State.
-- [ ] Keep POC identity neutral: the composition is the POC Universe, not “Gravity Universe”; gravity is one current content domain.
-- [ ] Produce a “copy this example, add one concept” authoring walkthrough and verify it against the real compiler/LSP experience before calling the API ergonomic.
+### Later time, geometry, topology, and history
 
-## 8. Scale and spatial/temporal assumptions
+- [ ] Keep the near-term model to one timeline and flat Euclidean spacetime. Do not require portals, relativistic gravity, time travel, or non-Euclidean geometry to prove a sophisticated single-scale object model.
+- [ ] Still distinguish coordinate/chart representation from physical geometry, topology/connectivity, runtime projection, and visualization so “flat today” does not accidentally mean “coordinates are reality forever.”
+- [ ] Preserve the distinction between execution step, represented time/duration, causal precedence/propagation, and observer-experienced time; one timeline does not collapse these into one counter.
+- [ ] Treat one shared canonical history as the near-term default. Clarify persistence, reconstruction, and correction within that history without requiring branches or time travel in the first proof.
+- [ ] Keep long-range research visible for spatial/temporal scale coupling, relativistic observer time, mutable/branching history, causal dependencies and correction, portals/zones, nontrivial topology, non-Euclidean geometry, time travel, and safe temporal catch-up. These remain Living Map research topics, not first-pass implementation demands.
+- [ ] Reconcile future-facing requirements with the Living Map before removing them from the TODO; distinguish established principles from candidate mechanisms and competing policies.
 
-*Priority: High; foundations should not preclude the long-range vision.*
+## Pass 7 — Place the work in USF-ECS, Spacetime Engine, Loo Cast, Vapor, and the workbench
 
-- [ ] Confirm the near-term operating boundary: one active Scale, one timeline, and flat spacetime geometry. State this as the POC model’s choice, not as the meaning of all USF Universes.
-- [ ] Define Scale’s minimum meaning and keep it separate from iteration order, schedule order, storage level, display zoom, and simulation cadence.
-- [ ] Keep the immediate POC at Scale 0 while making every Universe Definition declare its own supported scale domain/range; validate the declared domain without assuming every Universe uses the same fixed range.
-- [ ] For each Core and content contract, perform a “future scale pressure” review: identify what can extend across scales, what would need to change, and which constraints are real invariants versus current single-scale choices. Record real blockers, but do not build speculative scale machinery.
-- [ ] Define how Fields, Phenomena, and Semantic State each express scale applicability, nesting, cross-scale relations, and correspondence without forcing identical hierarchies.
-- [ ] Protect identity and consistency when one underlying reality has multiple scale representations or when a representation is absent and reconstructed.
-- [ ] Distinguish canonical position/address, coordinates/charts, metric geometry, topology/connectivity, runtime projection, and visualization.
-- [ ] Distinguish execution step/cadence, represented temporal coordinates/duration, causal order, propagation, and observer-perceived time.
-- [ ] Specify which future-facing guarantees are needed for time travel, history revision/branching, non-Euclidean geometry, and causal loops, without implementing speculative physics as current Core machinery.
-- [ ] Compare the broad USF scale contract with Spacetime Engine’s fixed S-35…S+35 canonical spatial number algebra and 71 runtime slices; decide whether it is one spatial subsystem inside the broader USF or a distinct, overlapping use of “USF.”
-- [ ] Decide whether Spacetime Engine’s `SpatialScale`/position types can be a future authored spatial domain for USF content, and identify the semantic mapping required before any code-level integration.
+- [ ] Keep USF-Core ECS-independent. Treat Bevy as the chosen computational substrate implemented by USF-ECS/App/host, not as an engine-neutral promise.
+- [ ] Make the public content surface USF-first for USF concepts, while preserving a clearly marked raw ECS escape hatch. Add semantic wrappers only where they define meaningful ownership, validation, or authoring behavior.
+- [ ] Give Classifiers and Kernels a clear USF-ECS installation/runtime path; `UniverseComposition::install` and separately hand-wired systems currently leave the intended composition promise incomplete.
+- [ ] Define authority and failure in the host path so observers can read accepted state and UI commands can request changes without becoming alternate simulation writers.
+- [ ] Resolve the Bevy 0.19.1 / 0.20.1 mismatch before attempting same-App Loo Cast/USF-ECS integration; choose version alignment or an intentional boundary.
+- [ ] Distinguish Cargo crate graph, Vapor artifact graph, authored USF content composition, and in-Universe relationships. Map `VaporId` / exact `ContentVersionId` to a Universe Definition only if the product needs that bridge.
+- [ ] Decide whether USF content is packaged as Engine/Game/Mod crate content or a separate Vapor artifact role. Do not invent a Vapor kind before a real packaging case.
+- [ ] Resolve whether `spacetime-engine::game` is intended to own reusable Engine services or whether Loo Cast-specific content belongs in the `loo-cast-game` artifact. The current Game crate installs plugins while extensive `game` modules are in the Engine crate.
+- [ ] Decide whether Spacetime Engine’s spatial USF algebra is a spatial subsystem a broader USF Universe can use, or a separate concept with overlapping naming. Keep its fixed scale stack distinct from the user’s broader USF object model until mapped.
+- [ ] Keep the runtime workbench downstream: it observes Definitions and accepted State and submits typed commands. It does not own gravity logic, Field truth, classification acceptance, or the Universe composition.
+- [ ] Revisit workbench layout/inspector/browser and visualization only after the stable object-model read and command contracts exist.
 
-## 9. Bevy substrate and USF-ECS integration
+## Completion and research discipline
 
-*Priority: High.*
-
-- [ ] Keep USF-Core independent of ECS and Bevy. Keep Bevy substrate ownership in USF-ECS/App or another explicitly downstream host boundary.
-- [ ] Clarify the public content authoring promise: use USF semantic names for USF work, with raw ECS access available only as an explicit lower-level escape hatch.
-- [ ] Define whether semantic types are required to become ECS components/resources/systems or whether each semantic concept may have alternative realization forms.
-- [ ] Give Classifiers and Kernels an authored runtime/install path as clear as the existing Phenomenon, Field, and Accepted Semantic State mappings, while preserving the distinction between their ontology and their ECS implementation.
-- [ ] Make composition install state and all authored runtime behavior through one coherent entrypoint, or explicitly justify a second entrypoint. Remove example-only manual wiring where it contradicts the intended authoring promise.
-- [ ] State the authority boundary in API terms: what observation systems can read, what UI commands can request, and which transition path may mutate accepted state.
-- [ ] Define and enforce diagnostic behavior for invalid/missing/non-unique participants instead of silently skipping the POC transition.
-- [ ] Reconcile the pinned `usf-core` revision, USF-ECS version, and expected upgrade policy. Avoid drifting interfaces or using an unreviewed newer Core API.
-- [ ] Decide integration compatibility with Loo Cast’s Bevy 0.19.1 versus USF-ECS’s 0.20.1: align versions, use a deliberate process/package boundary, or defer same-App integration. Do not imply those types can currently share one ECS world.
-- [ ] Keep the existing detailed Bevy coverage checklist as the substrate inventory; link from this TODO instead of duplicating its mechanism-by-mechanism API matrix.
-
-## 10. POC validation ladder
-
-*Priority: Progressive; settle the gate before calling broader architecture complete.*
-
-- [ ] Decide what “Stage 1” means by reconciling Proposed Changeset Scenario A/B with the separate Stage 1 proposal and USF-ECS 95%-authoring target. These describe different kinds of evidence today.
-- [ ] Define “deep single-scale proof” separately from “multi-scale proof.” A rich single-scale content model may validate complex simulation/game authorship; cross-scale execution is not required for that claim.
-- [ ] **A — Gravity:** independently authored body Phenomena produce Mass Field procedures; a Gravity Field composes/evaluates them; a Kernel evaluates interaction and one composition commits coherent motion.
-- [ ] **B — Field and motion semantics:** a Classifier turns Field state (for example, a meaningful spatial region/property) into accepted Semantic State; separately, a stateful orbital Classifier observes actual gravitational motion and proposes an accepted/revised orbital classification without teleporting bodies or confusing observation with authoritative evolution. Decide whether both belong in the first semantic proof or are successive subcases.
-- [ ] **C — Independent interaction:** gravity and a second authored interaction affect shared Phenomena without editing the Universe runtime or giving either mechanism exclusive ownership.
-- [ ] **Single-scale depth challenge:** after the small A/B content remains clear, identify a deliberately richer one-scale scenario that exercises multiple Phenomenon kinds, Fields, classifications, relationships, and interactions like a real game simulation would. Keep it a later proof decision, not an immediate expansion of the two-body POC.
-- [ ] **D — Multiscale representation:** coarser Phenomenon/Field/Semantic representations remain coherent with finer reality and do not become an independently evolving duplicate.
-- [ ] For each scenario, specify the architectural invariant it proves, the intentionally omitted capabilities, the observable evidence, and which checklist items it closes.
-- [ ] Keep A/B as a candidate near-term single-scale proof; decide whether C or the later single-scale depth challenge is required for the first “USF authoring is demonstrated” claim rather than assuming the two-body case is sufficient.
-- [ ] Treat D as a future multi-scale proof gate. Scale-awareness begins now; multi-scale behavior does not need to be implemented to claim meaningful progress on a sophisticated single-scale USF.
-- [ ] Define demonstration evidence that does not depend on the workbench: concise authored content, state/Field observations, transition traces, and documented invariants.
-- [ ] Maintain the rule against casual test growth. Add a test only when the invariant is explicit and the test proves that invariant; otherwise use focused compiler/example checks and documentation.
-
-## 11. Spacetime Engine, Loo Cast, and Vapor boundary
-
-*Priority: Research now; integration only after semantic mappings and runtime compatibility are clear.*
-
-- [ ] Map the distinct graphs: Rust crate dependencies, Vapor artifact dependencies/roles, USF Universe composition, and in-Universe relationships. Specify which layer owns each edge and identity.
-- [ ] Keep source-authored Vapor manifests, provider candidate catalogs, exact resolved artifact graphs, and host acquisition/installation separate from compiled USF content definitions and instantiated Universe state. Define only the bridges each layer actually needs.
-- [ ] Define whether USF content is an Engine/Game/Mod crate, another Vapor artifact role, a nested content pack, or simply Rust content within an artifact. Do not add a Vapor content kind before an actual packaging need is established.
-- [ ] Define how a Vapor `ContentVersionId`/`VaporId` maps, if at all, to a USF Universe Definition identity and how exact dependency versions select executable simulation content.
-- [ ] Audit whether `spacetime-engine::game` owns reusable engine services or Loo Cast-specific content currently located under the Engine crate; use the answer to place any future USF-authored game concepts.
-- [ ] Establish which simulation concepts belong in USF content, which belong in Spacetime Engine runtime services, and which belong in Loo Cast Game content. Use explicit examples: celestial bodies, gravity, orbits, player/ship, controls, rendering, scale navigation.
-- [ ] Define whether Loo Cast’s spatial USF can act as an address/geometry provider for a broader USF Universe, or whether the two concepts stay independent. Keep canonical algebra and simulation ontology distinguishable.
-- [ ] Resolve Bevy version alignment before any in-process USF-ECS/Loo Cast integration prototype.
-- [ ] Sketch a no-code end-to-end packaging path: Vapor resolves an Engine and Game artifact; the selected Game’s Rust content composes a USF Universe; the Engine host installs/runs it; presentation observes and commands it through agreed contracts.
-- [ ] Identify what existing Vapor semantics already solve (artifact identity, exact version bindings, composition slots) and what USF must still define (Universe identity, authored participant composition, accepted state, execution authority).
-
-## 12. Runtime observation and workbench boundary
-
-*Priority: Downstream of the simulation contract.*
-
-- [ ] Define a stable read model for accepted Universe State, Field procedures/samples, Phenomenon hierarchy/relations, classifications, and runtime diagnostics.
-- [ ] Define command semantics for user edits: target identity, expected state/version, validation, authority, failure result, and whether the command is immediate or queued.
-- [ ] Ensure view refresh and field rendering cannot mutate or define simulation reality. Visualization chooses sampling density and rendering representation; the Field stays the source of truth.
-- [ ] Ensure selecting a Phenomenon, relation, or semantic object routes to the corresponding typed subject without cross-tab selection leaking into another ontology.
-- [ ] Separate inspection of definitions/content from inspection of current runtime state and history; show their provenance and authority clearly.
-- [ ] Revisit the runtime workbench only after the stable observation/command contracts exist; remove app-specific gravity knowledge from generic UI paths.
-
-## 13. Code organization and quality
-
-*Priority: High; architecture must be readable in the actual tree.*
-
-- [ ] Map each Core, POC, ECS/host, and UI module to one responsibility, one owner, and one authority. Find files and folders that describe overlapping perspectives (for example `runtime/`, `orbit/`, and `gravity_runtime`) and decide a single ownership axis for each.
-- [ ] Keep USF Core small and intentional; put USF-specific definitions and behavior in POC content; keep Bevy hosting and UI downstream. Do not solve unclear ownership by adding a generic framework layer.
-- [ ] Audit every POC type/function for duplicated definition inventories, state projections, hidden side effects, plumbing ceremony, and domain code stranded in integration modules.
-- [ ] Make the copyable authored-content example readable end to end. Use the user’s rough “under about 2,500 lines of core POC content” as a bloat signal, not a LOC optimization target; explain any code that remains large by an actual responsibility.
-- [ ] Review long/complex functions and module-level dependency direction after the end-to-end content path is concrete. Shorten only where responsibilities become clearer, not by fragmenting code into meaningless files.
-- [ ] Preserve the test constraint: remove/avoid tests without clear authored invariants. Put important invariants beside the API contract and add only focused checks that protect a named invariant or compiler-facing authoring promise.
-- [ ] Keep changes reviewable and reversible. Commit only scoped, described changes; preserve unrelated local artifacts and report when network policy prevents pushing.
-
-## 14. Research discipline and completion record
-
-- [ ] Keep the Living Research Map as the source for open questions, evidence, and rejected alternatives; cross-link decisions rather than copying the entire map into this checklist.
-- [ ] Keep the Proposed Changeset as requirements intent and this TODO as a candidate work/evidence inventory. Do not convert every hypothesis into an implementation task.
-- [ ] For each major decision, record: question, current code evidence, cross-repo constraints, alternatives, user decision, resulting invariant, and affected files/contracts.
-- [ ] Review each accepted decision against the full changeset and long-range time/geometry requirements so one local choice does not silently close a different question.
-- [ ] Revisit the checklist after each discussion batch. Mark a task done only with evidence and user confirmation for semantic decisions; keep implementation and discussion statuses distinct.
-- [ ] Produce a short, explicit approved implementation TODO only after the missing decisions are discussed and the user chooses the proof gate.
+- [ ] Use the Living Research Map as the source for evidence, established principles, hypotheses, and unresolved alternatives; cross-link its stable IDs instead of copying its history into this checklist.
+- [ ] Keep the Proposed Changeset as provisional requirements intent, Stage 1 as a set of candidate single-scale system oracles, `usf-ecs-todo.md` as Bevy-surface inventory, and this file as the cross-prototype USF work/evidence checklist.
+- [ ] For each concept decision, record the object-model statement, counterexample, current code evidence, alternatives, user judgement, and resulting contract before implementation.
+- [ ] Do not mark semantic decisions complete from code alone. Mark them complete only when their meaning and evidence have been reviewed by the user.
+- [ ] Do not grow the test pile casually. Put important invariants in documentation and add only focused checks for a named invariant or author-facing compiler promise.
+- [ ] After the user reviews this candidate, create a shorter approved implementation TODO from the decisions that survive discussion. Do not implement the whole research checklist as written.
 
 ## Cross-repository references
 
@@ -249,6 +174,7 @@ This map is a completeness check, not a claim that the Proposed Changeset captur
 - USF-ECS Bevy surface: [`usf-ecs-bevy-surface.md`](usf-ecs-bevy-surface.md)
 - USF-Prototype Living Research Map: <https://github.com/GHF-Studios/USF-Prototype/blob/main/docs/USF-Living-Research-Map.md>
 - USF-Prototype Proposed Changeset: <https://github.com/GHF-Studios/USF-Prototype/blob/main/docs/USF-Proposed-Changeset.md>
+- USF-Prototype Stage 1 proposal: <https://github.com/GHF-Studios/USF-Prototype/blob/main/docs/USF-Stage-1-Proposal.md>
 - Loo Cast workspace: <https://github.com/GHF-Studios/Loo-Cast>
 - Loo Cast canonical spatial algebra: <https://github.com/GHF-Studios/Loo-Cast/blob/main/spacetime-engine/src/usf/mod.rs>
 - Loo Cast runtime spatial projection: <https://github.com/GHF-Studios/Loo-Cast/blob/main/spacetime-engine/src/spatial/mod.rs>
