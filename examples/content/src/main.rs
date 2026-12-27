@@ -30,6 +30,7 @@ struct LifecycleLog {
     discarded: usize,
     removed: usize,
     despawned: usize,
+    bundle_added: usize,
 }
 
 #[derive(Component, Clone)]
@@ -172,6 +173,13 @@ fn observe_position_despawned(
     log.despawned += 1;
 }
 
+fn observe_motion_bundle_added(
+    _: OnComponentLifecycle<ComponentsAdded<(Position, Velocity)>>,
+    mut log: ResMut<LifecycleLog>,
+) {
+    log.bundle_added += 1;
+}
+
 fn accept_impacts(enabled: Res<ObserverEnabled>) -> bool {
     enabled.0
 }
@@ -266,6 +274,7 @@ fn demonstrate_relationship_lifecycle_and_observers() {
         .add_component_discarded_observer(observe_position_discarded)
         .add_component_removed_observer(observe_position_removed)
         .add_component_despawned_observer(observe_position_despawned)
+        .add_components_added_observer::<(Position, Velocity), _, _>(observe_motion_bundle_added)
         .add_observer_system(observe_impact.run_if(accept_impacts))
         .add_entity_observer_system(observe_targeted_impact.run_if(accept_impacts));
     let impact_target = app.world_mut().spawn(Position(0.0)).id();
@@ -279,6 +288,7 @@ fn demonstrate_relationship_lifecycle_and_observers() {
         .remove::<Position, TableStorage>(lifecycle_target);
     let despawned_target = app.world_mut().spawn(Position(2.0)).id();
     app.world_mut().despawn(despawned_target);
+    app.world_mut().spawn((Position(3.0), Velocity(4.0)));
     app.world_mut()
         .get_resource_mut::<ObserverEnabled>()
         .expect("observer condition is initialized")

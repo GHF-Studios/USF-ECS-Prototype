@@ -22,6 +22,22 @@ pub struct ComponentRemoved<T, S: Storage = TableStorage>(PhantomData<fn() -> (T
 /// Match when an entity carrying a component is despawned.
 pub struct ComponentDespawned<T, S: Storage = TableStorage>(PhantomData<fn() -> (T, S)>);
 
+/// Match when any component in a bundle is first added to an entity.
+/// The bundle is an OR pattern: any member can trigger the observer.
+pub struct ComponentsAdded<B: crate::Bundle>(PhantomData<fn() -> B>);
+/// Match whenever any component in a bundle is inserted, including replacement.
+/// The bundle is an OR pattern: any member can trigger the observer.
+pub struct ComponentsInserted<B: crate::Bundle>(PhantomData<fn() -> B>);
+/// Match when any existing component in a bundle is discarded, including replacement.
+/// The bundle is an OR pattern: any member can trigger the observer.
+pub struct ComponentsDiscarded<B: crate::Bundle>(PhantomData<fn() -> B>);
+/// Match when any component in a bundle is removed from an entity.
+/// The bundle is an OR pattern: any member can trigger the observer.
+pub struct ComponentsRemoved<B: crate::Bundle>(PhantomData<fn() -> B>);
+/// Match when an entity carrying any component in a bundle is despawned.
+/// The bundle is an OR pattern: any member can trigger the observer.
+pub struct ComponentsDespawned<B: crate::Bundle>(PhantomData<fn() -> B>);
+
 macro_rules! lifecycle_pattern {
     ($marker:ident, $backend:ident) => {
         impl<T: crate::ComponentType, S: Storage> ComponentLifecyclePattern for $marker<T, S> {
@@ -36,6 +52,20 @@ lifecycle_pattern!(ComponentDiscarded, Discard);
 lifecycle_pattern!(ComponentRemoved, Remove);
 lifecycle_pattern!(ComponentDespawned, Despawn);
 
+macro_rules! bundle_lifecycle_pattern {
+    ($marker:ident, $backend:ident) => {
+        impl<B: crate::Bundle + 'static> ComponentLifecyclePattern for $marker<B> {
+            type BackendPattern = bevy_ecs::lifecycle::$backend<B::Backend>;
+        }
+    };
+}
+
+bundle_lifecycle_pattern!(ComponentsAdded, Add);
+bundle_lifecycle_pattern!(ComponentsInserted, Insert);
+bundle_lifecycle_pattern!(ComponentsDiscarded, Discard);
+bundle_lifecycle_pattern!(ComponentsRemoved, Remove);
+bundle_lifecycle_pattern!(ComponentsDespawned, Despawn);
+
 /// Observer input for a USF component lifecycle pattern.
 pub type OnComponentLifecycle<'w, 't, P> =
     bevy_ecs::observer::On<'w, 't, <P as ComponentLifecyclePattern>::BackendPattern>;
@@ -48,12 +78,8 @@ pub trait ComponentLifecycleObserverExt {
 
 macro_rules! lifecycle_observer_ext {
     ($backend:ident) => {
-        impl<'w, 't, T: crate::ComponentType, S: Storage> ComponentLifecycleObserverExt
-            for bevy_ecs::observer::On<
-                'w,
-                't,
-                bevy_ecs::lifecycle::$backend<crate::Component<T, S>>,
-            >
+        impl<'w, 't, B: crate::__private::BackendBundle> ComponentLifecycleObserverExt
+            for bevy_ecs::observer::On<'w, 't, bevy_ecs::lifecycle::$backend<B>>
         {
             fn entity(&self) -> Entity {
                 Entity::from_backend(self.event().entity)
@@ -525,6 +551,71 @@ impl WorldMut<'_> {
         Handler: IntoComponentLifecycleRegistration<ComponentDespawned<T, S>, Marker>,
     {
         self.register_component_lifecycle_observer::<ComponentDespawned<T, S>, _, _>(observer)
+    }
+
+    /// Observe addition of any component represented by a bundle. Bundle
+    /// members use OR matching: the observer runs for each matching member.
+    pub fn add_components_added_observer<B, Marker, Handler>(
+        &mut self,
+        observer: Handler,
+    ) -> ObserverId
+    where
+        B: crate::Bundle + 'static,
+        Handler: IntoComponentLifecycleRegistration<ComponentsAdded<B>, Marker>,
+    {
+        self.register_component_lifecycle_observer::<ComponentsAdded<B>, _, _>(observer)
+    }
+
+    /// Observe insertion of any component represented by a bundle, including
+    /// replacement. Bundle members use OR matching.
+    pub fn add_components_inserted_observer<B, Marker, Handler>(
+        &mut self,
+        observer: Handler,
+    ) -> ObserverId
+    where
+        B: crate::Bundle + 'static,
+        Handler: IntoComponentLifecycleRegistration<ComponentsInserted<B>, Marker>,
+    {
+        self.register_component_lifecycle_observer::<ComponentsInserted<B>, _, _>(observer)
+    }
+
+    /// Observe discard of any existing component represented by a bundle,
+    /// including replacement. Bundle members use OR matching.
+    pub fn add_components_discarded_observer<B, Marker, Handler>(
+        &mut self,
+        observer: Handler,
+    ) -> ObserverId
+    where
+        B: crate::Bundle + 'static,
+        Handler: IntoComponentLifecycleRegistration<ComponentsDiscarded<B>, Marker>,
+    {
+        self.register_component_lifecycle_observer::<ComponentsDiscarded<B>, _, _>(observer)
+    }
+
+    /// Observe removal of any component represented by a bundle. Bundle
+    /// members use OR matching.
+    pub fn add_components_removed_observer<B, Marker, Handler>(
+        &mut self,
+        observer: Handler,
+    ) -> ObserverId
+    where
+        B: crate::Bundle + 'static,
+        Handler: IntoComponentLifecycleRegistration<ComponentsRemoved<B>, Marker>,
+    {
+        self.register_component_lifecycle_observer::<ComponentsRemoved<B>, _, _>(observer)
+    }
+
+    /// Observe despawn of an entity carrying any component represented by a
+    /// bundle. Bundle members use OR matching.
+    pub fn add_components_despawned_observer<B, Marker, Handler>(
+        &mut self,
+        observer: Handler,
+    ) -> ObserverId
+    where
+        B: crate::Bundle + 'static,
+        Handler: IntoComponentLifecycleRegistration<ComponentsDespawned<B>, Marker>,
+    {
+        self.register_component_lifecycle_observer::<ComponentsDespawned<B>, _, _>(observer)
     }
 
     /// Register a system that observes every globally triggered event payload

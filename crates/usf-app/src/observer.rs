@@ -33,6 +33,29 @@ macro_rules! component_lifecycle_observer_methods {
     };
 }
 
+macro_rules! components_lifecycle_observer_methods {
+    ($name:ident, $with_id:ident, $world_name:ident, $pattern:ident, $description:literal) => {
+        #[doc = $description]
+        pub fn $name<B, Marker, Handler>(&mut self, observer: Handler) -> &mut Self
+        where
+            B: usf_ecs::Bundle + 'static,
+            Handler: IntoComponentLifecycleRegistration<usf_ecs::$pattern<B>, Marker> + 'static,
+        {
+            self.$with_id::<B, Marker, Handler>(observer);
+            self
+        }
+
+        #[doc = "Register this bundle lifecycle observer and return its identity."]
+        pub fn $with_id<B, Marker, Handler>(&mut self, observer: Handler) -> ObserverId
+        where
+            B: usf_ecs::Bundle + 'static,
+            Handler: IntoComponentLifecycleRegistration<usf_ecs::$pattern<B>, Marker> + 'static,
+        {
+            self.world_mut().$world_name::<B, Marker, Handler>(observer)
+        }
+    };
+}
+
 macro_rules! conditioned_component_lifecycle_observer_method {
     ($app:ty) => {
         impl $app {
@@ -90,6 +113,41 @@ impl App {
         add_component_despawned_observer,
         ComponentDespawned,
         "Observe when an entity carrying a component is despawned."
+    );
+    components_lifecycle_observer_methods!(
+        add_components_added_observer,
+        add_components_added_observer_with_id,
+        add_components_added_observer,
+        ComponentsAdded,
+        "Observe addition of any component represented by a bundle (OR matching)."
+    );
+    components_lifecycle_observer_methods!(
+        add_components_inserted_observer,
+        add_components_inserted_observer_with_id,
+        add_components_inserted_observer,
+        ComponentsInserted,
+        "Observe insertion of any component represented by a bundle, including replacement (OR matching)."
+    );
+    components_lifecycle_observer_methods!(
+        add_components_discarded_observer,
+        add_components_discarded_observer_with_id,
+        add_components_discarded_observer,
+        ComponentsDiscarded,
+        "Observe discard of any existing component represented by a bundle, including replacement (OR matching)."
+    );
+    components_lifecycle_observer_methods!(
+        add_components_removed_observer,
+        add_components_removed_observer_with_id,
+        add_components_removed_observer,
+        ComponentsRemoved,
+        "Observe removal of any component represented by a bundle (OR matching)."
+    );
+    components_lifecycle_observer_methods!(
+        add_components_despawned_observer,
+        add_components_despawned_observer_with_id,
+        add_components_despawned_observer,
+        ComponentsDespawned,
+        "Observe despawn of an entity carrying any component represented by a bundle (OR matching)."
     );
 
     /// Register a system for globally triggered event payloads of type `T`.
@@ -267,6 +325,41 @@ impl SubApp {
         add_component_despawned_observer,
         ComponentDespawned,
         "Observe when an entity carrying a component is despawned."
+    );
+    components_lifecycle_observer_methods!(
+        add_components_added_observer,
+        add_components_added_observer_with_id,
+        add_components_added_observer,
+        ComponentsAdded,
+        "Observe addition of any component represented by a bundle (OR matching)."
+    );
+    components_lifecycle_observer_methods!(
+        add_components_inserted_observer,
+        add_components_inserted_observer_with_id,
+        add_components_inserted_observer,
+        ComponentsInserted,
+        "Observe insertion of any component represented by a bundle, including replacement (OR matching)."
+    );
+    components_lifecycle_observer_methods!(
+        add_components_discarded_observer,
+        add_components_discarded_observer_with_id,
+        add_components_discarded_observer,
+        ComponentsDiscarded,
+        "Observe discard of any existing component represented by a bundle, including replacement (OR matching)."
+    );
+    components_lifecycle_observer_methods!(
+        add_components_removed_observer,
+        add_components_removed_observer_with_id,
+        add_components_removed_observer,
+        ComponentsRemoved,
+        "Observe removal of any component represented by a bundle (OR matching)."
+    );
+    components_lifecycle_observer_methods!(
+        add_components_despawned_observer,
+        add_components_despawned_observer_with_id,
+        add_components_despawned_observer,
+        ComponentsDespawned,
+        "Observe despawn of an entity carrying any component represented by a bundle (OR matching)."
     );
 
     /// Register a system for globally triggered event payloads of type `T`.
