@@ -220,6 +220,21 @@ impl<'w> WorldMut<'w> {
             .map_err(crate::RegisteredSystemError::new)
     }
 
+    /// Remove a registered system and return its stateful executable.
+    pub fn unregister_system<I, O>(
+        &mut self,
+        id: crate::SystemId<I, O>,
+    ) -> Result<crate::RemovedSystem<I, O>, crate::RegisteredSystemError<I, O>>
+    where
+        I: crate::SystemInput + crate::__private::SystemInput + 'static,
+        O: 'static,
+    {
+        self.inner
+            .unregister_system(id.backend())
+            .map(|removed| crate::RemovedSystem::new(removed.initialized(), removed.system()))
+            .map_err(crate::RegisteredSystemError::new)
+    }
+
     pub fn contains_entity(&self, entity: Entity) -> bool {
         self.inner.get_entity(entity.backend()).is_ok()
     }

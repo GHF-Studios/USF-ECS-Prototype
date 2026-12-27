@@ -13,7 +13,7 @@ pub use param::{
     ParamBuilder, ParamSet, ReadOnlySystemParam, StaticSystemParam, SystemParam,
     SystemParamBuilder, SystemParamError, SystemState,
 };
-pub use registry::{RegisteredSystemError, SystemId};
+pub use registry::{RegisteredSystemError, RemovedSystem, SystemId, SystemRunError};
 
 /// Flags describing a system's runtime requirements and deferred state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]

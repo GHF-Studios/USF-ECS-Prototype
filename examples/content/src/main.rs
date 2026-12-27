@@ -683,6 +683,13 @@ fn main() {
             .unwrap(),
         8
     );
+    let mut removed = lifecycle_app
+        .world_mut()
+        .unregister_system(registered)
+        .unwrap();
+    assert!(removed.initialized());
+    let continued = removed.run(4, &mut lifecycle_app.world_mut()).unwrap();
+    assert_eq!(continued, 12);
     lifecycle_app
         .add_plugin(CleanupProbe(Arc::clone(&cleanup_count)))
         .set_error_policy(ErrorPolicy::MatchSeverity)

@@ -101,3 +101,65 @@ impl<I: SystemInput + crate::__private::SystemInput, O> core::error::Error
     for RegisteredSystemError<I, O>
 {
 }
+
+/// A system removed from a world's registry, retaining its initialized state.
+pub struct RemovedSystem<I: SystemInput + crate::__private::SystemInput, O> {
+    initialized: bool,
+    inner: crate::__private::BoxedSystem<I, O>,
+}
+
+impl<I: SystemInput + crate::__private::SystemInput, O> RemovedSystem<I, O> {
+    pub(crate) fn new(initialized: bool, inner: crate::__private::BoxedSystem<I, O>) -> Self {
+        Self { initialized, inner }
+    }
+
+    /// Whether this system has already completed initialization.
+    pub fn initialized(&self) -> bool {
+        self.initialized
+    }
+
+    /// Run the removed system against a world while retaining its local state.
+    pub fn run<'i>(
+        &mut self,
+        input: <I as SystemInput>::Inner<'i>,
+        world: &mut crate::WorldMut<'_>,
+    ) -> Result<O, SystemRunError>
+    where
+        I: 'static,
+        O: 'static,
+        for<'a> I: crate::__private::SystemInput<Inner<'a> = <I as SystemInput>::Inner<'a>>,
+    {
+        if !self.initialized {
+            self.inner.initialize(world.inner);
+            self.initialized = true;
+        }
+        self.inner
+            .run(input, world.inner)
+            .map_err(SystemRunError::new)
+    }
+}
+
+/// A system execution failure without a backend error type in the public API.
+pub struct SystemRunError {
+    inner: crate::__private::RunSystemError,
+}
+
+impl SystemRunError {
+    fn new(inner: crate::__private::RunSystemError) -> Self {
+        Self { inner }
+    }
+}
+
+impl fmt::Debug for SystemRunError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(&self.inner, f)
+    }
+}
+
+impl fmt::Display for SystemRunError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.inner, f)
+    }
+}
+
+impl core::error::Error for SystemRunError {}
