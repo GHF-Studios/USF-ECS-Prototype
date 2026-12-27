@@ -845,8 +845,10 @@ impl<'w> EntityMut<'w> {
         )
         .map_err(|error| crate::QueryEntityError::from_component_access(entity, error))
     }
-    pub fn insert<T: ComponentType>(&mut self, value: T) -> &mut Self {
-        self.insert_component(Component::<T, TableStorage>::new(value))
+    /// Insert a component or bundle into this entity.
+    pub fn insert<B: Bundle>(&mut self, bundle: B) -> &mut Self {
+        self.inner.insert(bundle.into_backend());
+        self
     }
     /// Insert a payload only if that storage-specific component is absent.
     pub fn insert_if_new<T: ComponentType, S: Storage>(&mut self, value: T) -> &mut Self {
@@ -862,17 +864,13 @@ impl<'w> EntityMut<'w> {
         self.inner.insert(value);
         self
     }
-    /// Insert all components represented by a bundle into this entity.
-    pub fn insert_bundle<B: Bundle>(&mut self, bundle: B) -> &mut Self {
-        self.inner.insert(bundle.into_backend());
-        self
-    }
-    /// Remove every component represented by a bundle from this entity.
-    pub fn remove_bundle<B: Bundle>(&mut self) -> &mut Self {
+    /// Remove every component represented by a component or bundle.
+    pub fn remove<B: Bundle>(&mut self) -> &mut Self {
         self.inner.remove::<B::Backend>();
         self
     }
-    pub fn remove<T: ComponentType, S: Storage>(&mut self) -> Option<T> {
+    /// Take one component payload out of this entity.
+    pub fn take<T: ComponentType, S: Storage>(&mut self) -> Option<T> {
         self.inner
             .take::<Component<T, S>>()
             .map(Component::into_inner)

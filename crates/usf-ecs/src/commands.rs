@@ -51,16 +51,6 @@ impl<B: Bundle + Send + 'static> Command for TryInsert<B> {
     }
 }
 
-struct TryRemove<T, S: Storage> {
-    entity: Entity,
-    marker: core::marker::PhantomData<(T, S)>,
-}
-impl<T: ComponentType, S: Storage> Command for TryRemove<T, S> {
-    fn apply(self, world: &mut WorldMut<'_>) {
-        world.remove::<T, S>(self.entity);
-    }
-}
-
 struct RemoveBatch<T, S: Storage>(Vec<Entity>, core::marker::PhantomData<(T, S)>);
 impl<T: ComponentType, S: Storage> Command for RemoveBatch<T, S> {
     fn apply(self, world: &mut WorldMut<'_>) {
@@ -375,28 +365,21 @@ impl EntityCommands<'_, '_, '_> {
             self
         }
     }
-    pub fn remove<T: ComponentType, S: Storage>(&mut self) -> &mut Self {
-        self.commands
-            .inner
-            .entity(self.entity.backend())
-            .remove::<Component<T, S>>();
-        self
-    }
-    /// Queue removal of every component represented by a bundle.
-    pub fn remove_bundle<B: Bundle>(&mut self) -> &mut Self {
+    /// Queue removal of every component represented by a component or bundle.
+    pub fn remove<B: Bundle>(&mut self) -> &mut Self {
         self.commands
             .inner
             .entity(self.entity.backend())
             .remove::<B::Backend>();
         self
     }
-    /// Queue removal that silently does nothing if the entity has been
-    /// despawned before this command is applied.
-    pub fn try_remove<T: ComponentType, S: Storage>(&mut self) -> &mut Self {
-        self.commands.queue(TryRemove::<T, S> {
-            entity: self.entity,
-            marker: core::marker::PhantomData,
-        });
+    /// Queue removal of the bundle, silently ignoring an entity that is stale
+    /// when the command is applied.
+    pub fn try_remove<B: Bundle>(&mut self) -> &mut Self {
+        self.commands
+            .inner
+            .entity(self.entity.backend())
+            .try_remove::<B::Backend>();
         self
     }
     /// Queue removal of every component while keeping the entity alive.

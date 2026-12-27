@@ -294,8 +294,8 @@ fn demonstrate_entity_component_access(app: &mut App) {
     let updated = (Position(position.0), Velocity(velocity.0));
     drop((position, velocity));
 
-    entity.insert_bundle(updated);
-    entity.remove_bundle::<Body>();
+    entity.insert(updated);
+    entity.remove::<Body>();
     println!(
         "entity bundle removed: position={}, velocity={}",
         entity.contains::<Position, TableStorage>(),
