@@ -6,6 +6,13 @@ struct Position(f64);
 #[derive(Component)]
 struct Velocity(f64);
 
+#[derive(Component, Default)]
+struct RequiredMarker;
+
+#[derive(Component)]
+#[require(RequiredMarker)]
+struct RequiresMarker;
+
 #[derive(Default)]
 struct TotalImpact(f64);
 
@@ -307,6 +314,17 @@ fn demonstrate_entity_component_access(app: &mut App) {
     println!(
         "predicate-matched entity remains: {}",
         world.contains_entity(cleanup)
+    );
+
+    let mut required = world.spawn(RequiresMarker);
+    println!(
+        "required component initially present: {}",
+        required.contains::<RequiredMarker, TableStorage>()
+    );
+    required.remove_with_requires::<RequiresMarker>();
+    println!(
+        "required component after removal: {}",
+        required.contains::<RequiredMarker, TableStorage>()
     );
 }
 

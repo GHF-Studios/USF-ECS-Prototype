@@ -400,6 +400,15 @@ impl EntityCommands<'_, '_, '_> {
             .remove::<B::Backend>();
         self
     }
+    /// Queue removal of a component or bundle and the components required by
+    /// it.
+    pub fn remove_with_requires<B: Bundle>(&mut self) -> &mut Self {
+        self.commands
+            .inner
+            .entity(self.entity.backend())
+            .remove_with_requires::<B::Backend>();
+        self
+    }
     /// Queue removal of the bundle, silently ignoring an entity that is stale
     /// when the command is applied.
     pub fn try_remove<B: Bundle>(&mut self) -> &mut Self {

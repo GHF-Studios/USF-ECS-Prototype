@@ -893,6 +893,11 @@ impl<'w> EntityMut<'w> {
         self.inner.remove::<B::Backend>();
         self
     }
+    /// Remove a component or bundle and the components required by it.
+    pub fn remove_with_requires<B: Bundle>(&mut self) -> &mut Self {
+        self.inner.remove_with_requires::<B::Backend>();
+        self
+    }
     /// Take one component payload out of this entity.
     pub fn take<T: ComponentType, S: Storage>(&mut self) -> Option<T> {
         self.inner
