@@ -170,6 +170,15 @@ fn main() {
         .expect("world-initialized system input runs");
     println!("world-initialized input result: {count}");
 
+    let tracked = app.register_tracked_system::<In<usize>, _, _>(count_at_least);
+    let count = app
+        .world_mut()
+        .run_system_with(tracked.id(), 0)
+        .expect("tracked system runs while its handle is alive");
+    println!("tracked system result: {count}");
+    drop(tracked);
+    app.update();
+
     let removed = app
         .remove_systems_in_set(
             FixedUpdate,

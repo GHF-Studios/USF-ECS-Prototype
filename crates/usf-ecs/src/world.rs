@@ -203,6 +203,27 @@ impl<'w> WorldMut<'w> {
         crate::SystemId::new(Entity::from_backend(id.entity()))
     }
 
+    /// Register a system with a strong handle that queues cleanup when its
+    /// final clone is dropped. In an app, the standard final schedule removes
+    /// abandoned registrations; standalone worlds should run their normal
+    /// registered-system cleanup mechanism before relying on reclamation.
+    pub fn register_tracked_system<I, O, M, S>(&mut self, system: S) -> crate::SystemHandle<I, O>
+    where
+        I: crate::SystemInput + crate::__private::SystemInput + 'static,
+        for<'i> I: crate::__private::SystemInput<Inner<'i> = <I as crate::SystemInput>::Inner<'i>>,
+        O: 'static,
+        S: crate::IntoSystem<I, O, M> + 'static,
+    {
+        crate::SystemHandle::new(self.inner.register_tracked_system(system))
+    }
+
+    /// Process systems whose final strong handle was dropped. App's standard
+    /// `Last` schedule does this automatically; standalone worlds can call
+    /// this method at a chosen maintenance point.
+    pub fn cleanup_dropped_systems(&mut self) {
+        let _ = self.run_system_once(crate::__private::despawn_unused_registered_systems);
+    }
+
     /// Convert, initialize, and run a fresh system instance once. Its local
     /// system state is discarded after the call; use [`register_system`](Self::register_system)
     /// when state must persist across runs.

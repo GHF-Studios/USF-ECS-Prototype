@@ -77,7 +77,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 
 ### Systems and schedules
 
-- [ ] Cover authored system adapters/combinators beyond fluent scheduling, exclusive-world systems, reusable system registration/handles, and explicit system execution with USF inputs/results. Worlds, apps, and sub-apps can register typed systems; worlds can run them repeatedly with typed USF inputs/results and persistent local state, then unregister and keep running the removed system with that state. Fresh one-shot runs with/without input are also available. Per-world cached registration/run/unregister now works for zero-sized system types, and commands can queue cached runs/removal; tracked handles and exclusive-world systems remain open.
+- [ ] Cover authored system adapters/combinators beyond fluent scheduling and exclusive-world systems. Worlds, apps, and sub-apps can register typed systems; worlds can run them repeatedly with typed USF inputs/results and persistent local state, then unregister and keep running the removed system with that state. Fresh one-shot runs with/without input are also available. Per-world cached registration/run/unregister now works for zero-sized system types, and commands can queue cached runs/removal. Tracked registration returns a USF-owned strong `SystemHandle` with automatic app cleanup and explicit standalone-world cleanup.
 - [ ] Complete system-parameter families and conflict control without putting every mechanism into one `system/param.rs` owner.
 - [x] Add schedule build settings for ambiguity/hierarchy reporting, deferred insertion policy, short names, and set reporting. Apps and sub-apps apply them only to schedules present at configuration time.
 - [ ] Add equivalent retained/default controls for schedules created later, if a concrete content use case needs that behavior.
@@ -90,7 +90,7 @@ This is a coverage checklist, not an implementation sequence. A checked item mea
 
 ### World and app facilities
 
-- [ ] Finish the safe `WorldRef` / `WorldMut` surface: entity lookup/reservation, component/resource operations, entity maps/remapping, and world lifecycle operations that content can justify.
+- [ ] Finish the safe `WorldRef` / `WorldMut` surface: complete entity-handle and resource change-inspection APIs, entity maps/remapping, and world lifecycle operations that content can justify. Entity lookup/reservation, typed component/resource operations, entity maps/remapping, and world clear operations are present; targeted entity handles still lack several direct Bevy-shaped inspection and convenience methods.
 - [x] Match the core immediate-spawn handle shape: `WorldMut::spawn` and `spawn_empty` return a mutable entity handle, and `get_entity_mut` reports stale identities through a USF-owned error.
 - [ ] Cover app lifecycle and host controls still absent from `App`: startup/shutdown behavior and sub-app extraction/ownership. Task-pool setup is exposed by USF-owned `TaskPoolPlugin`, `TaskPoolOptions`, and `TaskPoolThreadAssignmentPolicy`; sub-app extraction is configurable with read-only source and mutable target world views; app and sub-app resource insertion/default/world-dependent initialization helpers are now exposed.
 - [x] Select a built-in error policy for fallible systems, run conditions, commands, and observers. Custom per-error callbacks remain open.

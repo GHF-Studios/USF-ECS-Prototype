@@ -113,6 +113,21 @@ impl App {
         self.world_mut().register_system(system)
     }
 
+    /// Register a system with a strong handle that queues cleanup after the
+    /// last handle clone is dropped.
+    pub fn register_tracked_system<I, O, M>(
+        &mut self,
+        system: impl usf_ecs::IntoSystem<I, O, M> + 'static,
+    ) -> usf_ecs::SystemHandle<I, O>
+    where
+        I: usf_ecs::SystemInput + usf_ecs::__private::SystemInput + 'static,
+        for<'i> I:
+            usf_ecs::__private::SystemInput<Inner<'i> = <I as usf_ecs::SystemInput>::Inner<'i>>,
+        O: 'static,
+    {
+        self.world_mut().register_tracked_system(system)
+    }
+
     /// Configure build diagnostics and deferred synchronization for schedules
     /// currently present in this app. Schedules created later use their own
     /// defaults.

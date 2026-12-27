@@ -53,8 +53,8 @@ pub use system::{
     Deferred, FromInput, FromWorld, If, In, InMut, InRef, IntoSystem, Local, LocalState,
     ParamBuilder, ParamSet, ReadOnlySystem, ReadOnlySystemParam, RegisteredSystemError,
     RemovedSystem, StaticSystemInput, StaticSystemParam, System, SystemBuffer, SystemChangeTick,
-    SystemFlags, SystemId, SystemIn, SystemInput, SystemName, SystemParam, SystemParamBuilder,
-    SystemParamError, SystemRunError, SystemState, SystemStateFlags,
+    SystemFlags, SystemHandle, SystemId, SystemIn, SystemInput, SystemName, SystemParam,
+    SystemParamBuilder, SystemParamError, SystemRunError, SystemState, SystemStateFlags,
 };
 pub use usf_ecs_macros::SystemParam;
 pub use usf_ecs_macros::{
@@ -80,8 +80,9 @@ pub mod __private {
     pub use bevy_ecs::system::{
         BoxedSystem, FromInput, IntoAdapterSystem, IntoPipeSystem, IntoSystem, ParamBuilder,
         ReadOnlySystem, ReadOnlySystemParam, RegisteredSystemError, RunSystemError, System,
-        SystemAccess, SystemId, SystemInput, SystemParam, SystemParamBuilder, SystemStateFlags,
-        WithInputFromWrapper, WithInputWrapper,
+        SystemAccess, SystemHandle, SystemId, SystemInput, SystemParam, SystemParamBuilder,
+        SystemStateFlags, WithInputFromWrapper, WithInputWrapper,
+        despawn_unused_registered_systems,
     };
 
     /// Adapter used by USF derives to construct values from a backend world
@@ -114,9 +115,9 @@ pub mod prelude {
         ReadOnlySystemParam, ReadQueryState, Ref, RegisteredSystemError, RemovedComponents,
         RemovedSystem, Res, ResMut, Resource, ResourceMut, ResourceRef, ScheduleBuildSettings,
         ScheduleLabel, Single, SparseStorage, StaticSystemInput, StaticSystemParam, Storage,
-        StorageKind, System, SystemBuffer, SystemChangeTick, SystemFlags, SystemId, SystemIn,
-        SystemInput, SystemName, SystemParam, SystemParamBuilder, SystemParamError, SystemRunError,
-        SystemSet, SystemState, SystemStateFlags, TableStorage, UniqueEntities, With, Without,
-        WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut,
+        StorageKind, System, SystemBuffer, SystemChangeTick, SystemFlags, SystemHandle, SystemId,
+        SystemIn, SystemInput, SystemName, SystemParam, SystemParamBuilder, SystemParamError,
+        SystemRunError, SystemSet, SystemState, SystemStateFlags, TableStorage, UniqueEntities,
+        With, Without, WorldLocalResourceMut, WorldMut, WorldRef, WorldResourceMut,
     };
 }

@@ -69,6 +69,65 @@ impl<I: SystemInput, O> fmt::Debug for SystemId<I, O> {
     }
 }
 
+/// A tracked identity for a registered system. Cloning the handle keeps the
+/// registration alive; dropping the final strong handle queues its cleanup.
+///
+/// The handle does not borrow a world. Use [`SystemHandle::id`] with the world
+/// that created it while a strong handle is still alive.
+pub struct SystemHandle<I: SystemInput + crate::__private::SystemInput, O> {
+    inner: crate::__private::SystemHandle<I, O>,
+}
+
+impl<I: SystemInput + crate::__private::SystemInput, O> SystemHandle<I, O> {
+    pub(crate) fn new(inner: crate::__private::SystemHandle<I, O>) -> Self {
+        Self { inner }
+    }
+
+    /// The world entity that stores this registered system.
+    pub fn entity(&self) -> Entity {
+        Entity::from_backend(self.inner.entity())
+    }
+
+    /// Return the typed, non-owning identity used to run this system.
+    pub fn id(&self) -> SystemId<I, O> {
+        SystemId::new(self.entity())
+    }
+
+    /// Whether this handle currently keeps the system registration alive.
+    pub fn is_strong(&self) -> bool {
+        matches!(self.inner, crate::__private::SystemHandle::Strong(_))
+    }
+}
+
+impl<I: SystemInput + crate::__private::SystemInput, O> Clone for SystemHandle<I, O> {
+    fn clone(&self) -> Self {
+        Self::new(self.inner.clone())
+    }
+}
+
+impl<I: SystemInput + crate::__private::SystemInput, O> fmt::Debug for SystemHandle<I, O> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SystemHandle")
+            .field("entity", &self.entity())
+            .field("strong", &self.is_strong())
+            .finish()
+    }
+}
+
+impl<I: SystemInput + crate::__private::SystemInput, O> PartialEq for SystemHandle<I, O> {
+    fn eq(&self, other: &Self) -> bool {
+        self.entity() == other.entity()
+    }
+}
+
+impl<I: SystemInput + crate::__private::SystemInput, O> Eq for SystemHandle<I, O> {}
+
+impl<I: SystemInput + crate::__private::SystemInput, O> Hash for SystemHandle<I, O> {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.entity().hash(state);
+    }
+}
+
 /// A failure while running a registered system.
 ///
 /// The concrete diagnostic is retained from the backend, while the error
