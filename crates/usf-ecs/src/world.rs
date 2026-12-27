@@ -596,6 +596,30 @@ impl<'w> WorldMut<'w> {
     pub fn despawn_all<F: crate::QueryFilter>(&mut self) {
         self.inner.despawn_all::<F::Backend>();
     }
+    /// Despawn entities whose authored query data satisfies `condition`.
+    /// Prefer an authored filter such as `With<MyComponent>` in app-owned
+    /// worlds so internal backend entities are outside the matching domain.
+    pub fn despawn_all_where<D, F>(&mut self, condition: impl FnMut(D::Item<'_>) -> bool)
+    where
+        D: crate::QueryData<TableStorage>,
+        F: crate::QueryFilter,
+    {
+        self.despawn_all_where_with_storage::<D, TableStorage, F>(condition);
+    }
+    /// Storage-explicit form of [`despawn_all_where`](Self::despawn_all_where).
+    pub fn despawn_all_where_with_storage<D, S, F>(
+        &mut self,
+        mut condition: impl FnMut(D::Item<'_>) -> bool,
+    ) where
+        S: Storage,
+        D: crate::QueryData<S>,
+        F: crate::QueryFilter,
+    {
+        self.inner
+            .despawn_all_where::<<D::Backend as bevy_ecs::query::QueryData>::ReadOnly, F::Backend>(
+                |item| condition(D::map_read(item)),
+            );
+    }
     pub fn trigger<T: Send + Sync + 'static>(&mut self, value: T) {
         self.inner.trigger(Event::new(value));
     }

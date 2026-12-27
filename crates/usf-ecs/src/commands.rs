@@ -142,6 +142,31 @@ impl<'w, 's> Commands<'w, 's> {
     pub fn despawn_all<F: crate::QueryFilter>(&mut self) {
         self.queue(DespawnAll::<F>(core::marker::PhantomData));
     }
+    /// Queue despawning entities whose authored query data satisfies
+    /// `condition`. The condition is evaluated when deferred commands apply.
+    pub fn despawn_all_where<D, F>(
+        &mut self,
+        condition: impl FnMut(D::Item<'_>) -> bool + Send + 'static,
+    ) where
+        D: crate::QueryData<crate::TableStorage>,
+        F: crate::QueryFilter,
+    {
+        self.despawn_all_where_with_storage::<D, crate::TableStorage, F>(condition);
+    }
+    /// Storage-explicit form of [`despawn_all_where`](Self::despawn_all_where).
+    pub fn despawn_all_where_with_storage<D, S, F>(
+        &mut self,
+        mut condition: impl FnMut(D::Item<'_>) -> bool + Send + 'static,
+    ) where
+        S: Storage,
+        D: crate::QueryData<S>,
+        F: crate::QueryFilter,
+    {
+        self.inner
+            .despawn_all_where::<<D::Backend as bevy_ecs::query::QueryData>::ReadOnly, F::Backend>(
+                move |item| condition(D::map_read(item)),
+            );
+    }
     pub fn insert<B: Bundle>(&mut self, entity: Entity, bundle: B) {
         bundle.command_insert(self, entity);
     }

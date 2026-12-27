@@ -301,6 +301,13 @@ fn demonstrate_entity_component_access(app: &mut App) {
         entity.contains::<Position, TableStorage>(),
         entity.contains::<Velocity, TableStorage>()
     );
+
+    let cleanup = world.spawn((Position(-1.0), Velocity(0.0))).id();
+    world.despawn_all_where::<&'static Position, With<Position>>(|position| position.0 < 0.0);
+    println!(
+        "predicate-matched entity remains: {}",
+        world.contains_entity(cleanup)
+    );
 }
 
 fn initialize_tick(app: &mut App) {
