@@ -214,12 +214,12 @@ impl<'w> WorldMut<'w> {
         for<'i> I: crate::__private::SystemInput<Inner<'i> = <I as crate::SystemInput>::Inner<'i>>,
         O: 'static,
     {
-        let id = id.into();
-        let backend_id = bevy_ecs::system::SystemId::from_entity(id.entity().backend());
+        let backend_id = id.into().backend();
         self.inner
             .run_system_with(backend_id, input)
             .map_err(crate::RegisteredSystemError::new)
     }
+
     pub fn contains_entity(&self, entity: Entity) -> bool {
         self.inner.get_entity(entity.backend()).is_ok()
     }

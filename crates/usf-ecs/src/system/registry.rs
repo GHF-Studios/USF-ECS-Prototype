@@ -32,6 +32,13 @@ impl<I: SystemInput, O> SystemId<I, O> {
     pub fn from_entity(entity: Entity) -> Self {
         Self::new(entity)
     }
+
+    pub(crate) fn backend(self) -> crate::__private::SystemId<I, O>
+    where
+        I: crate::__private::SystemInput,
+    {
+        crate::__private::SystemId::from_entity(self.entity.backend())
+    }
 }
 
 impl<I: SystemInput, O> Copy for SystemId<I, O> {}
